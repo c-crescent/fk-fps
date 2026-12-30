@@ -32,6 +32,8 @@ export class Player {
   /** Temporary extra health, spent before anything else. */
   over = 0
   shield = 0
+  /** Speed at which something drags the player along, for one step. */
+  pullX = 0; pullZ = 0
   /** Pushing through small machines right now. */
   crowded = false
   /** Big machines, set by the fight. */
@@ -165,6 +167,9 @@ export class Player {
     const { want, moved } = this
     const wasGrounded = this.grounded, fallSpeed = -this.vy
     want.x = this.vx * dt; want.y = this.vy * dt; want.z = this.vz * dt
+    // Nothing drags you into a pit
+    if ((this.pullX || this.pullZ) && !this.physics.inPit(this.x + want.x + this.pullX * dt, this.z + want.z + this.pullZ * dt, PLAYER.radius + 0.15)) { want.x += this.pullX * dt; want.z += this.pullZ * dt }
+    this.pullX = this.pullZ = 0
     const kcc = this.physics.playerController
     // Pressing down into the floor makes the controller drop a step now and then; its ground snap already holds us down
     if (wasGrounded && this.vy <= 0) want.y = 0

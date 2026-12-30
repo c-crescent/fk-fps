@@ -1,6 +1,6 @@
 import { RANGE } from '../content/range'
 import { HAZARD, LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
-import { THREAT } from '../content/machines'
+import { KINDS, THREAT } from '../content/machines'
 import { KITS, type KitId } from '../content/kits'
 import type { Tuning } from '../content/tuning'
 import { UTILITY } from '../content/upgrades'
@@ -80,6 +80,7 @@ export class World {
     if (options.fight) {
       this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt, wave, this.room)
       for (const s of this.fight.machines) this.register(s)
+      this.fight.boom = this.boom
       this.fight.bolts.strike = (m, x, y, z, vx, vz) => {
         const l = Math.hypot(vx, vz) || 1
         this.events.push('hitTarget', x, y, z, -vx / l, 0, -vz / l, RETURN_DAMAGE)
@@ -257,11 +258,20 @@ export class World {
     }
   }
 
+  /** A Squib going off: hurts every machine in its circle, other Squibs included. */
+  private readonly boom = (x: number, y: number, z: number): void => {
+    const { squibRadius, squibMachineDamage } = this.tuning
+    this.events.push('boom', x, y + 0.4, z, 0, 1, 0, squibRadius)
+    for (const m of this.fight!.machines) if (m.alive && Math.abs(m.y - y) < 2 && Math.hypot(m.x - x, m.z - z) < squibRadius + Math.max(0, m.shape.radius - 0.42)) this.burn(m, squibMachineDamage)
+  }
+
   private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean, finished = false): void {
-    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2, ram: 3, mortar: 4, kestrel: 5 }[m.kind] : 0, weak)
+    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? KINDS.indexOf(m.kind) : 0, weak)
     this.reward('kind' in m ? m : null, finished)
     if ('kind' in m) this.special.died(m)
     this.dual?.died(m)
+    // Destroying one sets it off, but that blast never hurts you
+    if ('kind' in m && m.kind === 'squib') this.boom(m.x, m.y, m.z)
   }
 
   private reward(m: Machine | null, finished: boolean): void {

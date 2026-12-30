@@ -1,4 +1,5 @@
 import { GUN_SOUNDS } from './platform/guns'
+import { KINDS, ROLES } from './content/machines'
 import { LAST_WAVE } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
@@ -209,7 +210,7 @@ async function start(): Promise<void> {
         case 'shot': if (++shots <= 3) sound.shot((world.dual ? 0.7 : 0.55) * quiet, !!world.dual); break
         case 'hitWall': sound.play('wall', 0.5 * near * quiet, pan); break
         case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
-        case 'kill': sound.play(e.value >= 2 ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
+        case 'kill': sound.play(ROLES[KINDS[e.value]!] === 'heavy' ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
         case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
         case 'jump': case 'airjump': sound.play('jump', 0.5 * quiet, 0, 0.15); break
         case 'windup': sound.play('windup', 0.25 + near * 0.45, pan, 0.03); hud.point(e.x, e.z, false); break
@@ -222,6 +223,12 @@ async function start(): Promise<void> {
         case 'whistle': sound.play('whistle', 0.15 + near * 0.6, pan, 0.04); break
         case 'shellLand': sound.play('explode', 0.25 + near * 0.5, pan * 0.7); break
         case 'stomp': sound.play('stomp', 0.4 + near * 0.6, pan * 0.6); break
+        case 'fuse': sound.play('fuse', 0.4 + near * 0.5, pan, 0); hud.point(e.x, e.z, false); break
+        case 'boom': sound.play('explode', 0.25 + near * 0.55, pan * 0.7, 0.12); break
+        case 'sight': sound.play('sight', 0.25 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'sightLock': sound.play('sightLock', 0.3 + near * 0.4, pan, 0); break
+        case 'hum': sound.play('hum', 0.4 + near * 0.5, pan * 0.7, 0); hud.point(e.x, e.z, false); break
+        case 'discharge': sound.play('zap', 0.4 + near * 0.5, pan * 0.6); sound.play('explode', 0.2 + near * 0.5, pan * 0.6); break
         case 'charge': sound.play('charge', 0.2 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'bolt': sound.play('bolt', 0.2 + near * 0.4, pan); break
         case 'boltWall': sound.play('wall', 0.7 * near, pan); break

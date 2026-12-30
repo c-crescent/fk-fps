@@ -18,15 +18,20 @@ import { SHELLS } from '../sim/shells'
 import { KESTREL_COLOR, KestrelView } from './kestrels'
 import { MarkView } from './marks'
 import { HazardView } from './hazards'
+import { LANCER_COLOR, LancerView } from './lancers'
+import { MAGNET_COLOR, MagnetView } from './magnets'
+import { SQUIB_COLOR, SquibView } from './squibs'
 import { StatusView } from './status'
 import { ShotView } from './shots'
 import { STOMPER_COLOR, StomperView } from './stompers'
+import { ZoneView } from './zones'
+import { KINDS, ROLES } from '../content/machines'
 
 const SKY = 0xdfe5e6, ACCENT = 0xff4a1c
 const RAD = Math.PI / 180
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 /** Debris color by machine, in the order of the 'kill' event's value. */
-const KIND_COLORS = [ACCENT, 0x2b55d4, STOMPER_COLOR, RAM_COLOR, MORTAR_COLOR, KESTREL_COLOR]
+const KIND_COLORS = [ACCENT, 0x2b55d4, STOMPER_COLOR, RAM_COLOR, MORTAR_COLOR, KESTREL_COLOR, SQUIB_COLOR, LANCER_COLOR, MAGNET_COLOR]
 
 export class View {
   readonly renderer: THREE.WebGLRenderer
@@ -38,9 +43,10 @@ export class View {
   private readonly sun = new THREE.DirectionalLight(0xfff6ea, 2.7)
   private readonly blast = new THREE.PointLight(0xffa765, 0, 14, 1.6)
   private torsos!: THREE.InstancedMesh; private heads!: THREE.InstancedMesh; private blobs!: THREE.InstancedMesh
-  private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView; mortars: MortarView; kestrels: KestrelView } | null = null
+  private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView; mortars: MortarView; kestrels: KestrelView; squibs: SquibView; lancers: LancerView; magnets: MagnetView } | null = null
   private readonly shots = new ShotView()
   private readonly rings = new RingView()
+  private readonly zones = new ZoneView()
   private readonly marks = new MarkView()
   private readonly hazards = new HazardView()
   private readonly status = new StatusView()
@@ -77,7 +83,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.shells.group, this.status.group, this.hazards.group, this.marks.mesh)
+    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.shells.group, this.status.group, this.hazards.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -149,16 +155,20 @@ export class View {
     return m
   }
 
+  /** Lines and markings that belong to a kind but not to its figure. */
+  private extras(c: NonNullable<View['crowd']>): THREE.Object3D[] { return [c.rams.lanes, c.kestrels.laser, c.lancers.lines, c.magnets.field] }
+
   /** (Re)creates the target batches for a new world. */
   attach(world: World): void {
     for (const old of [this.torsos, this.heads, this.blobs]) {
       if (old) { this.scene.remove(old); old.geometry.dispose(); (old.material as THREE.Material).dispose(); old.dispose() }
     }
     for (const c of this.crowd ? Object.values(this.crowd) : []) { this.scene.remove(c.group); c.dispose() }
-    if (this.crowd) this.scene.remove(this.crowd.kestrels.laser)
-    this.crowd = world.fight && { scrappers: new ScrapperView(world.fight.scrappers.length), gunners: new GunnerView(world.fight.gunners.length), stompers: new StomperView(world.fight.stompers.length), rams: new RamView(world.fight.rams.length), mortars: new MortarView(world.fight.mortars.length), kestrels: new KestrelView(world.fight.kestrels.length) }
+    if (this.crowd) this.scene.remove(...this.extras(this.crowd))
+    this.crowd = world.fight && { scrappers: new ScrapperView(world.fight.scrappers.length), gunners: new GunnerView(world.fight.gunners.length), stompers: new StomperView(world.fight.stompers.length), rams: new RamView(world.fight.rams.length), mortars: new MortarView(world.fight.mortars.length), kestrels: new KestrelView(world.fight.kestrels.length),
+      squibs: new SquibView(world.fight.squibs.length), lancers: new LancerView(world.fight.lancers.length), magnets: new MagnetView(world.fight.magnets.length) }
     if (this.crowd) for (const c of Object.values(this.crowd)) this.scene.add(c.group)
-    if (this.crowd) this.scene.add(this.crowd.rams.lanes, this.crowd.kestrels.laser)
+    if (this.crowd) this.scene.add(...this.extras(this.crowd))
     this.fall = 0
     const n = Math.max(1, world.targets.length)
     const shell = new THREE.CylinderGeometry(0.42, 0.24, 1.05, 7).translate(0, 0.85, 0)
@@ -253,7 +263,7 @@ export class View {
         case 'hitTarget': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.weak ? 12 : 6, 4.2, 0.045, e.weak ? 0xffffff : ACCENT); break
         case 'kill':
           fx.burst(e.x, e.y, e.z, e.nx * 0.8, 0.5, e.nz * 0.8, 46, 6.5, 0.12, KIND_COLORS[e.value] ?? ACCENT)
-          if (e.value >= 2) {
+          if (ROLES[KINDS[e.value]!] === 'heavy') {
             fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 90, 10, 0.22, KIND_COLORS[e.value]!); fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 40, 8, 0.2, 0x34383c)
             this.shots.explode(e.x, e.y, e.z, 3); this.shake = 1
             if (e.value === 5) for (const [ox, oy, oz] of [[1.8, 0.4, 0.5], [-1.6, 0, -0.8], [0.3, 0.6, -2]] as const) { this.shots.explode(e.x + ox, e.y + oy, e.z + oz, 4); fx.burst(e.x + ox, e.y + oy, e.z + oz, ox / 2, 0.4, oz / 2, 60, 12, 0.24, ox > 1 ? 0xff8a2a : 0x34383c) }
@@ -273,6 +283,16 @@ export class View {
           this.shots.explode(e.x, e.y, e.z, e.value)
           fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 34, 8, 0.12, 0x8a8f94); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.6, 0, 18, 7, 0.08, 0xff8a2a)
           this.shake = Math.min(1, this.shake + Math.max(0, 0.7 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 14))
+          break
+        case 'boom':
+          this.shots.explode(e.x, e.y, e.z, e.value)
+          fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 34, 9, 0.1, SQUIB_COLOR); fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 18, 6, 0.12, 0x34383c)
+          this.shake = Math.min(1, this.shake + Math.max(0, 0.6 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 16))
+          break
+        case 'discharge':
+          this.shots.explode(e.x, e.y, e.z, e.value)
+          fx.burst(e.x, e.y, e.z, 0, 0.2, 0, 60, 13, 0.08, 0xffffff); fx.burst(e.x, e.y - 0.6, e.z, 0, 0.4, 0, 40, 11, 0.1, 0x8a8f94)
+          this.shake = Math.min(1, this.shake + Math.max(0, 0.95 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 20))
           break
         case 'surge': fx.burst(e.x, e.y + 0.7, e.z, 0, 0, 0, 60, 9, 0.08, 0x5fe6ff); this.shake = Math.min(1, this.shake + 0.4); break
         case 'beam': this.shake = Math.min(1, this.shake + 0.35); break
@@ -362,9 +382,13 @@ export class View {
       this.crowd.rams.update(world.fight.rams, t.ramWindup, alpha)
       this.crowd.mortars.update(world.fight.mortars, t.mortarWindup, alpha)
       this.crowd.kestrels.update(world.fight.kestrels, t.kestrelWindup, alpha, dt)
+      this.crowd.squibs.update(world.fight.squibs, t.squibFuse, alpha)
+      this.crowd.lancers.update(world.fight.lancers, t.lancerAim, alpha)
+      this.crowd.magnets.update(world.fight.magnets, t.magnetWindup, t.magnetRange, alpha)
     }
     this.shots.update(world, alpha, dt)
     this.marks.update(world, alpha, cam)
+    this.zones.update(world.fight?.machines)
     this.rings.update(world.fight?.shocks.items, alpha)
     this.hazards.update(world.hazards.tiles)
     this.status.update(world, alpha, dt)

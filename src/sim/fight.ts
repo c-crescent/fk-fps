@@ -6,7 +6,9 @@ import { Bolts } from './bolts'
 import type { EventQueue } from './events'
 import { Gunner } from './gunner'
 import { Kestrel } from './kestrel'
+import { Lancer } from './lancer'
 import type { FightContext, Machine } from './machine'
+import { Magnet } from './magnet'
 import { Mortar } from './mortar'
 import { Nav } from './nav'
 import { DT, type Physics } from './physics'
@@ -16,6 +18,7 @@ import type { Rng } from './rng'
 import { Scrapper } from './scrapper'
 import { Shells } from './shells'
 import { Shocks } from './shocks'
+import { Squib } from './squib'
 import { Stomper } from './stomper'
 
 /** Scrappers that keep coming during a boss fight: something to heal from, and the push that goes with its pull. */
@@ -35,6 +38,13 @@ export class Fight {
   readonly rams: Ram[]
   readonly mortars: Mortar[]
   readonly kestrels: Kestrel[]
+  readonly squibs: Squib[]
+  readonly lancers: Lancer[]
+  readonly magnets: Magnet[]
+  /** The same machines by kind. */
+  private readonly pools: Record<MachineKind, readonly Machine[]>
+  /** Set by the world: what a Squib's blast does to the machines around it. */
+  boom: FightContext['boom'] = () => {}
   /** The boss, from its arrival until it is destroyed. */
   boss: Kestrel | null = null
   private helpIn = 0
@@ -80,8 +90,12 @@ export class Fight {
     this.rams = Array.from({ length: 3 }, (_, i) => new Ram(physics, rng, 25 + i))
     this.mortars = Array.from({ length: 3 }, (_, i) => new Mortar(physics, rng, 28 + i))
     this.kestrels = [new Kestrel(physics, rng, 31)]
-    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams, ...this.mortars, ...this.kestrels]
-    player.obstacles = [...this.stompers, ...this.rams, ...this.mortars]
+    this.squibs = Array.from({ length: 8 }, (_, i) => new Squib(physics, rng, 32 + i))
+    this.lancers = Array.from({ length: 5 }, (_, i) => new Lancer(physics, rng, 40 + i))
+    this.magnets = [new Magnet(physics, rng, 45)]
+    this.pools = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars, kestrel: this.kestrels, squib: this.squibs, lancer: this.lancers, magnet: this.magnets }
+    this.machines = Object.values(this.pools).flat()
+    player.obstacles = [...this.stompers, ...this.rams, ...this.mortars, ...this.magnets]
     this.shells = new Shells(physics)
     this.wave = wave - 1
     this.bolts = new Bolts(physics)
@@ -89,7 +103,8 @@ export class Fight {
     this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
     const maps = pathsOf(room)
     this.ctx = { tick: 0, t, nav: maps.nav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
-      fire: (x, y, z, at, damage) => this.bolts.fire(x, y, z, at, t, events, damage),
+      fire: (x, y, z, at, damage, speed) => this.bolts.fire(x, y, z, at, t, events, damage, speed),
+      boom: (x, y, z) => this.boom(x, y, z),
       bomb: (x, y, z, at) => this.shells.drop(x, y, z, at, t),
       stomp: (x, y, z, range) => this.shocks.fire(x, y, z, range),
       lob: (x, y, z, lead, at) => { this.shells.fire(x, y, z, at, lead, t) } }
@@ -132,10 +147,8 @@ export class Fight {
     // Later rooms: more at once, and starting closer together, or the extra turns would never be used
     const bolder = this.room === BOSS_ROOM ? 0 : this.room * BOLDER
     let melee = 0, shots = 0
-    for (const s of this.scrappers) if (s.attacking) melee++
-    for (const g of this.gunners) if (g.attacking) shots++
     let heavies = 0
-    for (const m of this.machines) if (m.attacking && ROLES[m.kind] === 'heavy') heavies++
+    for (const m of this.machines) if (m.attacking) { const role = ROLES[m.kind]; if (role === 'melee') melee++; else if (role === 'ranged') shots++; else heavies++ }
     p.crowded = false
     for (const m of this.machines) {
       if (!m.alive) continue
@@ -143,7 +156,7 @@ export class Fight {
       m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
       if (!was && m.attacking) {
-        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst }[m.kind as 'ram'] / m.tempo + 0.9 }
+        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst, magnet: t.magnetWindup + t.magnetPull }[m.kind as 'ram'] / m.tempo + 0.9 }
         else if (role === 'ranged') { shots++; this.shotGap = (t.gunnerGap * t.gunnerTurns) / (t.gunnerTurns + bolder) } else { melee++; this.meleeGap = (0.22 * t.scrapperTurns) / (t.scrapperTurns + bolder) }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
@@ -166,7 +179,7 @@ export class Fight {
   private patience(kind: MachineKind): number {
     const mine = this.lastTurn[kind] ?? -1
     let ahead = 0
-    for (const list of [this.stompers, this.rams, this.mortars, this.kestrels]) {
+    for (const list of [this.stompers, this.rams, this.mortars, this.kestrels, this.magnets]) {
       const k = list[0]!.kind
       if (k !== kind && (this.lastTurn[k] ?? -1) < mine && list.some((m) => m.alive)) ahead++
     }
@@ -207,8 +220,7 @@ export class Fight {
     // Never quiet during a wave: the next group comes while part of the last one is still fighting
     if (this.queue.length && this.due === 0 && (field <= this.groupPoints * t.nextGroupAt || this.sinceGroup > t.groupTimeout)) this.release()
     if (this.due > 0 && (this.spawnGap <= 0 || field === 0)) {
-      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars, kestrel: this.kestrels }[this.queue[0]!]
-      const free = pool.find((m) => !m.alive)
+      const free = this.pools[this.queue[0]!].find((m) => !m.alive)
       if (free) {
         const at = this.spawnPoint(p)
         free.spawn(at[0], at[1], at[2], t)

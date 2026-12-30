@@ -19,14 +19,14 @@ export class Bolts {
   constructor(private physics: Physics) {}
   clear(): void { for (const b of this.items) b.on = false }
 
-  fire(x: number, y: number, z: number, p: Aim, t: Tuning, events: EventQueue, damage = t.boltDamage): void {
+  fire(x: number, y: number, z: number, p: Aim, t: Tuning, events: EventQueue, damage = t.boltDamage, speed = t.boltSpeed): void {
     const b = this.items.find((i) => !i.on)
     if (!b) return
-    const dx = p.x - x, dy = p.y + 1.05 - y, dz = p.z - z, l = Math.hypot(dx, dy, dz) || 1, v = t.boltSpeed / l
+    const dx = p.x - x, dy = p.y + 1.05 - y, dz = p.z - z, l = Math.hypot(dx, dy, dz) || 1, v = speed / l
     b.on = true; b.damage = damage; b.passed = b.mine = false
     b.x = b.px = x; b.y = b.py = y; b.z = b.pz = z
     b.vx = dx * v; b.vy = dy * v; b.vz = dz * v
-    b.left = this.physics.wallDistance(x, y, z, dx / l, dy / l, dz / l, 80) / t.boltSpeed
+    b.left = this.physics.wallDistance(x, y, z, dx / l, dy / l, dz / l, 80) / speed
     events.push('bolt', x, y, z)
   }
 
