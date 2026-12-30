@@ -1,6 +1,6 @@
 type SoundName = 'shot' | 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap'
+  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -65,6 +65,12 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   // Ticks that speed up over the same 0.8 s the tile takes to fire
   arm: [0.8, () => { let ph = 0; return (t, p) => { ph += (5 + 26 * p * p) / 44100; return (Math.sin(TAU * (900 + 700 * p) * t) * Math.exp(-(ph % 1) * 9) * 0.5 + ((t * 100) % 1 - 0.5) * 0.25 * p) * 0.8 } }],
   zap: [0.45, () => { let lp = 0, n = 0; return (t, p) => { if (Math.random() < 0.02) n = Math.random() * 2 - 1; lp += (noise() - lp) * 0.7; return Math.tanh(((t * 100) % 1 - 0.5) * 2.2 + n * 1.2 + lp) * 0.7 * (1 - p) ** 1.5 } }],
+  // Barrels spinning up: a purr that turns into a whine
+  spin: [0.62, () => { let ph = 0, a = 0; return (_t, p) => { ph += (14 + 60 * p) / 44100; a += (300 + 1100 * p * p) / 44100; return ((ph % 1 < 0.4 ? 0.5 : -0.2) * (noise() * 0.4 + 0.6) + Math.sin(a * TAU) * 0.35) * 0.6 * (0.3 + 0.7 * p) } }],
+  dive: [1.3, () => { let ph = 0, lp = 0; return (_t, p) => { ph += (380 - 230 * p) / 44100; lp += (noise() - lp) * (0.1 + 0.25 * Math.sin(p * Math.PI)); return Math.tanh(((ph % 1) * 2 - 1) * 0.45 + lp * 2) * 0.7 * Math.sin(Math.PI * p ** 0.7) } }],
+  // Rises while the line follows you, then holds one steady high note once it has stopped
+  track: [1.4, () => { let ph = 0; return (t) => { const k = Math.min(1, t / 1), held = t > 1; ph += (held ? 1560 : 330 + 750 * k * k) / 44100; return (Math.sin(ph * TAU) + 0.4 * Math.sin(ph * 2 * TAU)) * 0.35 * (held ? ((t * 18) % 1 < 0.6 ? 1 : 0.15) : 0.3 + 0.5 * k) } }],
+  beam: [1.1, () => { let a = 0, lp = 0; return (t, p) => { a += (92 + 5 * Math.sin(t * 60)) / 44100; lp += (noise() - lp) * 0.5; return Math.tanh((((a % 1) * 2 - 1) + ((a * 3.02) % 1 - 0.5) + lp * 0.9) * 1.8) * 0.6 * Math.min(1, t * 40, (1 - p) * 8) } }],
   jet: [0.2, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * 0.16; return lp * 1.3 * Math.sin(p * Math.PI) } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],

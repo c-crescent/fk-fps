@@ -31,7 +31,9 @@ export interface FightContext {
   events: EventQueue
   /** `shell` marks mortar blasts, which Block can stop. */
   hurt(amount: number, x: number, z: number, shell?: boolean): void
-  fire(x: number, y: number, z: number, at: Aim): void
+  fire(x: number, y: number, z: number, at: Aim, damage?: number): void
+  /** Drops a cluster bomb. */
+  bomb(x: number, y: number, z: number, at: Aim): void
   stomp(x: number, y: number, z: number, range: number): void
   lob(x: number, y: number, z: number, lead: number, at: Aim): void
 }
@@ -232,7 +234,7 @@ export abstract class Machine {
     this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * rate)
   }
 
-  private sync(jump: boolean): void {
+  protected sync(jump: boolean): void {
     this.want.x = this.x; this.want.y = this.y + this.shape.height / 2; this.want.z = this.z
     if (jump) this.body.setTranslation(this.want, true)
     this.body.setNextKinematicTranslation(this.want)

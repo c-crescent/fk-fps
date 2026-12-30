@@ -95,3 +95,10 @@ body.choosing #banner, body.choosing #perf { visibility: hidden; }
 select { font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--ink); min-height: 38px; padding: 2px 8px; } #lead label { align-items: center; }
 
 #fade { position: absolute; inset: 0; background: var(--paper); opacity: 0; }
+#boss { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); width: min(520px, 40vw); text-align: center; font-weight: 700; font-size: 24px; line-height: 1; }
+#boss > div { position: relative; height: 14px; margin-top: 7px; background: rgba(243,244,243,.85); outline: 2px solid var(--ink); }
+#boss b { position: absolute; inset: 0; background: var(--hot); transform-origin: left; }
+#boss i { position: absolute; left: 30%; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+#boss.charged b { background: #0aa3c9; }
+#hud.boss #roombox, #hud.boss #wavebox, #hud.boss #leftbox { display: none; }
+@media (max-width: 900px) { #boss { top: 84px; } }

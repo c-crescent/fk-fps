@@ -3,8 +3,8 @@
  * machines stop you from simply running away. Other machines build on top of that pair and never replace it.
  */
 export type Role = 'melee' | 'ranged' | 'heavy'
-export type MachineKind = 'scrapper' | 'gunner' | 'stomper' | 'ram' | 'mortar'
-export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy', mortar: 'heavy' }
+export type MachineKind = 'scrapper' | 'gunner' | 'stomper' | 'ram' | 'mortar' | 'kestrel'
+export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy', mortar: 'heavy', kestrel: 'heavy' }
 
 export type Group = Record<MachineKind, number>
 
@@ -24,7 +24,7 @@ export function arrivalOrder(g: Group): MachineKind[] {
  * How much pressure one machine adds, with a Scrapper as 1. Weighs how long it takes to destroy, how hard it hits
  * and how much it dictates where you go. Everything that sizes a fight counts in these points, never in heads.
  */
-export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5 }
+export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5, kestrel: 8 }
 export const threatOf = (g: Group): number => (Object.keys(g) as MachineKind[]).reduce((sum, k) => sum + g[k] * THREAT[k], 0)
 
 /**
@@ -50,7 +50,7 @@ const HEAVY_SHARE = 0.6
 
 /** Who appears in each wave. Spends the budget exactly and always satisfies hasFoundation(). */
 export function waveGroup(n: number): Group {
-  const g: Group = { scrapper: 0, gunner: 0, stomper: 0, ram: 0, mortar: 0 }, budget = waveBudget(n)
+  const g: Group = { scrapper: 0, gunner: 0, stomper: 0, ram: 0, mortar: 0, kestrel: 0 }, budget = waveBudget(n)
   // Newest first, so each one is the focus until the next arrives. It debuts alone and gains at most one per wave.
   const shop = HEAVIES.filter((h) => n >= h.from).sort((a, b) => b.from - a.from)
   let left = budget * HEAVY_SHARE

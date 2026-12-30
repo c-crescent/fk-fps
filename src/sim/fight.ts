@@ -1,10 +1,11 @@
 import { arrivalOrder, ROLES, THREAT, waveGroup, type MachineKind } from '../content/machines'
-import { BOLDER, ROOMS } from '../content/rooms'
+import { BOLDER, BOSS_ROOM, LAST_WAVE, ROOMS } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import { GRENADE } from '../content/upgrades'
 import { Bolts } from './bolts'
 import type { EventQueue } from './events'
 import { Gunner } from './gunner'
+import { Kestrel } from './kestrel'
 import type { FightContext, Machine } from './machine'
 import { Mortar } from './mortar'
 import { Nav } from './nav'
@@ -17,6 +18,8 @@ import { Shells } from './shells'
 import { Shocks } from './shocks'
 import { Stomper } from './stomper'
 
+/** Scrappers that keep coming during a boss fight: something to heal from, and the push that goes with its pull. */
+const HELP = { size: 3, every: 8, first: 4 }
 const FIRST_BREAK = 1.5, BREAK = 2.5
 
 /** Path maps take a moment to build, so each room's are kept. */
@@ -31,6 +34,10 @@ export class Fight {
   readonly stompers: Stomper[]
   readonly rams: Ram[]
   readonly mortars: Mortar[]
+  readonly kestrels: Kestrel[]
+  /** The boss, from its arrival until it is destroyed. */
+  boss: Kestrel | null = null
+  private helpIn = 0
   readonly shells: Shells
   readonly machines: Machine[]
   readonly shocks = new Shocks()
@@ -72,7 +79,8 @@ export class Fight {
     this.stompers = Array.from({ length: 3 }, (_, i) => new Stomper(physics, rng, 22 + i))
     this.rams = Array.from({ length: 3 }, (_, i) => new Ram(physics, rng, 25 + i))
     this.mortars = Array.from({ length: 3 }, (_, i) => new Mortar(physics, rng, 28 + i))
-    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams, ...this.mortars]
+    this.kestrels = [new Kestrel(physics, rng, 31)]
+    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams, ...this.mortars, ...this.kestrels]
     player.obstacles = [...this.stompers, ...this.rams, ...this.mortars]
     this.shells = new Shells(physics)
     this.wave = wave - 1
@@ -81,9 +89,10 @@ export class Fight {
     this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
     const maps = pathsOf(room)
     this.ctx = { tick: 0, t, nav: maps.nav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
-      fire: (x, y, z, at) => this.bolts.fire(x, y, z, at, t, events),
+      fire: (x, y, z, at, damage) => this.bolts.fire(x, y, z, at, t, events, damage),
+      bomb: (x, y, z, at) => this.shells.drop(x, y, z, at, t),
       stomp: (x, y, z, range) => this.shocks.fire(x, y, z, range),
-      lob: (x, y, z, lead, at) => this.shells.fire(x, y, z, at, lead, t) }
+      lob: (x, y, z, lead, at) => { this.shells.fire(x, y, z, at, lead, t) } }
     this.enter(room)
   }
 
@@ -93,6 +102,7 @@ export class Fight {
     this.room = room; this.nav = this.ctx.nav = nav; this.bigNav = this.ctx.bigNav = bigNav
     this.navNode = -2; this.navGap = this.bigGap = 0; this.past.length = 0
     this.bolts.clear(); this.shells.clear(); this.shocks.clear()
+    this.boss = null
   }
 
   /** Starts the next wave this many seconds from now. */
@@ -120,7 +130,7 @@ export class Fight {
     // Attacks take turns: a limited number at once, never two of a kind starting on the same beat
     this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT
     // Later rooms: more at once, and starting closer together, or the extra turns would never be used
-    const bolder = this.room * BOLDER
+    const bolder = this.room === BOSS_ROOM ? 0 : this.room * BOLDER
     let melee = 0, shots = 0
     for (const s of this.scrappers) if (s.attacking) melee++
     for (const g of this.gunners) if (g.attacking) shots++
@@ -133,12 +143,12 @@ export class Fight {
       m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
       if (!was && m.attacking) {
-        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap }[m.kind as 'ram'] / m.tempo + 0.9 }
+        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst }[m.kind as 'ram'] / m.tempo + 0.9 }
         else if (role === 'ranged') { shots++; this.shotGap = (t.gunnerGap * t.gunnerTurns) / (t.gunnerTurns + bolder) } else { melee++; this.meleeGap = (0.22 * t.scrapperTurns) / (t.scrapperTurns + bolder) }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
     }
-    this.bolts.step(DT, p, t, events, ctx.hurt)
+    this.bolts.step(DT, p, events, ctx.hurt)
     this.shocks.step(DT, p, t, ctx.hurt)
     this.shells.step(p, t, events, this.hurtShell)
   }
@@ -156,7 +166,7 @@ export class Fight {
   private patience(kind: MachineKind): number {
     const mine = this.lastTurn[kind] ?? -1
     let ahead = 0
-    for (const list of [this.stompers, this.rams, this.mortars]) {
+    for (const list of [this.stompers, this.rams, this.mortars, this.kestrels]) {
       const k = list[0]!.kind
       if (k !== kind && (this.lastTurn[k] ?? -1) < mine && list.some((m) => m.alive)) ahead++
     }
@@ -178,7 +188,12 @@ export class Fight {
   private direct(t: Tuning, p: Player, events: EventQueue): void {
     if (this.pause > 0) {
       this.pause -= DT
-      if (this.pause <= 0) {
+      if (this.pause <= 0 && this.room === BOSS_ROOM && this.wave + 1 === LAST_WAVE) {
+        const k = this.boss = this.kestrels[0]!
+        this.wave++; this.helpIn = HELP.first
+        k.boss = true; k.spawn(0, 0, p.z > 0 ? -12 : 12, t)
+        events.push('wave', 0, 0, 0, 0, 0, 0, this.wave)
+      } else if (this.pause <= 0) {
         this.queue.push(...arrivalOrder(waveGroup(++this.wave)))
         this.waveTotal = this.queue.reduce((sum, k) => sum + THREAT[k], 0)
         this.release()
@@ -187,11 +202,12 @@ export class Fight {
       return
     }
     this.spawnGap -= DT; this.sinceGroup += DT
+    if (this.boss) this.help(events)
     const field = this.fieldPoints
     // Never quiet during a wave: the next group comes while part of the last one is still fighting
     if (this.queue.length && this.due === 0 && (field <= this.groupPoints * t.nextGroupAt || this.sinceGroup > t.groupTimeout)) this.release()
     if (this.due > 0 && (this.spawnGap <= 0 || field === 0)) {
-      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars }[this.queue[0]!]
+      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars, kestrel: this.kestrels }[this.queue[0]!]
       const free = pool.find((m) => !m.alive)
       if (free) {
         const at = this.spawnPoint(p)
@@ -201,6 +217,22 @@ export class Fight {
       } else if (new Set(this.queue).size > 1) this.queue.push(this.queue.shift()!)   // that kind is full: let the other through
     }
     if (!this.queue.length && this.aliveCount === 0) { this.pause = BREAK; events.push('waveClear', 0, 0, 0, 0, 0, 0, this.wave) }
+  }
+
+  /** Keeps a few Scrappers around the boss. They fall with it. */
+  private help(events: EventQueue): void {
+    if (!this.boss!.alive) {
+      this.boss = null; this.queue.length = this.due = 0
+      this.bolts.clear(); this.shells.clear()
+      for (const m of this.machines) if (m.alive) { m.damage(1e9); events.push('kill', m.x, m.centerY, m.z, 0, 0.5, 0, 0) }
+      return
+    }
+    if (this.scrappers.some((s) => s.alive) || this.queue.length) return
+    this.helpIn -= DT
+    if (this.helpIn > 0) return
+    this.helpIn = HELP.every
+    for (let i = 0; i < HELP.size; i++) this.queue.push('scrapper')
+    this.due = HELP.size
   }
 
   /** A random spawn point at a fair distance: far enough to see it coming, near enough to matter soon. */

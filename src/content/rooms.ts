@@ -8,6 +8,8 @@ export interface Room {
   enemySpawns: [number, number, number][]
   pits?: Pit[]
   tiles?: Tile[]
+  /** Shown on the wall and in the interface instead of a number. */
+  name?: string
 }
 /** A shock tile: middle of its top, width and depth. Always on level floor. */
 export interface Tile { at: [number, number, number]; size: [number, number] }
@@ -75,7 +77,24 @@ const terraces: Room = {
   ],
 }
 
-export const ROOMS: readonly Room[] = [RANGE, island, terraces]
-export const LAST_WAVE = ROOMS.length * WAVES_PER_ROOM
-/** The room a wave belongs to. Waves past the end stay in the last one. */
-export const roomOf = (wave: number): number => Math.min(ROOMS.length - 1, Math.floor((wave - 1) / WAVES_PER_ROOM))
+/** The boss arena: flat and open, with six pillars from floor to roof to hide behind. */
+const arena: Room = {
+  name: 'Kestrel', walls: { x: 22, z: 22 }, spawn: [0, 0.05, 19],
+  boxes: [
+    ...shell(22, 22),
+    ...[[11, 0], [-11, 0], [5.5, 9.5], [-5.5, 9.5], [5.5, -9.5], [-5.5, -9.5]].flatMap(([x, z]): Box[] => [
+      { at: [x!, 4.3, z!], size: [2.4, 8.6, 2.4], color: COVER },
+      { at: [x!, 0.2, z!], size: [2.8, 0.4, 2.8], color: 0x34383c },
+    ]),
+    ...beams(22, 20, BEAM_GAP),
+  ],
+  enemySpawns: [[-19, 0, -19], [0, 0, -20], [19, 0, -19], [-20, 0, 0], [20, 0, 0], [-19, 0, 19], [19, 0, 19], [0, 0, 0], [-8, 0, 20], [8, 0, 20]],
+}
+
+/** Three rooms, then the arena. */
+export const ROOMS: readonly Room[] = [RANGE, island, terraces, arena]
+export const BOSS_ROOM = 3
+/** The boss is the wave after the last room's. */
+export const LAST_WAVE = BOSS_ROOM * WAVES_PER_ROOM + 1
+/** The room a wave belongs to. Waves past the boss stay in the last room before it. */
+export const roomOf = (wave: number): number => wave === LAST_WAVE ? BOSS_ROOM : Math.min(BOSS_ROOM - 1, Math.floor((wave - 1) / WAVES_PER_ROOM))

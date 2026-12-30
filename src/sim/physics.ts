@@ -31,6 +31,8 @@ export class Physics {
   pits: readonly Pit[] = []
   /** Whether a point is over a hole in the floor, or within `grow` metres of one. */
   inPit(x: number, z: number, grow = 0): boolean { return this.pits.some((p) => Math.abs(x - p.x) < p.w / 2 + grow && Math.abs(z - p.z) < p.d / 2 + grow) }
+  /** Solid things tall enough to be in a flyer's way. */
+  towers: { x: number; z: number; hx: number; hz: number }[] = []
   private fixed: RAPIER.Collider[] = []
 
   constructor(room: Room) {
@@ -42,6 +44,8 @@ export class Physics {
   enter(room: Room): void {
     for (const c of this.fixed) this.world.removeCollider(c, false)
     this.fixed = []; this.walls = room.walls; this.pits = room.pits ?? []
+    this.towers = room.boxes.filter((b) => b.only !== 'visible' && b.at[1] + b.size[1] / 2 > 4.4 && Math.abs(b.at[0]) < room.walls.x && Math.abs(b.at[2]) < room.walls.z)
+      .map((b) => ({ x: b.at[0], z: b.at[2], hx: b.size[0] / 2, hz: b.size[2] / 2 }))
     for (const b of room.boxes) {
       if (b.only === 'visible') continue
       const d = RAPIER.ColliderDesc.cuboid(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2).setTranslation(...b.at)

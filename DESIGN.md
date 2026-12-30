@@ -65,26 +65,21 @@ Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2
 - Each room lets one more machine of each kind attack at once: Scrappers 3, 4, 5 and Gunners 2, 3, 4. Attacks also start closer together by the same factor, or the extra turns would go unused.
 
 ## Bosses
-### Kestrel (cycle 1, not built)
-A gunship, and the first enemy that flies.
-- **Guns**: every so often it fires a rapid burst, like an upgraded Gunner.
-- **Cluster bomb**: now and then it drops one onto marked circles, like the Mortar's.
-- **Supercharged**: at 30% health it adds lasers to its guns. Only in the boss fight, never as a normal enemy.
-- **Arena**: has pillars the player can hide behind.
-- **Weak point**: at the back, so the Kestrel has to stop turning towards the player at some point.
+### Kestrel (cycle 1)
+A gunship, and the first enemy that flies. Numbers are in the Kestrel group of the tuning panel.
 
-Proposals, not decided yet
-- Guns: 0.6 s wind-up with glowing barrels, then about 10 bolts in 1.2 s that trail behind a moving player. Strafing beats it, standing still does not.
-- Cluster bomb: one big circle that splits into about five small ones. It aims at where the player hides, so no pillar is safe for long.
-- Laser: a thin line tracks the player for about 1 s, stops moving, then turns into a beam. Pillars block it. Guns and lasers take turns, so there is always a way out.
-- Flight: circles 5 to 6 m up and moves to get a clear shot around pillars. It never leaves the reach of any weapon.
-- Weak point: the engine at the back, always vulnerable. Its attacks decide when the player can see it:
-  - Cluster bomb: a bombing run. It locks its heading, flies straight over the player, drops the bomb and keeps going for about 1.5 s with its back to them, then takes about 1 s to turn round. The main chance.
-  - Laser: its heading locks when the line stops moving and stays locked until the beam ends, about 1.5 s. A quick player can get round behind it.
-  - Guns: it keeps turning, but slowly, so a dash underneath gets a short look at the engine.
-- Scrappers arrive in small groups through the fight: they are the melee half of the foundation and the player's way to get health back.
-- Arena: about 44 x 44 m and flat, with six pillars from floor to roof, no hazards and no high ground.
-- As a normal enemy: less health, guns and cluster bomb only, one at a time, about 8 threat points.
+| Attack | Warning | Answer | Its back |
+|---|---|---|---|
+| **Guns**: 10 shots in 1.2 s, 8 damage each | Barrels glow for 0.6 s | Keep strafing, or a pillar | Turns slowly while firing, so passing underneath gets you behind it |
+| **Cluster bomb**: 25 damage, then five pieces of 12 | A bomb under its belly, then marked circles: one big one, then five small ones around it | Leave the big circle | Locks its heading, flies past, and shows its back for 1.5 s before turning round |
+| **Laser**: 25 damage, supercharged only | A line follows you for 1 s, then stops for 0.4 s | One step off the line, or a pillar | Heading locked for 1.5 s |
+
+- Order: guns, guns, bomb. Hiding from its guns for more than 1.2 s brings the bomb.
+- **Supercharged** at 30% health: laser, guns, laser, bomb, with half the rest in between. Only in the boss fight, never as a normal enemy. Guns and lasers take turns.
+- Weak point: the engine at the back. Always vulnerable, like every machine.
+- 6000 health as a boss. Three Scrappers join about every 8 s once the last ones are gone: they are the melee half of the foundation and the player's way to get health back. They fall with the boss.
+- Arena: 44 x 44 m, flat, six pillars from floor to roof, no hazards.
+- As a normal enemy (from cycle 2, not scheduled yet): 900 health, guns and cluster bomb only, 8 threat points, one at a time.
 
 ## Rooms
 1. **Platforms** (48 x 56 m): a platform on each side, one by ramp and one by stairs, and a bridge to a high perch. Also the target range.
@@ -96,7 +91,7 @@ Room 1 has none. Numbers are in `HAZARD` in `src/content/rooms.ts`.
 - **Shock tiles** (rooms 2 and 3, five and four of them): only the player sets one off. It fills up, blinks and ticks for 0.8 s, then shocks everything standing on it: 15 damage to the player, 60 to machines. Running across or jumping avoids it. It rests for 2.5 s afterwards.
 - **Pit** (room 3, in the middle lane under the bridges): falling in costs 25 health and puts the player back on the last firm ground. Machines walk around it. Scrappers can lunge into it, and small machines can be knocked into it; those count as kills. Big machines never fall in.
 
-Picking a card after waves 3 and 6 takes you to the next room. Build, health and ammunition come along; anything in the air does not. The first wave there starts after 3.5 seconds, so you can look around. Clearing wave 9 wins the run until the boss exists.
+Picking a card after waves 3 and 6 takes you to the next room. Build, health and ammunition come along; anything in the air does not. The first wave there starts after 3.5 seconds, so you can look around. The card after wave 9 leads to the boss arena. Beating the boss wins the run; cycle 2 is not built yet.
 
 ## Stages
 | Stage | Contents | Move on when |

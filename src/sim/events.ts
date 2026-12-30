@@ -5,6 +5,7 @@ export type EventType =
   | 'arm' | 'shock' | 'fell' | 'room' | 'won' | 'stick' | 'spread' | 'return' | 'jetStart' | 'jet'
   | 'rail' | 'altReady' | 'lock' | 'lockEnd' | 'turret' | 'launch' | 'pop'
   | 'block' | 'revive' | 'shieldUp' | 'shieldDown'
+  | 'spin' | 'dive' | 'bomb' | 'track' | 'beam' | 'surge'
   | 'load' | 'lob' | 'whistle' | 'shellLand'
   | 'hitWall' | 'hitTarget' | 'kill' | 'respawn'
 

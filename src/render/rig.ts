@@ -5,13 +5,15 @@ export abstract class CrowdView {
   readonly group = new THREE.Group()
   protected readonly rig = new THREE.Object3D()
   private readonly parts: { mesh: THREE.InstancedMesh; joint: THREE.Object3D }[] = []
+  /** Carries the soft shadow; flyers lower it to the floor. */
+  protected readonly ground = new THREE.Object3D()
   private readonly blob: THREE.InstancedMesh
 
   constructor(private count: number, shadowSize: number) {
-    const joint = new THREE.Object3D(); joint.position.y = 0.03
-    this.rig.add(joint)
+    this.ground.position.y = 0.03
+    this.rig.add(this.ground)
     this.blob = this.add(new THREE.CircleGeometry(shadowSize, 12).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x1b2226, transparent: true, opacity: 0.3, depthWrite: false }), joint)
+      new THREE.MeshBasicMaterial({ color: 0x1b2226, transparent: true, opacity: 0.3, depthWrite: false }), this.ground)
   }
 
   protected add(g: THREE.BufferGeometry, m: THREE.Material, joint: THREE.Object3D): THREE.InstancedMesh {

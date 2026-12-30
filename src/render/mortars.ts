@@ -101,8 +101,9 @@ export class ShellView {
       const s = shells?.[i]
       o.shell.visible = o.mark.visible = !!s?.on
       if (!s?.on) return
-      const time = Math.min(s.time, s.t + (alpha - 1) * DT), k = Math.max(0, time / s.time), high = 9 + Math.max(0, s.y - s.sy)
+      const time = Math.min(s.time, s.t + (alpha - 1) * DT), k = Math.max(0, time / s.time), high = s.high && s.high + Math.max(0, s.y - s.sy)
       o.shell.position.set(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k) + 4 * high * k * (1 - k), lerp(s.sz, s.z, k))
+      o.shell.scale.setScalar(s.split ? 1.8 : s.radius < 2 ? 0.6 : 1)
       o.shell.quaternion.setFromUnitVectors(this.up, this.v.set(s.x - s.sx, s.y - s.sy + 4 * high * (1 - 2 * k), s.z - s.sz).normalize())
       o.mark.position.set(s.x, s.y + 0.04, s.z); o.mark.scale.setScalar(s.radius)
       o.mark.quaternion.setFromUnitVectors(this.up, this.v.set(-s.slopeX, 1, -s.slopeZ).normalize())

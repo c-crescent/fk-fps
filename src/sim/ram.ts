@@ -66,7 +66,7 @@ export class Ram extends Machine {
   private otherInLane(ctx: FightContext, reach: number): boolean {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw)
     return ctx.machines.some((o) => {
-      if (o === this || !o.alive || !o.shape.halfWidth) return false
+      if (o === this || !o.alive || !o.shape.halfWidth || o.y - this.y > 2) return false
       const x = o.x - this.x, z = o.z - this.z, along = x * s + z * c
       return along > 0 && along < reach && Math.abs(x * c - z * s) < SHAPE.halfWidth! + o.shape.halfWidth
     })

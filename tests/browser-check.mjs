@@ -1,4 +1,4 @@
-// Usage: browser-check.mjs [range|fight]. Without an argument, runs both side by side.
+// Usage: browser-check.mjs [range|fight|run]. Without an argument, runs all three side by side.
 // Drives the built page in a real browser: real mouse and key events, screenshots, error capture.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -9,7 +9,7 @@ mkdirSync('test-output', { recursive: true })
 const part = process.argv[2]
 if (!part) {
   const { spawn } = await import('node:child_process')
-  const codes = await Promise.all(['range', 'fight'].map((p) => new Promise((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', r))))
+  const codes = await Promise.all(['range', 'fight', 'run'].map((p) => new Promise((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', r))))
   process.exit(codes.some(Boolean) ? 1 : 0)
 }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
@@ -73,7 +73,7 @@ try {
     console.log((await page.innerText('#r-list')).replace(/\n+/g, ' | ')); await page.click('#r-close')
   })
   await step('small window menu', async () => { await page.setViewportSize({ width: 720, height: 600 }); await page.waitForTimeout(300); await shot('9-small') })
-  } else {
+  } else if (part === 'fight') {
   await step('Fight starts a wave', async () => {
     await page.click('#play'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
     await wait(() => __game.world.fight.wave === 1 && __game.world.fight.aliveCount >= 3); await shot('2-wave')
@@ -141,12 +141,17 @@ try {
     assert.equal(await page.textContent('#play'), 'Continue'); await page.click('#play'); await wait(() => __game.mode === 'play')
     assert.ok(await get(() => __game.world.tick) >= a)
   })
-  await step('the third wave leads to room 2, wave 9 to the win screen, and a click starts a new run', async () => {
+  } else {
+  await step('Fight starts', async () => { await page.click('#play'); await wait(() => __game.mode === 'play' && __game.world.fight?.wave === 1 && __game.world.fight.aliveCount > 0) })
+  await step('the third wave leads to room 2, wave 9 to the boss, its end to the win screen, and a click starts a new run', async () => {
     const jump = (wave) => page.evaluate((n) => { const w = __game.world, f = w.fight; for (const m of f.machines) if (m.alive) m.damage(1e6); f.queue.length = f.due = 0; f.wave = n - 1; f.nextIn(0.1)
       const t = setInterval(() => { if (w.offer || w.wonFor >= 0) return clearInterval(t); w.player.hp = __game.tuning.health; if (f.wave === n) for (const m of f.machines) if (m.alive) m.damage(1e6) }, 30) }, wave)
     await jump(3); await wait(() => !!__game.world.offer && __game.world.fight.wave === 3); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
     await wait(() => __game.world.room === 1 && !__game.world.offer); await page.waitForTimeout(700); await shot('11-room-2'); assert.equal(await page.innerText('#room'), '2'); assert.equal(await page.innerText('#wave'), '4')
-    await get(() => __game.world.enter(2)); await jump(9); await wait(() => __game.world.wonFor > 1.2); await shot('12-won'); assert.equal(await page.innerText('#dead-title'), 'Run complete')
+    await get(() => __game.world.enter(2)); await jump(9); await wait(() => !!__game.world.offer && __game.world.fight.wave === 9); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
+    await wait(() => __game.world.room === 3); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.state === 'guns'); await shot('11-boss'); assert.equal(await page.isVisible('#boss'), true); assert.equal(await page.isVisible('#wavebox'), false)
+    await get(() => { const k = __game.world.fight.boss; k.hp = k.maxHp * 0.25 }); await wait(() => __game.world.fight.boss.state === 'beam'); assert.equal(await get(() => document.querySelector('#boss').className), 'charged')
+    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); assert.equal(await page.isVisible('#boss'), false); await get(() => { __game.tuning.health = 100 }); await shot('12-won'); assert.equal(await page.innerText('#dead-title'), 'Run complete')
     await page.mouse.click(400, 300); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.tick < 600); await wait(() => document.querySelector('#dead').hidden)
   })
   await step('death screen, then a click starts again', async () => {

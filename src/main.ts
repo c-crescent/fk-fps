@@ -1,3 +1,4 @@
+import { LAST_WAVE } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
@@ -204,7 +205,13 @@ async function start(): Promise<void> {
         case 'hurt': sound.play('hurt', 0.8); hud.hurt(); hud.point(e.x, e.z, true); break
         case 'heal': sound.play('heal', 0.35); hud.heal(); break
         case 'death': sound.play('death', 0.8, 0, 0); break
-        case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(`Wave ${e.value}`); break
+        case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(world.fight?.boss ? 'Kestrel' : `Wave ${e.value}`); break
+        case 'spin': sound.play('spin', 0.35 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'dive': sound.play('dive', 0.5 + near * 0.3, pan * 0.6); hud.point(e.x, e.z, false); break
+        case 'bomb': sound.play('lob', 0.6, pan * 0.5); break
+        case 'track': sound.play('track', 0.5, pan * 0.5, 0); hud.point(e.x, e.z, false); break
+        case 'beam': sound.play('beam', 0.6, pan * 0.4, 0); break
+        case 'surge': sound.play('raise', 0.9, 0, 0); hud.announce('Supercharged'); break
         case 'arm': sound.play('arm', 0.35 + near * 0.35, 0, 0); break
         case 'shock': sound.play('zap', 0.3 + near * 0.6, pan * 0.6); break
         case 'fell': sound.play('leap', 0.7, 0, 0.02); break
@@ -225,7 +232,7 @@ async function start(): Promise<void> {
         case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce('Revived'); break
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
         case 'shieldDown': sound.play('crash', 0.3); break
-        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce('Clear'); break
+        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce(world.fight?.wave === LAST_WAVE ? 'Kestrel destroyed' : 'Clear'); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }

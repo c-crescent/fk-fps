@@ -19,10 +19,11 @@ const SPOTS: [number, number, number][][] = [
   [[0, 0, 20], [-19, 3, -10], [19, 3, -12], [9, 0, -18]],
   [[0, 0, 20], [0, 3, 3], [-6, 3, -3], [23, 0, 0], [-22, 0, -21], [0, 0, -20]],
   [[0, 0, 25], [-18, 3, 0], [18, 3, 10], [0, 3, 7], [0, 3, -7], [7, 0, 0], [0, 0, 7], [19, 0, -27]],
+  [[0, 0, 19], [0, 0, 0], [13.5, 0, 0], [-5.5, 0, -12], [20, 0, 20]],
 ]
 const inside = (w: World, a: { x: number; y: number; z: number }) => a.y > (w.room === 2 ? -4 : -0.1) && a.y < 11 && Math.abs(a.x) < ROOMS[w.room]!.walls.x && Math.abs(a.z) < ROOMS[w.room]!.walls.z
 
-describe.each([0, 1, 2])('room %i', (room) => {
+describe.each([0, 1, 2, 3])('room %i', (room) => {
   it('connects every spawn point to every part of it, for small and big machines', () => {
     const t0 = performance.now(), { nav, bigNav } = pathsOf(room), ms = performance.now() - t0
     process.stdout.write(`room ${room + 1}: paths built in ${ms.toFixed(0)} ms\n`)
@@ -72,12 +73,12 @@ describe('a run', () => {
   const start = (extra = {}) => new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 11, fight: true, upgrades: true, ...extra })
   /** Destroys everything until cards or the end show up. */
   const clear = (w: World) => run(w, 90, {}, () => { for (const m of w.fight!.machines) if (m.alive) m.damage(1e6); return !!w.offer || w.wonFor >= 0 })
-  it('three waves per room, a card after each of the first eight, then the win', () => {
+  it('three waves per room, a card after each, then the boss and the win', () => {
     const w = start(), rooms: number[] = []; let cards = 0
     for (let wave = 1; wave <= LAST_WAVE; wave++) {
       clear(w); expect(w.fight!.wave).toBe(wave); rooms.push(w.room); if (w.offer) { cards++; w.choose(0) }
     }
-    expect(rooms).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2]); expect(cards).toBe(8); expect(w.wonFor).toBeGreaterThanOrEqual(0); expect(count(w, 'won')).toBe(1)
+    expect(rooms).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3]); expect(cards).toBe(9); expect(w.wonFor).toBeGreaterThanOrEqual(0); expect(count(w, 'won')).toBe(1)
     const x = w.player.x; run(w, 10, { forward: 1, right: 1 }); expect(w.player.x).toBe(x); expect(w.fight!.wave).toBe(LAST_WAVE); expect(w.fight!.aliveCount).toBe(0); expect(w.wonFor).toBeGreaterThan(9)
   })
   it('a new room brings your build and health along, but nothing in the air, and gives you time to look around', () => {
@@ -105,11 +106,11 @@ describe('a run', () => {
     process.stdout.write(`scrappers attacking at once: ${most}\n`); expect(most[0]).toBe(DEFAULT_TUNING.scrapperTurns); expect(most[1]).toBeLessThanOrEqual(4); expect(most[2]).toBeGreaterThan(most[0]!)
   })
   it('starting later puts you in that wave\'s room; going past the end stays there', () => {
-    expect([1, 3, 4, 6, 7, 9, 12].map(roomOf)).toEqual([0, 0, 1, 1, 2, 2, 2]); expect(start({ wave: 7 }).room).toBe(2)
-    const w = start({ wave: 10 }); clear(w); expect(w.offer).not.toBeNull(); w.choose(0); expect(w.room).toBe(2); expect(count(w, 'room')).toBe(0)
+    expect([1, 3, 4, 6, 7, 9, 10, 12].map(roomOf)).toEqual([0, 0, 1, 1, 2, 2, 3, 2]); expect(start({ wave: 7 }).room).toBe(2)
+    const w = start({ wave: 11 }); clear(w); expect(w.offer).not.toBeNull(); w.choose(0); expect(w.room).toBe(2); expect(count(w, 'room')).toBe(0)
   })
   it('a shell still in the air cannot take the win away', () => {
-    const w = new World({ ...DEFAULT_TUNING }, { seed: 11, fight: true, upgrades: true, wave: 9 }); w.player.hp = 1
+    const w = new World({ ...DEFAULT_TUNING }, { seed: 11, fight: true, upgrades: true, wave: LAST_WAVE }); w.player.hp = 1
     run(w, 90, {}, () => { for (const m of w.fight!.machines) if (m.alive) m.damage(1e6); w.player.hp = 1; return count(w, 'waveClear') > 0 })
     w.fight!.bolts.fire(w.player.x, 1, w.player.z - 6, w.player, w.tuning, w.events); run(w, 2); expect(w.deadFor).toBe(-1); expect(w.wonFor).toBeGreaterThan(0)
   })
