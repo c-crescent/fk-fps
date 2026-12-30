@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions; items under "Open" need an answer.
 
 ## Offers
 - After each wave, 3 of the 5 categories are offered: Weapon, Special, Movement Skill, Utility, Stats.
@@ -83,5 +83,26 @@ Notes
 - Reading: dashing into a wall carries on up it for the distance left in the dash, and over the top if it reaches it.
 
 ## Utility upgrades
+Shared across all classes. These have no levels or branches.
+
+| Upgrade | What it does |
+|---|---|
+| **Double jump** | A second jump in the air |
+| **Melee knockback** | Melee pushes enemies back |
+| **Finisher** | Melee finishes off low-health enemies and heals you more |
+| **Revive** | On death, return to 1 health and be invulnerable for 3 seconds |
+| **Life steal** | Hits restore a little health |
+| **Overhealth** | Using the movement skill grants temporary extra health |
+| **Shield** | A shield that recharges independently of health |
+| **Timed reload** | A well-timed press during a reload makes it faster |
+| **Block** | Melee nullifies or deflects projectiles, on a cooldown |
+
+Notes
+- Reading: each can be owned once, and all of them can be owned together.
+- Reading: Finisher's "low health" means the enemy's health, not yours.
+- Reading: melee knockback moves Scrappers and Gunners, not big machines.
+
+Open
+- Revive: once per run, or once per room?
 
 ## Stats upgrades
