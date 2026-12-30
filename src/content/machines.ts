@@ -27,24 +27,36 @@ export function arrivalOrder(g: Group): MachineKind[] {
 export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5 }
 export const threatOf = (g: Group): number => (Object.keys(g) as MachineKind[]).reduce((sum, k) => sum + g[k] * THREAT[k], 0)
 
-/** Points per wave: gentle steps, with a steep one every STEEP_EVERY waves, which is when new machines arrive. */
-export const FIRST = 6, GENTLE = 3, STEEP = 8, STEEP_EVERY = 3
-export const waveBudget = (n: number): number => FIRST + (n - 1) * GENTLE + Math.floor(n / STEEP_EVERY) * (STEEP - GENTLE)
+/**
+ * Points per wave. Every STEEP_EVERY waves there is a steep step, which is when new machines arrive. Both kinds of step
+ * grow each time round, because the player's upgrades add up too: difficulty ramps instead of rising in a straight line.
+ */
+export const FIRST = 6, STEEP_EVERY = 3
+const GENTLE = { start: 3, grow: 2 }, STEEP = { start: 8, grow: 4 }
+export function waveStep(n: number): number {
+  const round = Math.floor(n / STEEP_EVERY)
+  return n % STEEP_EVERY === 0 ? STEEP.start + STEEP.grow * (round - 1) : GENTLE.start + GENTLE.grow * round
+}
+export function waveBudget(n: number): number {
+  let points = FIRST
+  for (let i = 2; i <= n; i++) points += waveStep(i)
+  return points
+}
 
 /** First wave of each big machine, and the most of it in one wave. New ones always arrive on a steep wave. */
-const HEAVIES = [{ kind: 'stomper', from: 3, most: 3 }, { kind: 'ram', from: 6, most: 2 }, { kind: 'mortar', from: 9, most: 2 }] as const
-/** At most this share of the points goes to big machines, so the push and pull always stays the core. */
-const HEAVY_SHARE = 0.5
+const HEAVIES = [{ kind: 'stomper', from: 3, most: 3 }, { kind: 'ram', from: 6, most: 3 }, { kind: 'mortar', from: 9, most: 3 }] as const
+/** At most this share of the points goes to big machines, so the push and pull never thins out. */
+const HEAVY_SHARE = 0.6
 
 /** Who appears in each wave. Spends the budget exactly and always satisfies hasFoundation(). */
 export function waveGroup(n: number): Group {
   const g: Group = { scrapper: 0, gunner: 0, stomper: 0, ram: 0, mortar: 0 }, budget = waveBudget(n)
-  // A new machine is bought first, and only one of it; then the others in turn
-  const shop = HEAVIES.filter((h) => n >= h.from).sort((a, b) => Number(b.from === n) - Number(a.from === n))
+  // Newest first, so each one is the focus until the next arrives. It debuts alone and gains at most one per wave.
+  const shop = HEAVIES.filter((h) => n >= h.from).sort((a, b) => b.from - a.from)
   let left = budget * HEAVY_SHARE
   for (let bought = true; bought;) {
     bought = false
-    for (const h of shop) if (g[h.kind] < (h.from === n ? 1 : h.most) && THREAT[h.kind] <= left) { g[h.kind]++; left -= THREAT[h.kind]; bought = true }
+    for (const h of shop) if (g[h.kind] < Math.min(h.most, 1 + n - h.from) && THREAT[h.kind] <= left) { g[h.kind]++; left -= THREAT[h.kind]; bought = true }
   }
   // The rest is about two Scrappers for every Gunner
   const rest = budget - threatOf(g)

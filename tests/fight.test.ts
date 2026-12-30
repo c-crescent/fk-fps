@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { arrivalOrder, hasFoundation, STEEP_EVERY, threatOf, waveBudget, waveGroup } from '../src/content/machines'
+import { arrivalOrder, hasFoundation, STEEP_EVERY, threatOf, waveBudget, waveGroup, waveStep } from '../src/content/machines'
 import { RANGE } from '../src/content/range'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
@@ -438,13 +438,18 @@ describe('waves', () => {
     for (let n = 1; n <= 60; n++) {
       const g = waveGroup(n); expect(threatOf(g), `wave ${n}`).toBe(waveBudget(n))
       for (const v of Object.values(g)) { expect(Number.isInteger(v)).toBe(true); expect(v).toBeGreaterThanOrEqual(0) }
-      if (n <= 16) process.stdout.write(`plan ${n} | ${g.scrapper} | ${g.gunner} | ${g.stomper} | ${g.ram} | ${g.mortar} | ${threatOf(g)} | +${n > 1 ? waveBudget(n) - waveBudget(n - 1) : 0}\n`)
+      if (n <= 16) process.stdout.write(`plan ${n} | ${g.scrapper} | ${g.gunner} | ${g.stomper} | ${g.ram} | ${g.mortar} | ${threatOf(g)} | +${n > 1 ? waveStep(n) : 0}\n`)
     }
   })
-  it('get steeply harder only now and then, and always when a new machine arrives', () => {
-    const step = (n: number) => waveBudget(n) - waveBudget(n - 1)
-    for (let n = 2; n <= 60; n++) expect(step(n) > 3, `wave ${n}`).toBe(n % STEEP_EVERY === 0)
-    for (const kind of ['stomper', 'ram', 'mortar'] as const) { let n = 1; while (!waveGroup(n)[kind]) n++; expect(waveGroup(n)[kind]).toBe(1); expect(step(n)).toBe(8) }
+  it('ramp: steps keep growing, steep ones come every third wave and bring the new machines', () => {
+    for (let n = 2; n <= 60; n++) {
+      if (n % STEEP_EVERY === 0) expect(waveStep(n), `wave ${n}`).toBeGreaterThan(1.5 * waveStep(n - 1))
+      if (n > 1 + STEEP_EVERY) expect(waveStep(n), `wave ${n}`).toBeGreaterThan(waveStep(n - STEEP_EVERY))
+    }
+    for (const kind of ['stomper', 'ram', 'mortar'] as const) {
+      let n = 1; while (!waveGroup(n)[kind]) n++
+      expect(n % STEEP_EVERY).toBe(0); expect(waveGroup(n)[kind]).toBe(1); expect(waveGroup(n + 1)[kind], `${kind} after its debut`).toBe(2)
+    }
   })
 
   it('bring the first mortar in wave 9, and can start later for testing', () => {

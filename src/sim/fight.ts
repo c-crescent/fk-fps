@@ -51,8 +51,8 @@ export class Fight {
     this.scrappers = Array.from({ length: 14 }, (_, i) => new Scrapper(physics, rng, i))
     this.gunners = Array.from({ length: 8 }, (_, i) => new Gunner(physics, rng, 14 + i))
     this.stompers = Array.from({ length: 3 }, (_, i) => new Stomper(physics, rng, 22 + i))
-    this.rams = Array.from({ length: 2 }, (_, i) => new Ram(physics, rng, 25 + i))
-    this.mortars = Array.from({ length: 2 }, (_, i) => new Mortar(physics, rng, 27 + i))
+    this.rams = Array.from({ length: 3 }, (_, i) => new Ram(physics, rng, 25 + i))
+    this.mortars = Array.from({ length: 3 }, (_, i) => new Mortar(physics, rng, 28 + i))
     this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams, ...this.mortars]
     player.obstacles = [...this.stompers, ...this.rams, ...this.mortars]
     this.shells = new Shells(physics)
