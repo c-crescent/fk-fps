@@ -1,10 +1,14 @@
 # Upgrade ideas
 
-Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions; items under "Open" need an answer.
 
 ## Offers
 - After each wave, 3 of the 5 categories are offered: Weapon, Special, Movement Skill, Utility, Stats.
 - No category goes 3 waves without being offered.
+
+## Classes
+Each kit is a class with its own upgrade tree. Focus: finish the Rifle class first; Revolver and Shotgun come later.
+- Rifle class: **Vanguard** (name proposed, not confirmed). Starts with the Rifle, Dash and Grenade.
 
 ## Weapon upgrades
 Every weapon has 3 variants, all straight upgrades. Each variant branches into 3 more.
@@ -34,6 +38,33 @@ Notes
 ## Special upgrades
 
 ## Movement Skill upgrades
+Same shape as weapons: 3 variants, each branching into 3 more.
+
+### Vanguard: Dash
+The basic Dash only dashes. The Dash Jump becomes an upgrade.
+
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Dash Jump** | A jump cancels the dash into a high leap | **Second charge** |
+| | | **Air dash**: the dash also works in the air |
+| | | **Jump after dash**: 4 jumps in total with the double jump upgrade |
+| **Farther Dash** | The dash covers more ground | **Vector Dash**: can change direction while dashing |
+| | | **Backwards Dash** |
+| | | **Second charge** |
+| **Jet Pack** | Replaces the dash with flight that burns fuel | **Burst start**: activating it gives a higher initial velocity |
+| | | **No fuel**: runs on duration and cooldown only |
+| | | **Hover**: slower, but stays up longer |
+
+Notes
+- The game today steers the dash with the movement keys. That becomes Vector Dash, so the basic Dash goes straight.
+- Today's dash lasts 1 second and covers 15 m. The basic Dash has to be shorter for Farther Dash to matter.
+- The playable build keeps the Dash Jump until upgrades exist.
+- Reading: Weapon's card rules (one variant shown, a different one next time, statistics after level 2) apply here too.
+- Reading: jet pack fuel refills on the ground.
+
+Open
+- Jump after dash: which 4 jumps are meant?
+- Backwards Dash: a dash that can go backwards, or a second press that returns you to where you started?
 
 ## Utility upgrades
 

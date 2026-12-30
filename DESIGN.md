@@ -28,7 +28,7 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 
 | Kit | Weapon | Movement | Special |
 |---|---|---|---|
-| 1 | Rifle | Dash Jump: a 1-second ground dash that a jump can cancel at any point into a high leap, keeping its momentum | Grenade |
+| 1 | Rifle | Dash along the ground. The Dash Jump and other forms are upgrades | Grenade |
 | 2 | Revolver | Dodge Roll | Brief dual wielding |
 | 3 | Shotgun | Short Blink | Damage resistance and life steal |
 
