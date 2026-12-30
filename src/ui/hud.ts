@@ -98,7 +98,6 @@ export class Hud {
     this.healTime -= dt; b.health.classList.toggle('up', this.healTime > 0)
     this.red = Math.max(0, this.red - dt * 1.6)
     const red = Math.round(Math.max(this.red, p.hp <= t.health * 0.3 ? 0.35 : 0) * 25) / 25
-    b.hud.classList.toggle('reaping', !!world.reap?.active && world.deadFor < 0)
     if (red !== this.redShown) { this.redShown = red; b.vignette.style.opacity = String(red) }
     this.bannerTime = Math.max(0, this.bannerTime - dt)
     const shown = Math.round(Math.min(1, this.bannerTime * 3) * 12) / 12
@@ -117,6 +116,7 @@ export class Hud {
 
   update(world: World, t: Tuning, dt: number, yaw: number): void {
     this.updateFight(world, t, dt, yaw)
+    this.box.hud.classList.toggle('reaping', !!world.reap?.active && world.deadFor < 0)
     const { stats: s, weapon: w, player: p } = world, e = this.el
     this.text(e.kills, String(s.kills)); this.text(e.weak, String(s.weakHits))
     this.text(e.accuracy, s.shots ? `${Math.round((100 * s.hits) / s.shots)}%` : '–')

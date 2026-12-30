@@ -15,7 +15,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Vector | Complete: rifle, dash, grenade, and all three upgrade trees |
 | Deadeye | Starting kit (revolver, dodge roll, dual wielding) and the Revolver and Dual Wield trees. Its Movement cards give plain improvements for now |
 | Utility and Stats cards | Complete, shared by all classes |
-| Reaver | Not started |
+| Reaver | Built on a branch, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
 | Cycle 2 | Not designed: needs 3 new machines and a boss |
 
 With the Dual Wield tree, all 384 tests and the three browser checks passed.
@@ -24,7 +24,7 @@ With the Dual Wield tree, all 384 tests and the three browser checks passed.
 
 ## Next
 1. **Deadeye's Dodge Roll tree** (Double Roll, Protected, Slam). Fully designed in UPGRADES.md.
-2. Reaver, then cycle 2. Both need design first.
+2. The owner's review of Reaver, whose design, numbers and names are all proposals. Then cycle 2, which needs design first.
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 

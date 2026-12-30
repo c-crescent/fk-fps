@@ -73,9 +73,11 @@ export class Weapon {
   take(n: number, gap: number, _t: Tuning): number {
     if (this.busy || this.reloading > 0 || this.cooldown > 1e-9 || this.ammo <= 0) return 0
     const got = Math.min(n, this.ammo)
-    this.ammo -= got; this.cooldown = gap / this.fury
+    this.ammo -= got; this.cooldown = gap / this.fury; this.taken = true
     return got
   }
+  /** The last shot came from take(): an empty magazine then waits out its gap before it reloads by itself. */
+  private taken = false
   /** Rounds put straight into the magazine. */
   load(n: number, t: Tuning): void { this.ammo = Math.min(this.size(t), this.ammo + n) }
 
@@ -121,7 +123,7 @@ export class Weapon {
       const done = this.reloaded
       if (this.timed && reload && done >= UTILITY.reloadFrom && done <= UTILITY.reloadTo) this.reloading = 0
       if (this.reloading <= 0) { this.reloading = 0; this.ammo = this.size(t); this.deal(t.magazine); events.push('reloaded') }
-    } else if ((reload && this.ammo < this.size(t)) || (this.ammo <= 0 && !fire && !this.busy)) {
+    } else if ((reload && this.ammo < this.size(t)) || (this.ammo <= 0 && !fire && !this.busy && !(this.taken && this.cooldown > 0))) {
       this.left = 0
       this.startReload(t, events)
     }
@@ -131,6 +133,7 @@ export class Weapon {
       if (this.ammo > 0) {
         shot = true
         this.pressed = 0
+        this.taken = false
         this.spend(endless)
         const every = 1 / (t.fireRate * this.rate * this.fury * this.guns)
         if (this.burst) {

@@ -241,6 +241,12 @@ describe('Reaver in a run', () => {
   it.each([3, 6, 9, 10])('wave %d can be won in about the time Vector needs', (wave) => {
     const total = (kit: 'vector' | 'reaver') => [5, 6].map((s) => fight(kit, wave, s).s).reduce((a, b) => a + b) / 2, r = total('reaver'), v = total('vector'); process.stdout.write(`wave ${wave}: Reaver ${r} s, Vector ${v} s\n`); expect(r / v).toBeLessThan(2); expect(r / v).toBeGreaterThan(0.4)
   }, 60000)
+  it('says how strong every shotgun path is on a big machine, and each beats the plain gun', () => {
+    const dps = (path: string, weak = false) => { const w = arena({ weapon: path.split(' ').filter(Boolean) }), m = put(w, 0, 4, 0, 'gunners'), at = aimAt(w, m, weak ? 2.45 : 1.2), alt = /both|slug/.test(path); run(w, 20, { ...at, [alt ? 'altHeld' : 'fire']: true }); const d = lost(m) / 20; w.dispose(); return Math.round(d) }
+    const plain = dps(''), all = Object.fromEntries(['both', 'both bothPoint', 'drum', 'drum drumSpin', 'drum drumShred'].map((p) => [p, dps(p)])), slug = { slug: dps('slug', true), 'slug slugReturn': dps('slug slugReturn', true) }
+    process.stdout.write(`sustained: plain ${plain}, ${Object.entries({ ...all, ...slug }).map(([k, v]) => `${k.split(' ').at(-1)} ${v}`).join(', ')} (slugs on the weak point)\n`)
+    for (const v of Object.values(all)) { expect(v / plain).toBeGreaterThan(1.2); expect(v / plain).toBeLessThan(2.6) }
+  }, 60000)
   it('every path plays the same twice', () => {
     const all = (Object.keys(REAVER_TREES) as (keyof typeof REAVER_TREES)[]).map((k) => REAVER_TREES[k].flatMap((v) => v.next!.map((n) => [v.id, n.id])))
     for (let i = 0; i < 9; i++) { const path = { weapon: all[0]![i]!, special: all[1]![i]!, movement: all[2]![i]! }; expect(fight('reaver', 4, i + 1, path).hash).toBe(fight('reaver', 4, i + 1, path).hash) }
