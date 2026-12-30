@@ -72,7 +72,7 @@ A gunship, and the first enemy that flies. Numbers are in the Kestrel group of t
 |---|---|---|---|
 | **Guns**: 10 shots in 1.2 s, 8 damage each | Barrels glow for 0.6 s | Keep strafing, or a pillar | Turns slowly while firing, so passing underneath gets you behind it |
 | **Cluster bomb**: 25 damage, then five pieces of 12 | A bomb under its belly, then marked circles: one big one, then five small ones around it | Leave the big circle | Locks its heading, flies past, and shows its back for 1.5 s before turning round |
-| **Laser**: 25 damage, supercharged only | A line follows you for 1 s, then stops for 0.4 s | One step off the line, or a pillar | Heading locked for 1.5 s |
+| **Laser**: 25 damage, supercharged only | A line follows you for 1 s, then stops for 0.4 s | Get off the line and keep moving: the beam lasts 1.8 s and follows you slowly (18° per second), slower than you run. Or a pillar | Heading locked for 2.2 s; only the laser swivels |
 
 - Order: guns, guns, bomb. Hiding from its guns for more than 1.2 s brings the bomb.
 - **Supercharged** at 30% health: laser, guns, laser, bomb, with half the rest in between. Only in the boss fight, never as a normal enemy. Guns and lasers take turns.

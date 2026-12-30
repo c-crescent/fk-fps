@@ -103,10 +103,19 @@ describe('Kestrel: supercharged', () => {
     const n = duel(0, 6, {}, false); expect(n.k.hp).toBe(900); n.k.hp = 50; run(n.w, 30); expect(n.k.charged).toBe(false); expect(count(n.w, 'track')).toBe(0)
   })
   it('the line follows you, stops for 0.4 s, then fires exactly there', () => {
-    const { w, k } = hot(); run(w, 0.8, { right: 1 }); expect(lost(w)).toBe(0); until(w, k, 'lock'); const a = { ...k.ray }, yaw = k.yaw; run(w, 0.41); expect(k.state).toBe('beam'); run(w, 0.5)
-    expect({ ...k.ray }).toEqual(a); expect(k.yaw).toBe(yaw); expect(lost(w)).toBeGreaterThanOrEqual(25)
+    const { w, k } = hot(); run(w, 0.8, { right: 1 }); expect(lost(w)).toBe(0); until(w, k, 'lock'); const a = { ...k.ray }, yaw = k.yaw; run(w, 0.39); expect({ ...k.ray }).toEqual(a); run(w, 0.05); expect(k.state).toBe('beam'); run(w, 0.5)
+    expect(k.yaw).toBe(yaw); expect(lost(w)).toBeGreaterThanOrEqual(25)
   })
-  it('one step off the line is enough, from the moment it stops', () => { for (const right of [-1, 1]) { const { w, k } = hot(); until(w, k, 'lock'); const yaw = Math.atan2(w.player.x - k.x, w.player.z - k.z); run(w, 0.4, { yaw, right }); run(w, 1.2); expect(lost(w)).toBe(0) } })
+  it('the beam follows slowly: stopping after one step gets you hit, moving on does not', () => {
+    for (const right of [-1, 1]) for (const z of [6, 0, 14]) {
+      const go = (seconds: number) => { const { w, k } = hot(0, z); until(w, k, 'lock'); const yaw = Math.atan2(w.player.x - k.x, w.player.z - k.z), heading = k.yaw; run(w, seconds, { yaw, right }); run(w, 2.3 - seconds, {}, () => k.state === 'hover'); expect(k.state === 'hover' || k.yaw === heading).toBe(true); return lost(w) }
+      expect(go(0.42), `one step, z ${z}`).toBeGreaterThan(0); expect(go(2.2), `moving on, z ${z}`).toBe(0)
+    }
+  })
+  it('turns no faster than its limit', () => {
+    const { w, k } = hot(); until(w, k, 'beam'); const r = k.ray; w.player.x = w.player.px = 8; let last = { ...r }, most = 0
+    run(w, 1.5, {}, () => { most = Math.max(most, Math.acos(Math.min(1, last.dx * r.dx + last.dy * r.dy + last.dz * r.dz)) * STEP_HZ * 180 / Math.PI); last = { ...r }; expect(Math.hypot(r.dx, r.dy, r.dz)).toBeCloseTo(1, 5) }); expect(most).toBeGreaterThan(15); expect(most).toBeLessThan(18.5)
+  })
   it('stops at pillars', () => {
     const { w, k } = hot(); let t = 0
     // Steps behind the nearest pillar while the line still follows
@@ -114,7 +123,7 @@ describe('Kestrel: supercharged', () => {
     run(w, 3, {}, () => { w.player.x = w.player.px = b.x + ((b.x - k.x) / l) * 2.2; w.player.z = w.player.pz = b.z + ((b.z - k.z) / l) * 2.2; if (k.state === 'beam') t++; return k.state === 'hover' })
     expect(t).toBeGreaterThan(100); expect(lost(w)).toBe(0)
   })
-  it('getting behind it during the laser is possible', () => { const { w, k } = hot(); until(w, k, 'lock'); const yaw = k.yaw; run(w, 1.4); expect(k.yaw).toBe(yaw); expect(k.state).toBe('beam') })
+  it('getting behind it during the laser is possible', () => { const { w, k } = hot(); until(w, k, 'lock'); const yaw = k.yaw; run(w, 2.1); expect(k.yaw).toBe(yaw); expect(k.state).toBe('beam') })
 })
 
 describe('Kestrel: being hit', () => {

@@ -18,7 +18,7 @@ const PASS = 5, BEFORE = 11, AFTER = 13, SHORTEST = 7
 const NARROW = [0, 1.5, -1.5, 3, -3, 4.5, -4.5], WIDE = [...NARROW, 6, -6, 7.5, -7.5]
 const TURN = 2.7, TURN_FIRING = 1.3
 const GUN_ARC = 0.7, SHOTS_SPREAD = 0.35
-const TRACK = 1, LOCK = 0.4, BEAM = 1.1, AWAY = 1.5, SURGE = 1.3
+const TRACK = 1, LOCK = 0.4, BEAM = 1.8, AWAY = 1.5, SURGE = 1.3
 export const LASER = { track: TRACK, lock: LOCK, beam: BEAM, radius: 0.3 }
 /** Only as a boss: below this share of its health it is supercharged. */
 export const CHARGE_AT = 0.3
@@ -145,6 +145,7 @@ export class Kestrel extends Machine {
         if (this.time >= LOCK) { this.burned = 0; this.enter('beam'); events.push('beam', this.ray.x, this.ray.y, this.ray.z) }
         break
       case 'beam':
+        this.follow(ctx, at, (t.laserTurn * Math.PI / 180) * dt * this.tempo)
         if (this.burned <= 0 && this.touches(p)) { this.burned = 0.5; ctx.hurt(t.laserDamage, this.x, this.z) }
         if (this.time >= BEAM) { this.ray.length = 0; this.settle(t) }
         break
@@ -250,6 +251,17 @@ export class Kestrel extends Machine {
     const dist = Math.max(2, Math.hypot(at.x - r.x, at.z - r.z)), a = this.yaw + Math.max(-arc, Math.min(arc, wrap(Math.atan2(at.x - r.x, at.z - r.z) - this.yaw)))
     const dy = at.y + 0.9 - r.y, l = Math.hypot(dist, dy)
     r.dx = (Math.sin(a) * dist) / l; r.dy = dy / l; r.dz = (Math.cos(a) * dist) / l
+    r.length = ctx.physics.wallDistance(r.x, r.y, r.z, r.dx, r.dy, r.dz, 80)
+  }
+
+  /** The beam creeps after the player, slower than they run. Only the laser swivels: the heading stays locked. */
+  private follow(ctx: FightContext, at: Aim, most: number): void {
+    const r = this.ray, x = at.x - r.x, y = at.y + 0.9 - r.y, z = at.z - r.z, l = Math.hypot(x, y, z) || 1
+    const angle = Math.acos(Math.max(-1, Math.min(1, (x * r.dx + y * r.dy + z * r.dz) / l)))
+    // Behind it there is nothing to swivel towards
+    if (angle < 1e-4 || Math.abs(wrap(Math.atan2(x, z) - this.yaw)) > 1.3) return
+    const k = Math.min(1, most / angle), a = Math.sin((1 - k) * angle) / Math.sin(angle), b = Math.sin(k * angle) / Math.sin(angle) / l
+    r.dx = r.dx * a + x * b; r.dy = r.dy * a + y * b; r.dz = r.dz * a + z * b
     r.length = ctx.physics.wallDistance(r.x, r.y, r.z, r.dx, r.dy, r.dz, 80)
   }
 

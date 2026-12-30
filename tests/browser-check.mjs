@@ -72,6 +72,16 @@ try {
     await page.waitForSelector('#report:not([hidden])', { timeout: 60000 }); await page.waitForTimeout(300); await shot('8-report')
     console.log((await page.innerText('#r-list')).replace(/\n+/g, ' | ')); await page.click('#r-close')
   })
+  await step('every rifle sound loads, equally loud, and the choice is kept', async () => {
+    const ids = await page.locator('#s-gun option').evaluateAll((all) => all.map((o) => o.value)); assert.equal(ids.length, 9)
+    for (const id of ids) {
+      await page.selectOption('#s-gun', id)
+      const loud = await page.evaluate((g) => __game.sound.guns.get(g).map((b) => { const d = b.getChannelData(0); let s = 0; for (let i = 0; i < 3969; i++) s += d[i] ** 2; return Math.sqrt(s / 3969) }), id)
+      console.log(`    ${id}: ${loud.map((l) => l.toFixed(2)).join(' ')}`); for (const l of loud) assert.ok(l > 0.18 && l < 0.4, `${id} ${l}`)
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('gray-room:v1')).settings.gun), id)
+    }
+    await page.waitForTimeout(300); await shot('10-sounds')
+  })
   await step('small window menu', async () => { await page.setViewportSize({ width: 720, height: 600 }); await page.waitForTimeout(300); await shot('9-small') })
   } else if (part === 'fight') {
   await step('Fight starts a wave', async () => {

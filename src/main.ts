@@ -1,3 +1,4 @@
+import { GUN_SOUNDS } from './platform/guns'
 import { LAST_WAVE } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
@@ -36,7 +37,7 @@ async function start(): Promise<void> {
     return
   }
   const input = new Input(canvas, settings), sound = new Sound(), hud = new Hud()
-  sound.setVolume(settings.volume)
+  sound.setVolume(settings.volume); sound.setGun(settings.gun)
   const recent = new FrameLog(480), overlay = new PerfOverlay(recent, hz)
   const cmd = newCommand()
 
@@ -153,6 +154,10 @@ async function start(): Promise<void> {
     }
   }
   const showSettings = () => { shows.forEach((s) => s()); shadow.checked = settings.shadows === 'live'; fx.checked = settings.effects === 'full'; showPreset() }
+  const gun = $<HTMLSelectElement>('s-gun')
+  for (const g of GUN_SOUNDS) gun.add(new Option(g.label, g.id))
+  gun.value = settings.gun
+  gun.addEventListener('change', () => { settings.gun = gun.value; sound.setGun(gun.value); void sound.sample(); persist() })
   shadow.addEventListener('change', () => { settings.shadows = shadow.checked ? 'live' : 'baked'; applyView(); persist(); showPreset() })
   fx.addEventListener('change', () => { settings.effects = fx.checked ? 'full' : 'reduced'; applyView(); persist(); showPreset() })
   for (const b of presetButtons) b.addEventListener('click', () => {
@@ -176,7 +181,7 @@ async function start(): Promise<void> {
       const yaw = mode === 'bench' ? cmd.yaw : input.yaw
       const pan = Math.max(-0.8, Math.min(0.8, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dist)), near = 1 / (1 + dist * 0.06)
       switch (e.type) {
-        case 'shot': sound.play('shot', 0.55 * quiet); break
+        case 'shot': sound.shot(0.55 * quiet); break
         case 'hitWall': sound.play('wall', 0.5 * near * quiet, pan); break
         case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
         case 'kill': sound.play(e.value >= 2 ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
@@ -302,7 +307,7 @@ async function start(): Promise<void> {
     }
   }
 
-  if ('__test' in window) Object.assign(window, { __game: { get world() { return world }, get mode() { return mode }, input, view, tuning, startBench, recent } })
+  if ('__test' in window) Object.assign(window, { __game: { get world() { return world }, get mode() { return mode }, input, view, sound, tuning, startBench, recent } })
   setMode('menu')
   status.textContent = 'Ready'
   for (const b of document.querySelectorAll('button:disabled')) (b as HTMLButtonElement).disabled = false

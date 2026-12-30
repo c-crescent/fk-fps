@@ -1,4 +1,6 @@
-type SoundName = 'shot' | 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
+import { GUN_SOUNDS, RATE, render } from './guns'
+
+type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
   | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam'
 
@@ -7,11 +9,6 @@ const TAU = Math.PI * 2
 
 /** Every sound is generated in code: nothing to download or license. t is seconds, p is 0..1 through the sound. */
 const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: number) => number]> = {
-  shot: [0.22, () => { let lp = 0, ph = 0; return (t, p) => {
-    lp += (noise() - lp) * (0.75 * (1 - p) ** 3 + 0.05)
-    ph += (55 + 190 * Math.exp(-t * 45)) / 44100
-    return Math.tanh((lp * 1.5 * Math.exp(-t * 24) + Math.sin(ph * TAU) * 1.2 * Math.exp(-t * 19)) * 1.5) * 0.7
-  } }],
   hit: [0.06, () => (t) => (Math.sin(t * TAU * 1150) * 0.6 + noise() * 0.3) * Math.exp(-t * 70)],
   weak: [0.16, () => (t) => (Math.sin(t * TAU * 1760) + Math.sin(t * TAU * 2637) * 0.6) * 0.42 * Math.exp(-t * 28)],
   kill: [0.42, () => { let lp = 0; return (t, p) => {
@@ -70,7 +67,7 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   dive: [1.3, () => { let ph = 0, lp = 0; return (_t, p) => { ph += (380 - 230 * p) / 44100; lp += (noise() - lp) * (0.1 + 0.25 * Math.sin(p * Math.PI)); return Math.tanh(((ph % 1) * 2 - 1) * 0.45 + lp * 2) * 0.7 * Math.sin(Math.PI * p ** 0.7) } }],
   // Rises while the line follows you, then holds one steady high note once it has stopped
   track: [1.4, () => { let ph = 0; return (t) => { const k = Math.min(1, t / 1), held = t > 1; ph += (held ? 1560 : 330 + 750 * k * k) / 44100; return (Math.sin(ph * TAU) + 0.4 * Math.sin(ph * 2 * TAU)) * 0.35 * (held ? ((t * 18) % 1 < 0.6 ? 1 : 0.15) : 0.3 + 0.5 * k) } }],
-  beam: [1.1, () => { let a = 0, lp = 0; return (t, p) => { a += (92 + 5 * Math.sin(t * 60)) / 44100; lp += (noise() - lp) * 0.5; return Math.tanh((((a % 1) * 2 - 1) + ((a * 3.02) % 1 - 0.5) + lp * 0.9) * 1.8) * 0.6 * Math.min(1, t * 40, (1 - p) * 8) } }],
+  beam: [1.8, () => { let a = 0, lp = 0; return (t, p) => { a += (92 + 5 * Math.sin(t * 60)) / 44100; lp += (noise() - lp) * 0.5; return Math.tanh((((a % 1) * 2 - 1) + ((a * 3.02) % 1 - 0.5) + lp * 0.9) * 1.8) * 0.6 * Math.min(1, t * 40, (1 - p) * 8) } }],
   jet: [0.2, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * 0.16; return lp * 1.3 * Math.sin(p * Math.PI) } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],
@@ -81,6 +78,9 @@ export class Sound {
   private master?: GainNode
   private readonly buffers = new Map<SoundName, AudioBuffer>()
   private volume = 0.6
+  private gunId = 'original'
+  private readonly guns = new Map<string, AudioBuffer[]>()
+  private take = 0
 
   /** Browsers only allow sound after a click. */
   start(): void {
@@ -97,21 +97,42 @@ export class Sound {
           this.buffers.set(name, buffer)
         }
       }
+      this.load()
       void this.ctx.resume()
     } catch { this.ctx = undefined }   // no sound device: play silently
+  }
+  /** Which rifle sound shot() plays. */
+  setGun(id: string): void { this.gunId = id; this.load() }
+  private load(): AudioBuffer[] {
+    const { ctx, gunId } = this, sound = GUN_SOUNDS.find((g) => g.id === gunId)
+    if (!ctx || !sound) return []
+    let all = this.guns.get(gunId)
+    if (!all) this.guns.set(gunId, all = render(sound).map((data) => { const b = ctx.createBuffer(1, data.length, RATE); b.copyToChannel(data, 0); return b }))
+    return all
+  }
+  shot(gain = 0.55): void { const all = this.load(); if (all.length) this.emit(all[this.take++ % all.length]!, gain, 0, 0.04) }
+  /** A short burst at the rifle's pace, to hear a sound in the menu. */
+  async sample(): Promise<void> {
+    this.start(); await this.ctx?.resume()
+    const all = this.load(), now = this.ctx?.currentTime ?? 0
+    for (let i = 0; i < 6 && all.length; i++) this.emit(all[i % all.length]!, 0.55, 0, 0.04, now + 0.05 + i * 0.1)
   }
   setVolume(v: number): void { this.volume = v; if (this.master) this.master.gain.value = v }
 
   /** pan: -1 left to 1 right. */
   play(name: SoundName, gain = 1, pan = 0, wobble = 0.06): void {
-    const { ctx, master } = this, buffer = this.buffers.get(name)
-    if (!ctx || !master || !buffer || ctx.state !== 'running') return
+    const buffer = this.buffers.get(name)
+    if (buffer) this.emit(buffer, gain, pan, wobble)
+  }
+  private emit(buffer: AudioBuffer, gain: number, pan: number, wobble: number, at = 0): void {
+    const { ctx, master } = this
+    if (!ctx || !master || ctx.state !== 'running') return
     const src = ctx.createBufferSource(), g = ctx.createGain()
     src.buffer = buffer
     src.playbackRate.value = 1 + (Math.random() * 2 - 1) * wobble
     g.gain.value = gain
     src.connect(g)
     if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(master) } else g.connect(master)
-    src.start()
+    src.start(at)
   }
 }

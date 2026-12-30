@@ -100,6 +100,7 @@ export const DEFAULT_TUNING = {
   pieceRadius: 1.6,
   pieceDamage: 12,
   laserDamage: 25,
+  laserTurn: 18,
 
   startWave: 1,
   nextGroupAt: 0.5,
@@ -237,6 +238,7 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'pieceRadius', label: 'Small bomb radius', min: 0.5, max: 4, step: 0.1, unit: 'm' },
     { key: 'pieceDamage', label: 'Small bomb damage', min: 0, max: 60, step: 1 },
     { key: 'laserDamage', label: 'Laser damage', min: 0, max: 100, step: 1 },
+    { key: 'laserTurn', label: 'Laser follows at', min: 0, max: 90, step: 1, unit: '°/s' },
   ] },
   { title: 'Grenade', fields: [
     { key: 'grenadeDamage', label: 'Damage', min: 10, max: 400, step: 10 },
