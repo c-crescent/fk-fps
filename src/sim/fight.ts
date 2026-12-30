@@ -5,12 +5,14 @@ import { Bolts } from './bolts'
 import type { EventQueue } from './events'
 import { Gunner } from './gunner'
 import type { FightContext, Machine } from './machine'
+import { Mortar } from './mortar'
 import { Nav } from './nav'
 import { DT, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
 import { Ram } from './ram'
 import type { Rng } from './rng'
 import { Scrapper } from './scrapper'
+import { Shells } from './shells'
 import { Shocks } from './shocks'
 import { Stomper } from './stomper'
 
@@ -22,6 +24,8 @@ export class Fight {
   readonly gunners: Gunner[]
   readonly stompers: Stomper[]
   readonly rams: Ram[]
+  readonly mortars: Mortar[]
+  readonly shells: Shells
   readonly machines: Machine[]
   readonly shocks = new Shocks()
   readonly bolts: Bolts
@@ -39,7 +43,8 @@ export class Fight {
   private navNode = -2
   private bigGap = 0
   private heavyGap = 0
-  private lastHeavy: MachineKind | null = null
+  /** When each big kind last started an attack. */
+  private readonly lastTurn: Partial<Record<MachineKind, number>> = {}
   private readonly ctx: FightContext
 
   constructor(physics: Physics, private rng: Rng, t: Tuning, player: Player, events: EventQueue, hurt: FightContext['hurt']) {
@@ -47,12 +52,16 @@ export class Fight {
     this.gunners = Array.from({ length: 8 }, (_, i) => new Gunner(physics, rng, 14 + i))
     this.stompers = Array.from({ length: 3 }, (_, i) => new Stomper(physics, rng, 22 + i))
     this.rams = Array.from({ length: 2 }, (_, i) => new Ram(physics, rng, 25 + i))
-    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams]
-    player.obstacles = [...this.stompers, ...this.rams]
+    this.mortars = Array.from({ length: 2 }, (_, i) => new Mortar(physics, rng, 27 + i))
+    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams, ...this.mortars]
+    player.obstacles = [...this.stompers, ...this.rams, ...this.mortars]
+    this.shells = new Shells(physics)
+    this.wave = t.startWave - 1
     this.bolts = new Bolts(physics)
     this.ctx = { tick: 0, t, nav: this.nav, bigNav: this.bigNav, physics, player, machines: this.machines, events, hurt,
       fire: (x, y, z) => this.bolts.fire(x, y, z, player, t, events),
-      stomp: (x, y, z) => this.shocks.fire(x, y, z) }
+      stomp: (x, y, z) => this.shocks.fire(x, y, z),
+      lob: (x, y, z, lead) => this.shells.fire(x, y, z, player, lead, t) }
   }
 
   get aliveCount(): number { let n = 0; for (const m of this.machines) if (m.alive) n++; return n }
@@ -80,22 +89,32 @@ export class Fight {
     for (const g of this.gunners) if (g.attacking) shots++
     let heavies = 0
     for (const m of this.machines) if (m.attacking && ROLES[m.kind] === 'heavy') heavies++
-    // Big kinds alternate: the kind that went last gives the other a moment to go first
-    const mixed = this.stompers.some((m) => m.alive) && this.rams.some((m) => m.alive)
     p.crowded = false
     for (const m of this.machines) {
       if (!m.alive) continue
       const role = ROLES[m.kind], was = m.attacking
-      m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= (mixed && m.kind === this.lastHeavy ? -2.5 : 0)
+      m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns : this.meleeGap <= 0 && melee < t.scrapperTurns)
       if (!was && m.attacking) {
-        if (role === 'heavy') { heavies++; this.lastHeavy = m.kind; this.heavyGap = (m.kind === 'ram' ? t.ramWindup : t.stomperWindup) + 0.9 }
+        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap }[m.kind as 'ram'] + 0.9 }
         else if (role === 'ranged') { shots++; this.shotGap = t.gunnerGap } else { melee++; this.meleeGap = 0.22 }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
     }
     this.bolts.step(DT, p, t, events, ctx.hurt)
     this.shocks.step(DT, p, t, ctx.hurt)
+    this.shells.step(p, t, events, ctx.hurt)
+  }
+
+  /** Big kinds take turns: each kind waits a little for every other one that has not attacked for longer. */
+  private patience(kind: MachineKind): number {
+    const mine = this.lastTurn[kind] ?? -1
+    let ahead = 0
+    for (const list of [this.stompers, this.rams, this.mortars]) {
+      const k = list[0]!.kind
+      if (k !== kind && (this.lastTurn[k] ?? -1) < mine && list.some((m) => m.alive)) ahead++
+    }
+    return ahead ? -1 - 1.5 * ahead : 0
   }
 
   private direct(t: Tuning, p: Player, events: EventQueue): void {
@@ -109,7 +128,7 @@ export class Fight {
     }
     this.spawnGap -= DT
     if (this.queue.length && this.spawnGap <= 0) {
-      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams }[this.queue[0]!]
+      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars }[this.queue[0]!]
       const free = pool.find((m) => !m.alive)
       if (free) {
         const at = this.spawnPoint(p)

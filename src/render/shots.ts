@@ -3,7 +3,7 @@ import type { World } from '../sim/world'
 import { SHOT_COLOR } from './gunners'
 import { lerp } from './rig'
 
-const BLASTS = 3
+const BLASTS = 6
 
 /** Gunner shots, the grenade in flight and explosion flashes. */
 export class ShotView {

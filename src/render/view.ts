@@ -9,6 +9,7 @@ import { Effects } from './effects'
 import { GunView } from './gun'
 import { GunnerView } from './gunners'
 import { ScrapperView } from './scrappers'
+import { MORTAR_COLOR, MortarView, ShellView } from './mortars'
 import { RAM_COLOR, RamView } from './rams'
 import { RingView } from './rings'
 import { ShotView } from './shots'
@@ -17,6 +18,8 @@ import { STOMPER_COLOR, StomperView } from './stompers'
 const SKY = 0xdfe5e6, ACCENT = 0xff4a1c
 const RAD = Math.PI / 180
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
+/** Debris color by machine, in the order of the 'kill' event's value. */
+const KIND_COLORS = [ACCENT, 0x2b55d4, STOMPER_COLOR, RAM_COLOR, MORTAR_COLOR]
 
 export class View {
   readonly renderer: THREE.WebGLRenderer
@@ -28,9 +31,10 @@ export class View {
   private readonly sun = new THREE.DirectionalLight(0xfff6ea, 2.7)
   private readonly blast = new THREE.PointLight(0xffa765, 0, 14, 1.6)
   private torsos!: THREE.InstancedMesh; private heads!: THREE.InstancedMesh; private blobs!: THREE.InstancedMesh
-  private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView } | null = null
+  private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView; mortars: MortarView } | null = null
   private readonly shots = new ShotView()
   private readonly rings = new RingView()
+  private readonly shells = new ShellView(8)
   private zoom = 0
   private crouch = 0
   private fall = 0
@@ -60,7 +64,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group, this.rings.group)
+    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group, this.rings.group, this.shells.group)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -124,7 +128,7 @@ export class View {
       if (old) { this.scene.remove(old); old.geometry.dispose(); (old.material as THREE.Material).dispose(); old.dispose() }
     }
     for (const c of this.crowd ? Object.values(this.crowd) : []) { this.scene.remove(c.group); c.dispose() }
-    this.crowd = world.fight && { scrappers: new ScrapperView(world.fight.scrappers.length), gunners: new GunnerView(world.fight.gunners.length), stompers: new StomperView(world.fight.stompers.length), rams: new RamView(world.fight.rams.length) }
+    this.crowd = world.fight && { scrappers: new ScrapperView(world.fight.scrappers.length), gunners: new GunnerView(world.fight.gunners.length), stompers: new StomperView(world.fight.stompers.length), rams: new RamView(world.fight.rams.length), mortars: new MortarView(world.fight.mortars.length) }
     if (this.crowd) for (const c of Object.values(this.crowd)) this.scene.add(c.group)
     if (this.crowd) this.scene.add(this.crowd.rams.lanes)
     this.fall = 0
@@ -183,9 +187,9 @@ export class View {
         case 'hitWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 7, 3.2, 0.035, 0x4c5358); fx.mark(e.x, e.y, e.z, e.nx, e.ny, e.nz); break
         case 'hitTarget': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.weak ? 12 : 6, 4.2, 0.045, e.weak ? 0xffffff : ACCENT); break
         case 'kill':
-          fx.burst(e.x, e.y, e.z, e.nx * 0.8, 0.5, e.nz * 0.8, 46, 6.5, 0.12, e.value === 3 ? RAM_COLOR : e.value === 2 ? STOMPER_COLOR : e.value === 1 ? 0x2b55d4 : ACCENT)
+          fx.burst(e.x, e.y, e.z, e.nx * 0.8, 0.5, e.nz * 0.8, 46, 6.5, 0.12, KIND_COLORS[e.value] ?? ACCENT)
           if (e.value >= 2) {
-            fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 90, 10, 0.22, e.value === 3 ? RAM_COLOR : STOMPER_COLOR); fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 40, 8, 0.2, 0x34383c)
+            fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 90, 10, 0.22, KIND_COLORS[e.value]!); fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 40, 8, 0.2, 0x34383c)
             this.shots.explode(e.x, e.y, e.z, 3); this.shake = 1
           }
           fx.burst(e.x, e.y + 0.5, e.z, 0, 0.6, 0, 14, 5, 0.09, 0xffffff)
@@ -196,6 +200,12 @@ export class View {
         case 'spawn': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 10, 3, 0.07, 0x34383c); break
         case 'hurt': this.shake = 1; break
         case 'land': this.dip = Math.min(0.16, e.value * 0.011); break
+        case 'lob': fx.burst(e.x, e.y, e.z, 0, 1, 0, 14, 5, 0.1, 0x8a8f94); break
+        case 'shellLand':
+          this.shots.explode(e.x, e.y, e.z, e.value)
+          fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 34, 8, 0.12, 0x8a8f94); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.6, 0, 18, 7, 0.08, 0xff8a2a)
+          this.shake = Math.min(1, this.shake + Math.max(0, 0.7 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 14))
+          break
         case 'rush': fx.burst(e.x, e.y - 0.6, e.z, 0, 0.6, 0, 22, 5, 0.1, 0x8a8f94); break
         case 'crash': {
           fx.burst(e.x, e.y, e.z, e.nx, 0.4, e.nz, 30, 7, 0.12, 0x8a8f94); fx.burst(e.x, e.y, e.z, e.nx, 0.5, e.nz, 14, 9, 0.06, 0xffc24a)
@@ -269,9 +279,11 @@ export class View {
       this.crowd.gunners.update(world.fight.gunners, t.gunnerWindup, alpha, x, y, z)
       this.crowd.stompers.update(world.fight.stompers, t.stomperWindup, alpha)
       this.crowd.rams.update(world.fight.rams, t.ramWindup, alpha)
+      this.crowd.mortars.update(world.fight.mortars, t.mortarWindup, alpha)
     }
     this.shots.update(world, alpha, dt)
     this.rings.update(world.fight?.shocks.items, t.shockRange, alpha)
+    this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 
     const r = this.renderer

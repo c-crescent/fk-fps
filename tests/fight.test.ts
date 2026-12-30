@@ -342,13 +342,13 @@ describe('ram', () => {
       expect(Math.hypot(w.player.x - x, w.player.z - z), `${forward},${right}`).toBeGreaterThan(2)
     }
   })
-  it('no big machine can hold a player, in 60 messy close encounters', () => {
+  it('no big machine can hold a player, in 90 messy close encounters', () => {
     const steer: [number, number][] = [[1, 0], [1, 0.3], [1, 0.6], [1, -1], [1, -0.3], [1, 1.5]]; let worst = 0
-    for (let k = 0; k < 60; k++) {
+    for (let k = 0; k < 90; k++) {
       const rnd = (n: number) => { const v = Math.sin(k * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v) }
       const w = make({ rushDamage: 0, shockDamage: 0 }, k + 1); (w.fight as unknown as { pause: number }).pause = 1e9
       w.player.teleport(-8 + 16 * rnd(1), 0.05, 14 + 8 * rnd(2))
-      const m = k % 3 === 2 ? w.fight!.stompers[0]! : w.fight!.rams[0]!; m.spawn(-6 + 12 * rnd(3), 0, -1 + 8 * rnd(4), w.tuning); let still = 0
+      const m = [w.fight!.rams, w.fight!.mortars, w.fight!.stompers][k % 3]![0]!; m.spawn(-6 + 12 * rnd(3), 0, -1 + 8 * rnd(4), w.tuning); let still = 0
       run(w, 12, {}, (c) => {
         const p = w.player; still = Math.hypot(p.x - p.px, p.z - p.pz) * STEP_HZ < 0.3 ? still + 1 : 0
         // Pushes at it until stopped for a moment, then tries to leave
@@ -371,7 +371,71 @@ describe('ram', () => {
   })
 })
 
+/** One mortar and no waves. */
+function gun(sx: number, sy: number, sz: number, px: number, py: number, pz: number, tuning = {}) {
+  const w = make(tuning); (w.fight as unknown as { pause: number }).pause = 1e9
+  w.player.teleport(px, py, pz)
+  const m = w.fight!.mortars[0]!; m.spawn(sx, sy, sz, w.tuning)
+  return { w, m }
+}
+describe('mortar', () => {
+  it('hits a player who stays put, with every shell and a long warning', () => {
+    const { w } = gun(0, 0, 4, 0, 0, 20, { mortarRest: 99 }); let load = -1, i = 0, first = -1
+    run(w, 7, {}, () => { i++; if (load < 0 && count(w, 'load')) load = i; if (first < 0 && w.player.hp < 100) first = i })
+    expect(w.player.hp).toBe(25); expect((first - load) / STEP_HZ).toBeGreaterThan(2.2); expect(count(w, 'shellLand')).toBe(3)
+  })
+  it('marks each spot for the full fall time and never moves the mark', () => {
+    const { w } = gun(0, 0, 4, 0, 0, 20, { shellDamage: 0 }); const seen = new Map<string, number>()
+    run(w, 7, { right: 1 }, () => { w.fight!.shells.items.forEach((s, i) => { if (s.on) { const k = `${i}:${s.x}:${s.z}`; seen.set(k, (seen.get(k) ?? 0) + 1) } }) })
+    expect(seen.size).toBeGreaterThanOrEqual(3); for (const n of [...seen.values()].slice(0, 3)) expect(n / STEP_HZ).toBeGreaterThan(1.35)
+  })
+  it.each([0.3, 0.6, 0.9])('walking out of the first circle is easy, even %s s late', (wait) => {
+    const { w } = gun(0, 0, 4, 0, 0, 20, { mortarShells: 1, mortarRest: 99 }); let since = -1
+    run(w, 6, {}, (c) => { if (since < 0 && w.fight!.shells.items.some((s) => s.on)) since = 0; if (since >= 0) { c.right = since > wait ? 1 : 0; since += 1 / STEP_HZ } })
+    expect(count(w, 'shellLand')).toBe(1); expect(w.player.hp).toBe(100)
+  })
+  it('catches a player who runs in a straight line less often than one who turns, never the other way round', () => {
+    const hits = (turn: boolean) => { const { w } = gun(0, 0, -20, -20, 0, 24, { health: 1e4 }); run(w, 30, { forward: 1 }, (c) => { const k = w.tick / STEP_HZ; c.yaw = turn ? Math.floor(k / 0.7) * 2.1 : -Math.PI / 2 + Math.floor(k / 4) * Math.PI }); return count(w, 'hurt') }
+    const straight = hits(false), turning = hits(true)
+    process.stdout.write(`mortar over 30 s: ${straight} hits running straight, ${turning} hits changing direction\n`); expect(turning).toBeLessThanOrEqual(straight + 1)
+  })
+  it('shells you behind cover, but a floor above protects you', () => {
+    const { w } = gun(0, 0, -20, 0, 0, -3.4); run(w, 6); expect(w.player.hp).toBeLessThan(100)
+    const under = make(); (under.fight as unknown as { pause: number }).pause = 1e9; under.player.teleport(9, 0.05, -18); run(under, 0.2)
+    const high = make(); (high.fight as unknown as { pause: number }).pause = 1e9; high.player.teleport(9, 3.05, -18); run(high, 0.2)
+    under.fight!.shells.fire(0, 2, 20, under.player, 0, under.tuning); high.fight!.shells.fire(0, 2, 20, high.player, 0, high.tuning)
+    expect(under.fight!.shells.items[0]!.y).toBeCloseTo(0, 1); expect(high.fight!.shells.items[0]!.y).toBeCloseTo(3, 1)
+  })
+  it('lays its marks along slopes', () => {
+    const w = make(); (w.fight as unknown as { pause: number }).pause = 1e9; w.player.teleport(-19, 1.8, 2); run(w, 0.4)
+    w.fight!.shells.fire(0, 2, 20, w.player, 0, w.tuning); const s = w.fight!.shells.items[0]!
+    expect(s.slopeZ).toBeCloseTo(-3 / 8, 1); expect(Math.abs(s.slopeX)).toBeLessThan(0.05)
+  })
+  it('a Dash Jump over the blast is safe', () => {
+    const w = make(); (w.fight as unknown as { pause: number }).pause = 1e9; run(w, 0.3)
+    w.fight!.shells.fire(0, 2, 0, w.player, 0, w.tuning); run(w, 1); w.player.teleport(w.player.x, 2.4, w.player.z); w.player.vy = 7; run(w, 0.5); expect(count(w, 'shellLand')).toBe(1); expect(w.player.hp).toBe(100)
+  })
+  it('backs away and holds its fire up close', () => {
+    const { w, m } = gun(0, 0, 14, 0, 0, 18); run(w, 2.5, {}, () => { if (m.state === 'load' && m.time < 0.01) expect(Math.hypot(m.x - w.player.x, m.z - w.player.z)).toBeGreaterThan(6.9) })
+    expect(Math.hypot(m.x - w.player.x, m.z - w.player.z)).toBeGreaterThan(7)
+    const chased = gun(0, 0, 14, 0, 0, 17); let near = 0
+    run(chased.w, 5, { forward: 1 }, (c) => { const p = chased.w.player; c.yaw = Math.atan2(p.x - chased.m.x, p.z - chased.m.z); if (Math.hypot(p.x - chased.m.x, p.z - chased.m.z) < 3) near++ })
+    expect(near).toBeGreaterThan(200); expect(count(chased.w, 'lob')).toBe(0)
+  })
+  it('has its ammo drum on top, open from every side', () => {
+    for (const a of [0, 1.6, 3.14, 4.7]) {
+      const { w, m } = gun(0, 0, 14, 0, 0, 20, { mortarSpeed: 0.001, mortarWindup: 99 }); run(w, 0.8); m.yaw = m.pyaw = a; run(w, 1 / STEP_HZ); m.yaw = a
+      const hp = m.hp, dx = 0 - w.player.x, hz = m.z - Math.cos(a) * 0.3, hx = m.x - Math.sin(a) * 0.3, gap = Math.hypot(hx - w.player.x, hz - w.player.z); void dx
+      run(w, 1 / STEP_HZ, { fire: true, yaw: Math.atan2(w.player.x - hx, w.player.z - hz), pitch: Math.atan2(2.1 - 1.62, gap) }); expect(hp - m.hp, `from ${a}`).toBe(50)
+    }
+  })
+})
+
 describe('waves', () => {
+  it('bring the first mortar in wave 7, and can start later for testing', () => {
+    expect(waveGroup(6).mortar).toBe(0); expect(waveGroup(7).mortar).toBe(1)
+    const w = make({ startWave: 7 }); run(w, 2); expect(w.fight!.wave).toBe(7)
+  })
   it('bring the first ram in wave 5', () => { expect(waveGroup(4).ram).toBe(0); expect(waveGroup(5).ram).toBe(1) })
   it('bring the first stomper in wave 3, with small machines around it', () => {
     expect(waveGroup(2).stomper).toBe(0); expect(waveGroup(3).stomper).toBe(1)

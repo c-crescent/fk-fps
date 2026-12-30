@@ -173,6 +173,10 @@ async function start(): Promise<void> {
         case 'rev': sound.play('rev', 0.35 + near * 0.5, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'rush': sound.play('rush', 0.4 + near * 0.5, pan * 0.8); break
         case 'crash': sound.play('crash', 0.35 + near * 0.6, pan * 0.7); break
+        case 'load': sound.play('load', 0.35 + near * 0.5, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'lob': sound.play('lob', 0.35 + near * 0.5, pan * 0.8); break
+        case 'whistle': sound.play('whistle', 0.15 + near * 0.6, pan, 0.04); break
+        case 'shellLand': sound.play('explode', 0.25 + near * 0.5, pan * 0.7); break
         case 'stomp': sound.play('stomp', 0.4 + near * 0.6, pan * 0.6); break
         case 'charge': sound.play('charge', 0.2 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'bolt': sound.play('bolt', 0.2 + near * 0.4, pan); break

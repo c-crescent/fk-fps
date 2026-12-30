@@ -2,6 +2,7 @@ export type EventType =
   | 'shot' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'airjump' | 'land' | 'dash'
   | 'melee' | 'meleeHit' | 'hurt' | 'heal' | 'death' | 'wave' | 'waveClear' | 'spawn' | 'windup' | 'lunge'
   | 'charge' | 'bolt' | 'boltWall' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'rev' | 'rush' | 'crash'
+  | 'load' | 'lob' | 'whistle' | 'shellLand'
   | 'hitWall' | 'hitTarget' | 'kill' | 'respawn'
 
 /** One reusable record. Meaning of the fields depends on the type. */

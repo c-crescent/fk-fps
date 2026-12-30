@@ -1,6 +1,6 @@
 type SoundName = 'shot' | 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash'
+  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -49,6 +49,10 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   rev: [0.95, () => { let ph = 0; return (t, p) => { const r = p < 0.4 ? p / 0.4 : (p - 0.4) / 0.6; ph += (55 + (p < 0.4 ? 60 : 150) * r) / 44100; return Math.tanh((((ph % 1) * 2 - 1) + ((ph * 2.01 % 1) * 2 - 1) * 0.6) * (0.5 + 0.8 * r)) * 0.55 * Math.min(1, t * 30, (1 - p) * 12) } }],
   rush: [0.9, () => { let ph = 0, lp = 0; return (_t, p) => { ph += (190 - 80 * p) / 44100; lp += (noise() - lp) * 0.2; return Math.tanh(((ph % 1) * 2 - 1) * 0.9 + lp * 1.6) * 0.7 * Math.min(1, p * 20) * (1 - p) } }],
   crash: [0.6, () => { let lp = 0; return (t, p) => { lp += (noise() - lp) * (0.5 * (1 - p) ** 2 + 0.02); return Math.tanh(lp * 3 * Math.exp(-t * 9) + (Math.sin(TAU * 173 * t) + Math.sin(TAU * 291 * t) * 0.7) * 0.4 * Math.exp(-t * 11)) * 0.9 * (1 - p) } }],
+  // Four metallic ratchet clicks climbing in pitch, then a hollow thump per shell and a falling whistle
+  load: [0.85, () => { let lp = 0; return (t, p) => { const k = Math.min(3, Math.floor(p * 4)), q = (p * 4 - k) * 0.2125; lp += (noise() - lp) * 0.6; return ((lp * 1.4 + Math.sin(TAU * (420 + 130 * k) * t)) * Math.exp(-q * 38) + Math.sin(TAU * (210 + 65 * k) * t) * 0.6 * Math.exp(-q * 16)) * 0.6 } }],
+  lob: [0.35, () => { let ph = 0, lp = 0; return (t, p) => { ph += (70 + 190 * Math.exp(-t * 26)) / 44100; lp += (noise() - lp) * 0.12; return Math.tanh(Math.sin(ph * TAU) * 1.5 * Math.exp(-t * 11) + lp * 1.5 * Math.exp(-t * 14)) * 0.85 * (1 - p) } }],
+  whistle: [0.75, () => { let ph = 0; return (_t, p) => { ph += (1750 - 1050 * p) / 44100; return Math.sin(ph * TAU + Math.sin(ph * 0.6) * 0.4) * 0.3 * Math.min(1, p * 5) * (0.35 + 0.65 * p) * Math.min(1, (1 - p) * 20) } }],
   bigKill: [1.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.4 * (1 - p) ** 3 + 0.02); ph += (120 * (1 - p) ** 2 + 26) / 44100; return Math.tanh((lp * 2.4 * Math.exp(-t * 3) + Math.sin(ph * TAU) * Math.exp(-t * 2.5)) * 1.7) * 0.85 * (1 - p) } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],

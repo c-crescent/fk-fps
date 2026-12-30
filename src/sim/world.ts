@@ -103,7 +103,7 @@ export class World {
   }
 
   private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean): void {
-    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2, ram: 3 }[m.kind] : 0, weak)
+    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2, ram: 3, mortar: 4 }[m.kind] : 0, weak)
     this.reward()
   }
 

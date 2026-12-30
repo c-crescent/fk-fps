@@ -3,8 +3,8 @@
  * machines stop you from simply running away. Other machines build on top of that pair and never replace it.
  */
 export type Role = 'melee' | 'ranged' | 'heavy'
-export type MachineKind = 'scrapper' | 'gunner' | 'stomper' | 'ram'
-export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy' }
+export type MachineKind = 'scrapper' | 'gunner' | 'stomper' | 'ram' | 'mortar'
+export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy', mortar: 'heavy' }
 
 export type Group = Record<MachineKind, number>
 
@@ -26,4 +26,5 @@ export const waveGroup = (n: number): Group => ({
   gunner: Math.min(10, Math.max(1, Math.floor(n * 0.75))),
   stomper: n < 3 ? 0 : Math.min(3, 1 + Math.floor((n - 3) / 4)),
   ram: n < 5 ? 0 : Math.min(2, 1 + Math.floor((n - 5) / 4)),
+  mortar: n < 7 ? 0 : Math.min(2, 1 + Math.floor((n - 7) / 5)),
 })

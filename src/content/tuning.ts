@@ -67,6 +67,18 @@ export const DEFAULT_TUNING = {
   rushRange: 28,
   rushDamage: 30,
 
+  mortarHealth: 500,
+  mortarSpeed: 3,
+  mortarWindup: 0.9,
+  mortarShells: 3,
+  mortarGap: 0.45,
+  mortarRest: 2.5,
+  shellTime: 1.4,
+  shellRadius: 2.6,
+  shellDamage: 25,
+
+  startWave: 1,
+
   grenadeDamage: 120,
   grenadeRadius: 4.5,
   grenadeCooldown: 6,
@@ -85,6 +97,9 @@ export type TuningKey = keyof Tuning
 export interface TuningField { key: TuningKey; label: string; min: number; max: number; step: number; unit?: string }
 
 export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
+  { title: 'Fight', fields: [
+    { key: 'startWave', label: 'Start at wave (next fight)', min: 1, max: 20, step: 1 },
+  ] },
   { title: 'Movement', fields: [
     { key: 'runSpeed', label: 'Run speed', min: 4, max: 18, step: 0.25, unit: 'm/s' },
     { key: 'groundAccel', label: 'Ground grip', min: 3, max: 30, step: 0.5 },
@@ -158,6 +173,17 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'rushSpeed', label: 'Charge speed', min: 8, max: 45, step: 1, unit: 'm/s' },
     { key: 'rushRange', label: 'Charge range', min: 8, max: 50, step: 1, unit: 'm' },
     { key: 'rushDamage', label: 'Damage', min: 0, max: 100, step: 1 },
+  ] },
+  { title: 'Mortar', fields: [
+    { key: 'mortarHealth', label: 'Health', min: 100, max: 3000, step: 50 },
+    { key: 'mortarSpeed', label: 'Walk speed', min: 0.5, max: 10, step: 0.25, unit: 'm/s' },
+    { key: 'mortarWindup', label: 'Wind-up', min: 0.2, max: 2.5, step: 0.05, unit: 's' },
+    { key: 'mortarShells', label: 'Shells per salvo', min: 1, max: 4, step: 1 },
+    { key: 'mortarGap', label: 'Time between shells', min: 0.1, max: 1.5, step: 0.05, unit: 's' },
+    { key: 'mortarRest', label: 'Rest between salvos', min: 0, max: 8, step: 0.1, unit: 's' },
+    { key: 'shellTime', label: 'Fall time', min: 0.5, max: 3, step: 0.1, unit: 's' },
+    { key: 'shellRadius', label: 'Blast radius', min: 1, max: 6, step: 0.1, unit: 'm' },
+    { key: 'shellDamage', label: 'Damage', min: 0, max: 100, step: 1 },
   ] },
   { title: 'Grenade', fields: [
     { key: 'grenadeDamage', label: 'Damage', min: 10, max: 400, step: 10 },

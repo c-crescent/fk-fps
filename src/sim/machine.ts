@@ -26,6 +26,7 @@ export interface FightContext {
   hurt(amount: number, x: number, z: number): void
   fire(x: number, y: number, z: number): void
   stomp(x: number, y: number, z: number): void
+  lob(x: number, y: number, z: number, lead: number): void
 }
 
 /** Everything machines share: body, health, path following, keeping apart. Subclasses decide what to do. */
