@@ -3,7 +3,7 @@
 Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Not built yet: everything for Deadeye and Reaver. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
-- A run is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before the boss.
+- A cycle is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before each boss.
 - After each wave, 3 of the 5 categories are offered: Weapon, Special, Movement Skill, Utility, Stats.
 - No category goes 3 waves without being offered.
 

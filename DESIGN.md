@@ -17,11 +17,23 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 ## A run
 1. Pick a kit.
 2. Clear 3 rooms of 3 waves, choosing 1 of 3 upgrades after each wave. A room is one arena with its own layout; a wave is one fight, from the first spawn to the last kill.
-3. Beat the boss, which wins the run.
-4. Stop, or loop with the same build through harder rooms until death.
+3. Beat the boss, which wins the run and completes a cycle.
+4. Stop, or carry on into the next cycle with the same build, until death.
 
 Death unlocks new kits and upgrades for later runs, never permanent power.
-Loops get harder through more machines, tighter timing and nastier combinations, not extra enemy health.
+Cycles get harder through more machines, tighter timing and nastier combinations, not extra enemy health.
+
+### Cycles
+A cycle is 9 waves (3 rooms of 3) and then a boss in its own arena.
+- Every cycle has a different boss.
+- Every cycle brings 3 new enemy types, one every third wave.
+- Bosses from earlier cycles come back as normal enemies.
+
+| Cycle | New enemies | Boss | Returning |
+|---|---|---|---|
+| 1 | Stomper, Ram, Mortar | Kestrel | None |
+| 2 | 3 to design | To design | Kestrel |
+| 3 | 3 to design | To design | Kestrel and boss 2 |
 
 ## Kits
 Balanced by time to kill, magazine and reload, cooldown and duration.
@@ -51,6 +63,24 @@ Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2
 - A wave arrives in groups. The next group comes when half of the last one is destroyed, or after 12 seconds, so there is no dead air during a wave. The break belongs between waves only.
 - Rooms in stage 3 use the same points.
 - Each room lets one more machine of each kind attack at once: Scrappers 3, 4, 5 and Gunners 2, 3, 4. Attacks also start closer together by the same factor, or the extra turns would go unused.
+
+## Bosses
+### Kestrel (cycle 1, not built)
+A gunship, and the first enemy that flies.
+- **Guns**: every so often it fires a rapid burst, like an upgraded Gunner.
+- **Cluster bomb**: now and then it drops one onto marked circles, like the Mortar's.
+- **Supercharged**: at 30% health it adds lasers to its guns. Only in the boss fight, never as a normal enemy.
+- **Arena**: has pillars the player can hide behind.
+
+Proposals, not decided yet
+- Guns: 0.6 s wind-up with glowing barrels, then about 10 bolts in 1.2 s that trail behind a moving player. Strafing beats it, standing still does not.
+- Cluster bomb: one big circle that splits into about five small ones. It aims at where the player hides, so no pillar is safe for long.
+- Laser: a thin line tracks the player for about 1 s, stops moving, then turns into a beam. Pillars block it. Guns and lasers take turns, so there is always a way out.
+- Flight: circles 5 to 6 m up and moves to get a clear shot around pillars. It never leaves the reach of any weapon.
+- Weak point: the engine at the back, exposed while it turns. Always vulnerable, like every machine.
+- Scrappers arrive in small groups through the fight: they are the melee half of the foundation and the player's way to get health back.
+- Arena: about 44 x 44 m and flat, with six pillars from floor to roof, no hazards and no high ground.
+- As a normal enemy: less health, guns and cluster bomb only, one at a time, about 8 threat points.
 
 ## Rooms
 1. **Platforms** (48 x 56 m): a platform on each side, one by ramp and one by stairs, and a bridge to a high perch. Also the target range.
