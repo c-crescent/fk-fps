@@ -48,18 +48,13 @@ Same shape as weapons: 3 variants, each branching into 3 more.
 | | | **Extra charge** |
 | | | **More clusters** |
 | **Mark** | Affected enemies take more damage | **Weak points**: further increases weak point damage |
-| | | **Longer duration** |
-| | | **Lost accuracy**: marked enemies lose accuracy (idea still open, see below) |
+| | | **Longer duration**: the mark lasts longer, and weak point hits refresh it |
+| | | **Afterimage**: marked enemies attack a visible ghost of where you were a second ago |
 
 Notes
 - Mark is a bonus the player causes, so it does not break the rule against bonus damage during enemy openings.
 - Frost: slower attacks mean longer warnings, never warnings that change length partway.
-
-Brainstorm: Lost accuracy
-- Problem: random spread can hit a player who dodged correctly, which breaks the rule that every attack can be dodged.
-- **Afterimage** (suggested): marked enemies aim at a visible ghost of you, where you were a second ago. Scrappers lunge at it, Gunners shoot it, Rams line up on it, Mortars shell it. The Stomper does not aim, so its ring reaches half as far.
-- **Crossfire**: attacks by marked enemies also hurt other machines.
-- **Flinch**: a weak point hit cancels a marked enemy's wind-up.
+- Afterimage: Scrappers lunge at the ghost, Gunners shoot it, Rams line up on it, Mortars shell it. The Stomper does not aim, so its ring reaches half as far. It replaces random spread, which could hit a player who dodged correctly.
 
 ## Movement Skill upgrades
 Same shape as weapons: 3 variants, each branching into 3 more.
