@@ -91,7 +91,7 @@ Shared across all classes. These have no levels or branches.
 | **Melee knockback** | Melee pushes enemies back |
 | **Finisher** | Melee finishes off low-health enemies and heals you more |
 | **Revive** | On death, return to 1 health and be invulnerable for 3 seconds |
-| **Life steal** | Hits restore a little health |
+| **Momentum** | Kills reduce the movement skill's cooldown |
 | **Overhealth** | Using the movement skill grants temporary extra health |
 | **Shield** | A shield that recharges independently of health |
 | **Timed reload** | A well-timed press during a reload makes it faster |
