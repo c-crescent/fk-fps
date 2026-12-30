@@ -61,7 +61,7 @@ export const SHOTGUN = {
   inner: 3, outer: 6, innerAt: 0.42,
   bothGap: 0.9, pointBlank: 0.6, pointFrom: 5, pointTo: 8, kick: 12, kickCeiling: 7,
   waveReach: 8, waveAngle: 30, waveSpeed: 17, waveTime: 0.35, waveDamage: 4,
-  slug: 110 / 15, slugReach: 60, harpoonReach: 25, harpoonStop: 3, harpoonSmall: 22, harpoonBig: 26, harpoonMost: 1.2, splinterReach: 4, splinter: 3,
+  slug: 130 / 15, slugReach: 60, harpoonReach: 25, harpoonStop: 3, harpoonSmall: 22, harpoonBig: 26, harpoonMost: 1.2, splinterReach: 4, splinter: 3,
   drumShells: 3, drumRate: 2.4, drumDamage: 0.55, drumReload: 1.25,
   spin: 0.08, spinMost: 0.6, feed: 3, feedBig: 8, shred: 0.05, shredMost: 10, shredTime: 2,
 }

@@ -192,7 +192,7 @@ Everything here is a proposal: only the shotgun, a short Blink, and a special wi
 | **Both Barrels** | Right click fires two shells, then 0.9 s wait | **Point Blank**: 60% more damage within 5 m, nothing extra from 8 m |
 | | | **Kickback**: the double shot throws you the opposite way |
 | | | **Blast Wave**: throws back small machines within 8 m; 60 damage to them and to what they hit |
-| **Slug** | Right click fires one exact bullet: 110 damage at any distance | **Return Shell**: weak point hits cost no shell |
+| **Slug** | Right click fires one exact bullet: 130 damage at any distance | **Return Shell**: weak point hits cost no shell |
 | | | **Harpoon**: pulls small machines to you, and you to big ones. 25 m |
 | | | **Splinter**: 45 damage to every other machine within 4 m |
 | **Drum** | 18 shells, 3.6 shots a second, 55% damage, 1.5 s reload | **Spin-Up**: 8% faster per shot, up to 60%, until you let go |
@@ -230,6 +230,7 @@ Notes
 - An attack already under way finishes as warned, whether a machine is staggered or near a rift.
 - Harpoon: a jump, a Blink or a wall ends the pull.
 - Overfill and the Overhealth card share one bar: the larger amount counts.
+- Against the Kestrel, simulated players need about as long as Vector with the plain gun (35 s) if they stay under it, and almost twice as long (63 s) from 12 m. Slug went from 110 to 130 damage after that check.
 - `tests/reaver.test.ts` prints how strong each shotgun path is.
 
 ## Utility upgrades

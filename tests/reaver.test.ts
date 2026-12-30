@@ -116,17 +116,17 @@ describe('Shotgun tree', () => {
   })
   it('Slug: one exact bullet, the same at any distance', () => {
     const at = (d: number) => { const w = armed(['slug']); w.player.teleport(0, 0.05, 20); run(w, 0.1); const m = put(w, 0, d, 0, 'gunners'); tap(w, { ...aimAt(w, m, 1.2), alt: true }); expect(w.weapon.ammo).toBe(5); return lost(m) }
-    expect(at(5)).toBeCloseTo(110); expect(at(38)).toBeCloseTo(110)
+    expect(at(5)).toBeCloseTo(130); expect(at(38)).toBeCloseTo(130)
   })
   it('Return Shell: only weak point hits are free', () => {
-    const w = armed(['slug', 'slugReturn']), m = put(w, 0, 8, 0, 'gunners'); tap(w, { ...aimAt(w, m, 2.45), alt: true }); expect(lost(m)).toBeCloseTo(275); expect(w.weapon.ammo).toBe(6); run(w, 1); tap(w, { ...aimAt(w, m, 1.2), alt: true }); expect(w.weapon.ammo).toBe(5)
+    const w = armed(['slug', 'slugReturn']), m = put(w, 0, 8, 0, 'gunners'); tap(w, { ...aimAt(w, m, 2.45), alt: true }); expect(lost(m)).toBeCloseTo(325); expect(w.weapon.ammo).toBe(6); run(w, 1); tap(w, { ...aimAt(w, m, 1.2), alt: true }); expect(w.weapon.ammo).toBe(5)
   })
   it('Harpoon: small machines come to you, you go to big ones', () => {
     const w = armed(['slug', 'slugHarpoon']), a = put(w, 0, 14, 0, 'gunners', 1e6, true); tap(w, { ...aimAt(w, a, 1.2), alt: true }); run(w, 0.6); const near = w.player.z - a.z; expect(near).toBeLessThan(5); expect(near).toBeGreaterThan(1.5)
     const v = armed(['slug', 'slugHarpoon']), b = put(v, 0, 16, 0, 'stompers'); tap(v, { ...aimAt(v, b, 1.3), alt: true }); run(v, 0.9); expect(v.player.z - b.z).toBeLessThan(5.5); expect(v.player.z - b.z).toBeGreaterThan(1.5); expect(Math.hypot(v.player.vx, v.player.vz)).toBeLessThan(9.6)
   })
   it('Splinter: hits everything else within four metres', () => {
-    const w = armed(['slug', 'slugSplinter']), a = put(w, 0, 10, 0), b = put(w, 1, 10, 3), c = put(w, 2, 10, -7); tap(w, { ...aimAt(w, a, BODY), alt: true }); expect([lost(a), lost(b), lost(c)].map(Math.round)).toEqual([110, 45, 0])
+    const w = armed(['slug', 'slugSplinter']), a = put(w, 0, 10, 0), b = put(w, 1, 10, 3), c = put(w, 2, 10, -7); tap(w, { ...aimAt(w, a, BODY), alt: true }); expect([lost(a), lost(b), lost(c)].map(Math.round)).toEqual([130, 45, 0])
   })
   it('Drum: 18 shells, faster, weaker, slower to load', () => {
     const w = armed(['drum']), m = put(w, 0, 3, 0, 'gunners'); expect(w.weapon.ammo).toBe(18); tap(w, { ...aimAt(w, m, 1.2), fire: true }); expect(lost(m)).toBeCloseTo(82.5); run(w, 1.02, { fire: true }); expect(w.stats.shots).toBe(4); tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.5, 1)
