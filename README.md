@@ -15,7 +15,7 @@ Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Se
 
 | Folder | Contents |
 |---|---|
-| `src/content` | Room layout and every feel value (data only) |
+| `src/content` | Room layout, upgrades and every feel value (data only) |
 | `src/sim` | The game itself at 120 steps per second; no graphics or browser code |
 | `src/render` | Three.js scene, effects, gun |
 | `src/platform` | Input, sound, settings, frame timing |

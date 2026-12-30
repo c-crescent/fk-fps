@@ -3,7 +3,7 @@ import type { World } from '../sim/world'
 import { SHOT_COLOR } from './gunners'
 import { lerp } from './rig'
 
-const BLASTS = 6
+const BLASTS = 6, SHOT_CORE = 0xff5a4a, RETURNED = 0x1f6fe0
 
 /** Gunner shots, the grenade in flight and explosion flashes. */
 export class ShotView {
@@ -15,16 +15,18 @@ export class ShotView {
   private nextBlast = 0
   private readonly o = new THREE.Object3D()
   private readonly look = new THREE.Vector3()
+  private readonly tint = new THREE.Color()
 
   constructor() {
     const make = (g: THREE.BufferGeometry, color: number) => {
-      const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color, fog: false }), 32)
+      const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ fog: false }), 32)
+      m.setColorAt(0, this.tint.set(color))
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0
       return m
     }
     // A thin streak with a tapering tail. No round or pale parts: those belong to machine heads.
     this.shell = make(new THREE.CylinderGeometry(0.075, 0.012, 2.2, 6).rotateX(Math.PI / 2).translate(0, 0, -0.95), SHOT_COLOR)
-    this.core = make(new THREE.ConeGeometry(0.075, 0.3, 6).rotateX(Math.PI / 2).translate(0, 0, 0.3), 0xff5a4a)
+    this.core = make(new THREE.ConeGeometry(0.075, 0.3, 6).rotateX(Math.PI / 2).translate(0, 0, 0.3), SHOT_CORE)
     this.grenade = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), new THREE.MeshLambertMaterial({ color: 0x23272a, emissive: 0xff4a1c, emissiveIntensity: 0.6, flatShading: true }))
     this.grenade.visible = false
     this.group.add(this.shell, this.core, this.grenade)
@@ -47,9 +49,11 @@ export class ShotView {
       if (!b.on) continue
       o.position.set(lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha), lerp(b.pz, b.z, alpha))
       o.lookAt(this.look.set(o.position.x + b.vx, o.position.y + b.vy, o.position.z + b.vz)); o.updateMatrix()
-      this.shell.setMatrixAt(n, o.matrix); this.core.setMatrixAt(n, o.matrix); n++
+      this.shell.setMatrixAt(n, o.matrix); this.core.setMatrixAt(n, o.matrix)
+      // Shots you sent back are blue, so nobody dodges their own
+      this.shell.setColorAt(n, this.tint.set(b.mine ? RETURNED : SHOT_COLOR)); this.core.setColorAt(n, this.tint.set(b.mine ? 0x9fd0ff : SHOT_CORE)); n++
     }
-    for (const m of [this.shell, this.core]) { m.count = n; m.instanceMatrix.needsUpdate = true }
+    for (const m of [this.shell, this.core]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (n) m.instanceColor!.needsUpdate = true }
     const g = world.special.live
     this.grenade.visible = g.on
     if (g.on) {

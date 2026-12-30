@@ -1,0 +1,95 @@
+import type { Tuning } from '../content/tuning'
+import { IMPROVEMENTS, LEAST, SHORTEST, statOf, TRADED, UTILITIES, type Category, type StatId, type UtilityId } from '../content/upgrades'
+import type { Rng } from './rng'
+
+export type Card = { category: Category; title: string } & (
+  | { type: 'utility'; id: UtilityId; text: string }
+  | { type: 'stat'; up: StatId; down?: StatId })
+
+const ALL: Category[] = ['weapon', 'special', 'movement', 'utility', 'stats']
+export const CARDS = 3
+/** A category may be left out this many times in a row; then it has to come. */
+export const MOST_MISSED = 2
+
+const percent = (v: number) => `${Math.round(v * 100)}%`
+/** "+5% weapon damage", "4% longer special cooldown". */
+export function statText(id: StatId, change: number): string {
+  const s = statOf(id), size = Math.abs(change)
+  if (s.how === 'shorter') return `${percent(size)} ${change > 0 ? 'shorter' : 'longer'} ${s.label}`
+  return `${change > 0 ? '+' : '−'}${id === 'health' ? Math.round(size * 100) : percent(size)} ${s.label}`
+}
+
+/** Everything picked during one run, which cards come next, and what it all does to the numbers. */
+export class Build {
+  readonly owned = new Set<UtilityId>()
+  /** Sum of all changes per stat, as a fraction of the base; positive is always good. */
+  private readonly sums = new Map<StatId, number>()
+  private readonly missed: Record<Category, number> = { weapon: 0, special: 0, movement: 0, utility: 0, stats: 0 }
+  private lastUtility: UtilityId | null = null
+  picks = 0
+
+  constructor(private rng: Rng) {}
+
+  has(id: UtilityId): boolean { return this.owned.has(id) }
+  sum(id: StatId): number { return this.sums.get(id) ?? 0 }
+
+  /** Fills `out` with the base numbers changed by everything owned. The base can be edited live. */
+  apply(base: Tuning, out: Tuning): void {
+    Object.assign(out, base)
+    for (const [id, sum] of this.sums) {
+      const s = statOf(id)
+      for (const key of s.keys) {
+        const v = s.how === 'more' ? base[key] * (1 + sum) : s.how === 'faster' ? base[key] / (1 + sum) : base[key] * (1 - sum)
+        out[key] = s.whole ? Math.round(v) : v
+      }
+    }
+    if (this.has('doubleJump')) out.airJumps = base.airJumps + 1
+  }
+
+  /** Three cards from three different categories. Categories left out twice in a row come first. */
+  offer(): Card[] {
+    const open = this.shuffle(ALL.filter((c) => c !== 'utility' || this.owned.size < Object.keys(UTILITIES).length))
+    const chosen = [...open.filter((c) => this.missed[c] >= MOST_MISSED), ...open.filter((c) => this.missed[c] < MOST_MISSED)].slice(0, CARDS)
+    for (const c of ALL) this.missed[c] = chosen.includes(c) ? 0 : this.missed[c] + 1
+    return this.shuffle(chosen).map((c) => this.card(c))
+  }
+
+  take(card: Card): void {
+    this.picks++
+    if (card.type === 'utility') { this.owned.add(card.id); return }
+    this.change(card.up, statOf(card.up).up)
+    if (card.down) this.change(card.down, -statOf(card.down).down)
+  }
+
+  /** What the run has collected so far, for display. */
+  summary(): string[] {
+    return [...[...this.owned].map((id) => UTILITIES[id].title),
+      ...[...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v))]
+  }
+
+  private change(id: StatId, by: number): void { this.sums.set(id, this.sum(id) + by) }
+  private canRaise(id: StatId): boolean { const s = statOf(id); return s.how !== 'shorter' || this.sum(id) + s.up <= SHORTEST + 1e-9 }
+  private canLower(id: StatId): boolean { const s = statOf(id); return this.sum(id) - s.down >= (s.least ?? LEAST) - 1e-9 }
+
+  private card(category: Category): Card {
+    if (category === 'utility') {
+      const free = (Object.keys(UTILITIES) as UtilityId[]).filter((id) => !this.owned.has(id))
+      // One you just turned down does not come straight back
+      const id = this.pick(free.length > 1 ? free.filter((i) => i !== this.lastUtility) : free)
+      this.lastUtility = id
+      return { type: 'utility', category, id, title: UTILITIES[id].title, text: UTILITIES[id].text }
+    }
+    if (category === 'stats') {
+      const up = this.pick(TRADED.filter((id) => this.canRaise(id)))
+      return { type: 'stat', category, title: 'Trade-off', up, down: this.pick(TRADED.filter((id) => id !== up && this.canLower(id))) }
+    }
+    const list = IMPROVEMENTS[category], free = list.filter((id) => this.canRaise(id))
+    return { type: 'stat', category, title: { weapon: 'Rifle', special: 'Grenade', movement: 'Dash' }[category], up: this.pick(free.length ? free : list) }
+  }
+
+  private pick<T>(list: readonly T[]): T { return list[Math.floor(this.rng.next() * list.length)]! }
+  private shuffle<T>(list: T[]): T[] {
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rng.next() * (i + 1)); [list[i], list[j]] = [list[j]!, list[i]!] }
+    return list
+  }
+}

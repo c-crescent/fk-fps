@@ -33,7 +33,7 @@ export const DEFAULT_TUNING = {
   meleeCooldown: 0.55,
   crowdDrag: 0.65,
 
-  scrapperHealth: 40,
+  scrapperHealth: 36,             // two rifle hits, even after a few damage trade-offs
   scrapperSpeed: 7,
   scrapperWindup: 0.4,
   scrapperRange: 2.7,
@@ -141,7 +141,7 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'crowdDrag', label: 'Speed while touching one', min: 0.2, max: 1, step: 0.05, unit: '×' },
   ] },
   { title: 'Scrapper', fields: [
-    { key: 'scrapperHealth', label: 'Health', min: 10, max: 300, step: 5 },
+    { key: 'scrapperHealth', label: 'Health', min: 10, max: 300, step: 1 },
     { key: 'scrapperSpeed', label: 'Run speed', min: 2, max: 14, step: 0.25, unit: 'm/s' },
     { key: 'scrapperWindup', label: 'Wind-up', min: 0.1, max: 1.5, step: 0.05, unit: 's' },
     { key: 'scrapperRange', label: 'Attack range', min: 1.2, max: 5, step: 0.1, unit: 'm' },

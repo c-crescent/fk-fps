@@ -23,7 +23,8 @@ export interface FightContext {
   player: Player
   machines: readonly Machine[]
   events: EventQueue
-  hurt(amount: number, x: number, z: number): void
+  /** `shell` marks mortar blasts, which Block can stop. */
+  hurt(amount: number, x: number, z: number, shell?: boolean): void
   fire(x: number, y: number, z: number): void
   stomp(x: number, y: number, z: number): void
   lob(x: number, y: number, z: number, lead: number): void
@@ -35,6 +36,11 @@ export abstract class Machine {
   x = 0; y = -50; z = 0; px = 0; py = -50; pz = 0
   yaw = 0; pyaw = 0
   hp = 0
+  maxHp = 1
+  /** Low enough for a Finisher; pulses white. */
+  ripe = false
+  private pulse = 0
+  private shoved = 0; private shoveX = 0; private shoveZ = 0
   /** 1 right after a hit, fades to 0. */
   flash = 0
   alive = false
@@ -90,8 +96,12 @@ export abstract class Machine {
     this.side = this.rng.next() < 0.5 ? -1 : 1
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
     this.begin(t)
+    this.maxHp = this.hp; this.ripe = false; this.shoved = 0
     this.solid(true); this.sync(true)
   }
+
+  /** Thrown back for a moment, whatever it was doing. */
+  shove(vx: number, vz: number, seconds: number): void { this.shoveX = vx; this.shoveZ = vz; this.shoved = seconds }
 
   /** Returns true if this hit destroyed it. */
   damage(amount: number): boolean {
@@ -106,6 +116,8 @@ export abstract class Machine {
   protected tickTimers(dt: number): void {
     this.px = this.x; this.py = this.y; this.pz = this.z; this.pyaw = this.yaw
     this.flash = Math.max(0, this.flash - dt * 8)
+    if (this.ripe) { this.pulse += dt * 14; this.flash = Math.max(this.flash, 0.4 + 0.4 * Math.sin(this.pulse)) }
+    this.shoved = Math.max(0, this.shoved - dt)
     this.time += dt
   }
 
@@ -157,6 +169,7 @@ export abstract class Machine {
       const push = (touch - dist) * 40
       wx = -(dx / dist) * push; wz = -(dz / dist) * push; grip = 60
     }
+    if (this.shoved > 0) { wx = this.shoveX; wz = this.shoveZ; grip = 60 }
     if (this.planted) wx = wz = this.vx = this.vz = 0
     const e = 1 - Math.exp(-grip * dt)
     this.vx += (wx - this.vx) * e; this.vz += (wz - this.vz) * e

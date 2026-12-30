@@ -27,6 +27,9 @@ export class Player {
   /** Time left in the dash. */
   dashTimer = 0
   hp: number
+  /** Temporary extra health, spent before anything else. */
+  over = 0
+  shield = 0
   /** Pushing through small machines right now. */
   crowded = false
   /** Big machines, set by the fight. */

@@ -4,7 +4,12 @@ import type { Settings } from './settings'
 const COUNT_TO_RAD = (0.022 * Math.PI) / 180   // same scale as Counter-Strike and other Source games
 const MAX_PITCH = (89 * Math.PI) / 180
 
+/** One action on the upgrade screen. */
+export interface CardInput { digit?: number; confirm?: boolean; step?: number; slide?: number }
+
 export class Input {
+  /** While set, clicks, number keys and the mouse go here instead of the game. */
+  onCard: ((e: CardInput) => void) | null = null
   yaw = 0
   pitch = 0
   /** True when the browser gives raw mouse movement without system acceleration. */
@@ -19,12 +24,14 @@ export class Input {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return
+      if (this.onCard) { this.onCard({ slide: e.movementX }); return }
       const k = settings.sensitivity * COUNT_TO_RAD
       this.yaw -= e.movementX * k
       this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - e.movementY * k))
     })
     document.addEventListener('mousedown', (e) => {
       if (!this.locked) return
+      if (this.onCard) { if (e.button === 0) this.onCard({ confirm: true }); return }
       if (e.button === 0) this.fire = this.tapped = true
       if (e.button === 1) { this.melee = true; e.preventDefault() }
       if (e.button === 2) this.movement = true
@@ -37,6 +44,14 @@ export class Input {
       if (!e.metaKey && !e.ctrlKey) e.preventDefault()
       if (e.repeat) return
       this.held.add(e.code)
+      if (this.onCard) {
+        const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code), pad = ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(e.code)
+        if (digit >= 0 || pad >= 0) this.onCard({ digit: Math.max(digit, pad) })
+        else if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.onCard({ step: -1 })
+        else if (e.code === 'KeyD' || e.code === 'ArrowRight') this.onCard({ step: 1 })
+        else if (e.code === 'Space' || e.code === 'Enter') this.onCard({ confirm: true })
+        return
+      }
       if (e.code === 'Space') this.jump = true
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.movement = true
       if (e.code === 'KeyR') this.reload = true

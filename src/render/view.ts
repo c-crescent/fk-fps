@@ -197,6 +197,8 @@ export class View {
           break
         case 'melee': this.gun.strike(); break
         case 'meleeHit': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 16, 6, 0.06, 0xffffff); this.shake = Math.min(1, this.shake + 0.45); break
+        case 'block': this.shake = Math.min(1, this.shake + 0.35); break
+        case 'revive': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 50, 9, 0.09, 0xffffff); this.shake = 1; break
         case 'spawn': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 10, 3, 0.07, 0x34383c); break
         case 'hurt': this.shake = 1; break
         case 'land': this.dip = Math.min(0.16, e.value * 0.011); break

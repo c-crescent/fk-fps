@@ -17,6 +17,21 @@ export class Hud {
   private hp = -1; private red = 0; private redShown = -1; private bannerTime = 0; private bannerShown = -1; private healTime = 0
   private gap = -1; private markTime = 0; private markShown = 0; private dash = -1; private reload = -1
 
+  /** Short states of the upgrades you own, above the health bar. */
+  private updatePerks(world: World): void {
+    const { build, player: p } = world, chips: string[] = []
+    if (world.safeFor > 0) chips.push(`Invulnerable ${Math.ceil(world.safeFor)}`)
+    if (p.over > 0) chips.push(`Overhealth ${Math.ceil(p.over)}`)
+    if (build.has('shield')) chips.push(`Shield ${Math.ceil(p.shield)}`)
+    if (build.has('block')) chips.push(world.blockCooldown > 0 ? `Block in ${Math.ceil(world.blockCooldown)}` : 'Block ready')
+    if (build.has('revive') && !world.revived) chips.push('Revive ready')
+    const all = chips.join('|')
+    if (all === this.perks) return
+    this.perks = all
+    $('perks').replaceChildren(...chips.map((c) => { const el = document.createElement('span'); el.textContent = c; return el }))
+  }
+  private perks = ''
+
   private text(el: HTMLElement, v: string): void { if (this.last.get(el) !== v) { this.last.set(el, v); el.textContent = v } }
 
   hit(kind: 'hit' | 'weak' | 'kill'): void {
@@ -43,9 +58,11 @@ export class Hud {
     b.hud.classList.toggle('range', !f); b.hud.classList.toggle('over', over)
     if (b.dead.hidden === over) {
       b.dead.hidden = !over
-      if (over && f) b.deadText.textContent = `Wave ${f.wave}. ${world.stats.kills} destroyed, ${world.stats.melee} by hand, in ${Math.floor(f.seconds / 60)}:${String(Math.floor(f.seconds % 60)).padStart(2, '0')}.`
+      if (over && f) b.deadText.textContent = `Wave ${f.wave}. ${world.stats.kills} destroyed, ${world.stats.melee} by hand, in ${Math.floor(f.seconds / 60)}:${String(Math.floor(f.seconds % 60)).padStart(2, '0')}.${world.build.picks ? ` Your build: ${world.build.summary().join(', ')}.` : ''}`
     }
     if (!f) return
+    this.updatePerks(world)
+    if ($('reloadzone').hidden === world.weapon.timed) $('reloadzone').hidden = !world.weapon.timed
     this.text(b.wave, f.wave ? String(f.wave) : '–'); this.text(b.left, String(f.remaining))
     const hp = Math.ceil(p.hp)
     if (hp !== this.hp) {

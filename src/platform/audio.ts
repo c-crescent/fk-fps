@@ -1,6 +1,6 @@
 type SoundName = 'shot' | 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle'
+  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -54,6 +54,9 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   lob: [0.35, () => { let ph = 0, lp = 0; return (t, p) => { ph += (70 + 190 * Math.exp(-t * 26)) / 44100; lp += (noise() - lp) * 0.12; return Math.tanh(Math.sin(ph * TAU) * 1.5 * Math.exp(-t * 11) + lp * 1.5 * Math.exp(-t * 14)) * 0.85 * (1 - p) } }],
   whistle: [0.75, () => { let ph = 0; return (_t, p) => { ph += (1750 - 1050 * p) / 44100; return Math.sin(ph * TAU + Math.sin(ph * 0.6) * 0.4) * 0.3 * Math.min(1, p * 5) * (0.35 + 0.65 * p) * Math.min(1, (1 - p) * 20) } }],
   bigKill: [1.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.4 * (1 - p) ** 3 + 0.02); ph += (120 * (1 - p) ** 2 + 26) / 44100; return Math.tanh((lp * 2.4 * Math.exp(-t * 3) + Math.sin(ph * TAU) * Math.exp(-t * 2.5)) * 1.7) * 0.85 * (1 - p) } }],
+  block: [0.35, () => (t) => (Math.sin(TAU * 1320 * t) + Math.sin(TAU * 1987 * t) * 0.7 + Math.sin(TAU * 3011 * t) * 0.4 + noise() * Math.exp(-t * 90)) * 0.32 * Math.exp(-t * 13)],
+  revive: [1, () => { let ph = 0; return (_t, p) => { ph += (110 + 660 * p * p) / 44100; return Math.tanh((Math.sin(ph * TAU) + Math.sin(ph * 1.5 * TAU) * 0.6) * 1.4) * 0.45 * Math.min(1, p * 8) * (1 - p) ** 0.6 } }],
+  upgrade: [0.4, () => (t, p) => (Math.sin(TAU * 392 * t) + (t > 0.07 ? Math.sin(TAU * 784 * t) * 0.8 : 0)) * 0.28 * (1 - p)],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],
 }

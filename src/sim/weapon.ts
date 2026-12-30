@@ -1,3 +1,4 @@
+import { UTILITY } from '../content/upgrades'
 import type { Tuning } from '../content/tuning'
 import type { EventQueue } from './events'
 import type { Rng } from './rng'
@@ -13,6 +14,8 @@ export class Weapon {
   prevPunchPitch = 0; prevPunchYaw = 0
   private cooldown = 0
   private wasFiring = false
+  /** Timed Reload: a second press inside the zone finishes at once. */
+  timed = false
 
   constructor(t: Tuning, private rng: Rng) { this.ammo = t.magazine }
 
@@ -27,6 +30,8 @@ export class Weapon {
 
     if (this.reloading > 0) {
       this.reloading -= dt
+      const done = 1 - this.reloading / t.reloadTime
+      if (this.timed && reload && done >= UTILITY.reloadFrom && done <= UTILITY.reloadTo) this.reloading = 0
       if (this.reloading <= 0) { this.reloading = 0; this.ammo = t.magazine; events.push('reloaded') }
     } else if ((reload && this.ammo < t.magazine) || (this.ammo <= 0 && !fire)) {
       this.startReload(t, events)

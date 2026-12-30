@@ -1,6 +1,6 @@
 import './ui/style.css'
 import { Sound } from './platform/audio'
-import { Input } from './platform/input'
+import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
 import { load, PRESETS, save } from './platform/settings'
 import { View } from './render/view'
@@ -8,6 +8,7 @@ import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
 import { DT, initPhysics } from './sim/physics'
 import { World } from './sim/world'
+import { Cards } from './ui/cards'
 import { $ } from './ui/dom'
 import { Hud } from './ui/hud'
 import { PerfOverlay } from './ui/perf-overlay'
@@ -54,13 +55,15 @@ async function start(): Promise<void> {
     document.body.classList.toggle('in-menu', m === 'menu'); document.body.classList.toggle('in-tuning', m === 'tuning')
     if (m === 'menu') {
       $('play').textContent = fresh ? 'Fight' : 'Continue'; $('restart').hidden = fresh || !world.fight
+      const have = fresh ? [] : world.build.summary()
+      $('owned').hidden = !have.length; $('owned').textContent = `Upgrades: ${have.join(', ')}`
       $('range').textContent = !fresh && !world.fight ? 'Start a fight' : 'Target range'
     }
   }
 
   const begin = (fight: boolean) => {
     fresh = false; wasFire = true
-    newWorld({ seed: Date.now(), fight }); input.yaw = input.pitch = 0
+    newWorld({ seed: Date.now(), fight, upgrades: fight }); input.yaw = input.pitch = 0
   }
   /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
   const play = async (start?: 'fight' | 'range') => {
@@ -192,11 +195,18 @@ async function start(): Promise<void> {
         case 'heal': sound.play('heal', 0.35); hud.heal(); break
         case 'death': sound.play('death', 0.8, 0, 0); break
         case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(`Wave ${e.value}`); break
+        case 'block': sound.play('block', 0.8, 0, 0.03); break
+        case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce('Revived'); break
+        case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
+        case 'shieldDown': sound.play('crash', 0.3); break
         case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce('Clear'); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }
   }
+
+  const cards = new Cards((i) => { world.choose(i); sound.play('upgrade', 0.6, 0, 0); input.onCard = null })
+  const toCards = (e: CardInput) => cards.input(e)
 
   const frame = (now: number) => {
     requestAnimationFrame(frame)
@@ -205,7 +215,10 @@ async function start(): Promise<void> {
     last = now
     const dt = Math.min(gap / 1000, 0.1)
 
-    const moving = mode !== 'tuning' && !(mode === 'menu' && !fresh)
+    const choosing = !!world.offer
+    cards.update(world, mode === 'play')
+    input.onCard = mode === 'play' && choosing ? toCards : null
+    const moving = !choosing && mode !== 'tuning' && !(mode === 'menu' && !fresh)
     let again = false
     if (moving) {
       acc += dt
@@ -231,16 +244,16 @@ async function start(): Promise<void> {
         view.effects.burst(t.x, t.y + 1, t.z, 0, 0.6, 0, 60, 6, 0.12, 0xff4a1c)
       }
     }
-    if (moving) { view.react(world, tuning); hear(); world.events.clear() }
+    if (moving) { view.react(world, world.tuning); hear(); world.events.clear() }
     if (again) begin(true)
 
     const inMenuScene = mode === 'menu' && fresh
     if (inMenuScene) orbit += dt * 0.06
     const live = mode === 'play'
-    view.render(world, tuning, acc / DT, moving ? dt : 0, live || !bench ? input.yaw : cmd.yaw, live || !bench ? input.pitch : cmd.pitch,
+    view.render(world, world.tuning, acc / DT, moving ? dt : 0, live || !bench ? input.yaw : cmd.yaw, live || !bench ? input.pitch : cmd.pitch,
       !inMenuScene, inMenuScene ? orbit : undefined)
     if (view.footstep && live) sound.play('step', 0.35, 0, 0.12)
-    if (mode === 'play' || mode === 'tuning') hud.update(world, tuning, mode === 'play' ? dt : 0, input.yaw)
+    if (mode === 'play' || mode === 'tuning') hud.update(world, world.tuning, mode === 'play' && !choosing ? dt : 0, input.yaw)
 
     const work = performance.now() - begun
     if (skip > 0) skip--

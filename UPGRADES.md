@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, all Utility upgrades and the Stats cards. Not built yet: the Weapon, Special and Movement Skill trees, whose cards give plain improvements until then. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A run is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before the boss.
@@ -129,5 +129,5 @@ The list of stats and the exact amounts are proposals, except weapon damage.
 Notes
 - 11 stats give 110 different cards.
 - Reading: every stat has a floor, and a stat at its floor is no longer picked to be lowered. Max health stops at 50, above the hardest single hit (30).
-- Balancing: the rifle kills a Scrapper with exactly 2 body shots (20 damage, 40 health), so even -3% makes it 3. Suggested fix: Scrapper health 36, which leaves room for three lowers.
+- Balancing: the rifle kills a Scrapper with exactly 2 body shots (20 damage, 40 health), so even -3% makes it 3. So Scrapper health is now 36, which leaves room for three lowers.
 - Statistics improvements from finished Weapon, Special and Movement Skill trees have no downside. Only this category trades.

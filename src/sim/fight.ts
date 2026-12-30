@@ -51,6 +51,7 @@ export class Fight {
   /** When each big kind last started an attack. */
   private readonly lastTurn: Partial<Record<MachineKind, number>> = {}
   private readonly ctx: FightContext
+  private readonly hurtShell: FightContext['hurt']
 
   constructor(physics: Physics, private rng: Rng, t: Tuning, player: Player, events: EventQueue, hurt: FightContext['hurt']) {
     this.scrappers = Array.from({ length: 14 }, (_, i) => new Scrapper(physics, rng, i))
@@ -63,11 +64,16 @@ export class Fight {
     this.shells = new Shells(physics)
     this.wave = t.startWave - 1
     this.bolts = new Bolts(physics)
+    this.bolts.machines = this.machines
+    this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
     this.ctx = { tick: 0, t, nav: this.nav, bigNav: this.bigNav, physics, player, machines: this.machines, events, hurt,
       fire: (x, y, z) => this.bolts.fire(x, y, z, player, t, events),
       stomp: (x, y, z) => this.shocks.fire(x, y, z),
       lob: (x, y, z, lead) => this.shells.fire(x, y, z, player, lead, t) }
   }
+
+  /** Starts the next wave this many seconds from now. */
+  nextIn(seconds: number): void { this.pause = seconds }
 
   get aliveCount(): number { let n = 0; for (const m of this.machines) if (m.alive) n++; return n }
   get remaining(): number { return this.aliveCount + this.queue.length }
@@ -108,7 +114,7 @@ export class Fight {
     }
     this.bolts.step(DT, p, t, events, ctx.hurt)
     this.shocks.step(DT, p, t, ctx.hurt)
-    this.shells.step(p, t, events, ctx.hurt)
+    this.shells.step(p, t, events, this.hurtShell)
   }
 
   /** Big kinds take turns: each kind waits a little for every other one that has not attacked for longer. */

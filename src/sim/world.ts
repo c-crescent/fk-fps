@@ -1,5 +1,8 @@
 import { RANGE } from '../content/range'
+import { THREAT } from '../content/machines'
 import type { Tuning } from '../content/tuning'
+import { UTILITY } from '../content/upgrades'
+import { Build, type Card } from './build'
 import type { Command } from './command'
 import { EventQueue } from './events'
 import { Fight } from './fight'
@@ -11,7 +14,8 @@ import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean }
+export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean }
+const CLEAR_TIME = 1.2, AFTER_PICK = 2, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
 export class World {
@@ -28,18 +32,38 @@ export class World {
   /** Seconds since the player died, or -1 while alive. */
   deadFor = -1
   meleeCooldown = 0
+  readonly build: Build
+  /** The numbers in force right now: the base values changed by the upgrades. */
+  readonly tuning: Tuning
+  /** Cards to choose from. The game stands still until choose() is called. */
+  offer: Card[] | null = null
+  private offerIn = 0
+  /** Seconds of invulnerability left after a Revive. */
+  safeFor = 0
+  revived = false
+  blockCooldown = 0
+  private blocking = 0
+  private overFor = 0
+  private sinceHurt = 99
   tick = 0
   private readonly rng: Rng
   private readonly byCollider = new Map<number, { target: Target | Machine; weak: boolean }>()
 
-  constructor(public tuning: Tuning, private options: WorldOptions) {
+  constructor(private base: Tuning, private options: WorldOptions) {
+    const tuning = this.tuning = { ...base }
     this.rng = new Rng(options.seed)
+    this.build = new Build(new Rng(options.seed ^ 0x5bd1e995))
     this.physics = new Physics(RANGE.boxes)
     this.player = new Player(this.physics, tuning, RANGE.spawn)
     this.weapon = new Weapon(tuning, this.rng)
     if (options.fight) {
       this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt)
       for (const s of this.fight.machines) this.register(s)
+      this.fight.bolts.strike = (m, x, y, z, vx, vz) => {
+        const l = Math.hypot(vx, vz) || 1
+        this.events.push('hitTarget', x, y, z, -vx / l, 0, -vz / l, RETURN_DAMAGE)
+        if (m.damage(RETURN_DAMAGE)) this.killed(m, vx / l, 0.2, vz / l, false)
+      }
     } else for (const spec of RANGE.targets) this.addTarget(new Target(this.physics, this.rng, spec, 0, 0))
     for (let i = 0; i < (options.bots ?? 0); i++) {
       this.addTarget(new Target(this.physics, this.rng, null, -11 + (i % 10) * 2.4, 5 + Math.floor(i / 10) * 3.1))
@@ -60,7 +84,9 @@ export class World {
   }
 
   step(cmd: Command): void {
+    if (this.offer) return
     const { player, weapon, tuning } = this
+    this.build.apply(this.base, tuning)
     this.tick++
     if (this.deadFor >= 0) {
       this.deadFor += DT
@@ -68,12 +94,18 @@ export class World {
       weapon.step(false, false, tuning, DT, this.events, true)
       return
     }
+    const dashing = player.dashTimer > 0
     player.step(cmd, tuning, DT, this.events)
+    this.perks(cmd, !dashing && player.dashTimer > 0)
     if (player.y < -20) player.teleport(...RANGE.spawn)
     for (const t of this.targets) {
       if (t.step(DT, player.x, player.z)) this.events.push('respawn', t.x, t.y + 1, t.z)
     }
-    this.fight?.step(this.tick)
+    if (this.fight) {
+      const from = this.events.count
+      this.fight.step(this.tick)
+      if (this.options.upgrades) for (let i = from; i < this.events.count; i++) if (this.events.items[i]!.type === 'waveClear') this.offerIn = CLEAR_TIME
+    }
     this.physics.step()
     this.special.step(DT, cmd, player, tuning, this.events, this.blast)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
@@ -81,13 +113,64 @@ export class World {
     // The strike takes the gun off target for a moment; reloading carries on
     const striking = this.meleeCooldown > tuning.meleeCooldown - 0.2
     if (weapon.step(cmd.fire && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.shoot(cmd)
+    if (this.offerIn > 0 && this.deadFor < 0) {
+      this.offerIn -= DT
+      if (this.offerIn <= 0) this.offer = this.build.offer()
+    }
   }
 
-  private readonly hurt = (amount: number, x: number, z: number): void => {
+  /** Takes one of the offered cards; the next wave starts shortly after. */
+  choose(index: number): void {
+    const card = this.offer?.[index]
+    if (!card) return
+    const before = this.tuning.health, p = this.player
+    this.build.take(card)
+    this.build.apply(this.base, this.tuning)
+    p.hp = Math.min(this.tuning.health, p.hp + Math.max(0, this.tuning.health - before))
+    if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
+    this.weapon.timed = this.build.has('timedReload')
+    this.offer = null
+    this.fight?.nextIn(AFTER_PICK)
+  }
+
+  /** Upgrades that work over time. */
+  private perks(cmd: Command, dashed: boolean): void {
+    const { build, player: p, events } = this
+    this.safeFor = Math.max(0, this.safeFor - DT)
+    this.sinceHurt += DT
+    if (dashed && build.has('overhealth')) { p.over = UTILITY.overhealth; this.overFor = UTILITY.overhealthTime }
+    if (this.overFor > 0 && (this.overFor -= DT) <= 0) p.over = 0
+    if (build.has('shield') && this.sinceHurt > UTILITY.shieldDelay && p.shield < UTILITY.shield) {
+      if (p.shield === 0) events.push('shieldUp')
+      p.shield = Math.min(UTILITY.shield, p.shield + UTILITY.shieldRate * DT)
+    }
+    if (build.has('block')) {
+      this.blockCooldown = Math.max(0, this.blockCooldown - DT)
+      this.blocking = Math.max(0, this.blocking - DT)
+      if (this.blocking > 0 && this.fight?.bolts.deflect(p, cmd.yaw, UTILITY.blockReach)) this.blocked()
+    }
+    if (build.has('finisher')) for (const m of this.fight?.machines ?? []) m.ripe = m.alive && m.hp <= m.maxHp * UTILITY.finisherAt
+  }
+  private blocked(): void {
+    this.blockCooldown = UTILITY.blockCooldown
+    this.events.push('block', this.player.x, this.player.y + 1.2, this.player.z)
+  }
+
+  private readonly hurt = (amount: number, x: number, z: number, shell = false): void => {
     const p = this.player
-    if (this.deadFor >= 0) return
-    p.hp = Math.max(0, p.hp - amount)
+    if (this.deadFor >= 0 || this.safeFor > 0) return
+    if (shell && this.blocking > 0) { if (this.blockCooldown <= 0) this.blocked(); return }
+    this.sinceHurt = 0
+    let left = amount
+    const over = Math.min(p.over, left); p.over -= over; left -= over
+    const shield = Math.min(p.shield, left)
+    if (shield > 0 && (p.shield -= shield) <= 0) { p.shield = 0; this.events.push('shieldDown') }
+    p.hp = Math.max(0, p.hp - (left - shield))
     this.events.push('hurt', x, p.y + 1, z, 0, 0, 0, amount)
+    if (p.hp <= 0 && this.build.has('revive') && !this.revived) {
+      this.revived = true; p.hp = 1; this.safeFor = UTILITY.reviveTime
+      this.events.push('revive', p.x, p.y + 1, p.z)
+    }
     if (p.hp <= 0) { this.deadFor = 0; this.events.push('death', p.x, p.y, p.z) }
   }
 
@@ -102,16 +185,17 @@ export class World {
     }
   }
 
-  private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean): void {
+  private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean, finished = false): void {
     this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2, ram: 3, mortar: 4 }[m.kind] : 0, weak)
-    this.reward()
+    this.reward('kind' in m ? m : null, finished)
   }
 
-  private reward(): void {
+  private reward(m: Machine | null, finished: boolean): void {
     this.stats.kills++
     const p = this.player, before = p.hp
     if (!this.fight) return
-    p.hp = Math.min(this.tuning.health, p.hp + this.tuning.healPerKill)
+    p.hp = Math.min(this.tuning.health, p.hp + this.tuning.healPerKill * (finished ? UTILITY.finisherHeal : 1))
+    if (m && this.build.has('momentum')) p.dashJumpCooldown = Math.max(0, p.dashJumpCooldown - UTILITY.momentumPerPoint * THREAT[m.kind])
     if (p.hp > before) this.events.push('heal', 0, 0, 0, 0, 0, 0, p.hp - before)
   }
 
@@ -121,11 +205,19 @@ export class World {
     this.meleeCooldown = t.meleeCooldown
     events.push('melee')
     const fx = -Math.sin(cmd.yaw), fz = -Math.cos(cmd.yaw), eye = p.y + PLAYER.eye
+    if (this.build.has('block') && this.blockCooldown <= 0) this.blocking = UTILITY.blockTime
+    if (this.build.has('knockback')) for (const m of this.fight?.machines ?? []) {
+      const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 1
+      if (!m.alive || m.blocks || d > t.meleeReach + UTILITY.shoveReach || Math.abs(m.y - p.y) > 1.8 || (d > 0.8 && dx * fx + dz * fz < 0.3 * d)) continue
+      if (this.physics.sees(p.x, eye, p.z, m.x, m.centerY, m.z)) m.shove((dx / d) * UTILITY.shoveSpeed, (dz / d) * UTILITY.shoveSpeed, UTILITY.shoveTime)
+    }
     let best: Target | Machine | null = null, bestD = t.meleeReach
     for (const e of this.fight?.machines ?? this.targets) {
       if (!e.alive || Math.abs(e.y - p.y) > 1.8) continue
-      const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz)
-      if (d >= bestD || (d > 0.8 && (dx * fx + dz * fz) / d < 0.5)) continue
+      const dx = e.x - p.x, dz = e.z - p.z, far = Math.hypot(dx, dz)
+      // Reach counts to the body of a big machine, not to its middle
+      const d = Math.max(0, far - ('kind' in e ? Math.max(0, e.shape.radius - 0.42) : 0))
+      if (d >= bestD || (far > 0.8 && (dx * fx + dz * fz) / far < 0.5)) continue
       const ty = e.y + 0.7 - eye, l = Math.hypot(dx, ty, dz)
       const hit = this.physics.castRay(p.x, eye, p.z, dx / l, ty / l, dz / l, l, p.colliderRef)
       if (hit && !this.byCollider.has(hit.collider.handle)) continue
@@ -134,7 +226,8 @@ export class World {
     if (!best) return
     this.stats.melee++
     events.push('meleeHit', best.x, best.y + 0.7, best.z, fx, 0.3, fz)
-    if (best.damage(t.meleeDamage)) this.killed(best, fx, 0, fz, false)
+    const finish = 'kind' in best && best.ripe
+    if (best.damage(finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
   }
 
   private shoot(cmd: Command): void {

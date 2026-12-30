@@ -83,7 +83,7 @@ try {
     assert.ok(await get(() => __game.world.stats.kills > 0))
   })
   await step('Shift dashes, Space cancels it into a leap, Q throws a grenade', async () => {
-    await get(() => { const w = __game.world; w.tuning.health = w.player.hp = 5000; w.player.teleport(0, 0, 24); __game.input.yaw = 0; __game.input.pitch = 0 })
+    await get(() => { const w = __game.world; __game.tuning.health = w.player.hp = 5000; w.player.teleport(0, 0, 24); __game.input.yaw = 0; __game.input.pitch = 0 })
     await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.dashTimer > 0); await page.keyboard.press('Space'); await wait(() => __game.world.player.dashTimer === 0 && __game.world.player.z < 15)
     await page.keyboard.press('KeyQ'); await wait(() => __game.world.special.live.on || __game.world.special.ready(__game.tuning) < 1)
     await wait(() => !__game.world.special.live.on); await shot('8-grenade')
@@ -107,6 +107,22 @@ try {
     await get(() => { const f = __game.world.fight; __game.tuning.health = __game.world.player.hp = 5000; f.mortars[0].spawn(0, 0, 4, __game.tuning); __game.world.player.teleport(0, 0, 20) })
     await wait(() => __game.world.fight.shells.items.some((s) => s.on)); await wait(() => __game.world.fight.shells.items.every((s) => !s.on))
     await get(() => { __game.tuning.health = 100; __game.world.player.hp = 100; __game.world.fight.mortars[0].damage(1e6) })
+  })
+  await step('clearing a wave offers three cards, and a key takes one', async () => {
+    const picked = async (press) => {
+      await get(() => { const w = __game.world, t = setInterval(() => { if (w.offer) return clearInterval(t); w.player.hp = __game.tuning.health; for (const m of w.fight.machines) if (m.alive) m.damage(1e6) }, 30) })
+      await wait(() => !!__game.world.offer); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500)
+      assert.equal(await page.locator('.card').count(), 3); assert.equal(await get(() => new Set(__game.world.offer.map((c) => c.category)).size), 3)
+      const tick = await get(() => __game.world.tick); await page.waitForTimeout(300); assert.equal(await get(() => __game.world.tick), tick)
+      const n = await get(() => __game.world.build.picks); await press(); await wait(() => !__game.world.offer)
+      assert.equal(await get(() => __game.world.build.picks), n + 1); assert.equal(await page.isVisible('#cards'), false)
+    }
+    await picked(async () => { await shot('9-cards'); await page.keyboard.press('Digit2') })
+    const wave = await get(() => __game.world.fight.wave); await wait(() => __game.world.fight.aliveCount > 0); assert.equal(await get(() => __game.world.fight.wave), wave + 1)
+    await picked(async () => {
+      const yaw = await get(() => __game.input.yaw); await page.mouse.move(300, 300); await page.mouse.move(700, 300); await page.waitForSelector('.card.on'); await shot('10-card-chosen')
+      assert.equal(await get(() => __game.input.yaw), yaw); await page.mouse.down(); await page.mouse.up()
+    })
   })
   await step('Esc pauses the fight', async () => {
     await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu'); await shot('6-paused')
