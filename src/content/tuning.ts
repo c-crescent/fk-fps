@@ -78,6 +78,8 @@ export const DEFAULT_TUNING = {
   shellDamage: 25,
 
   startWave: 1,
+  nextGroupAt: 0.5,
+  groupTimeout: 12,
 
   grenadeDamage: 120,
   grenadeRadius: 4.5,
@@ -99,6 +101,8 @@ export interface TuningField { key: TuningKey; label: string; min: number; max: 
 export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
   { title: 'Fight', fields: [
     { key: 'startWave', label: 'Start at wave (next fight)', min: 1, max: 20, step: 1 },
+    { key: 'nextGroupAt', label: 'Next group when this much is left', min: 0, max: 1, step: 0.05 },
+    { key: 'groupTimeout', label: 'Next group after at most', min: 3, max: 60, step: 1, unit: 's' },
   ] },
   { title: 'Movement', fields: [
     { key: 'runSpeed', label: 'Run speed', min: 4, max: 18, step: 0.25, unit: 'm/s' },

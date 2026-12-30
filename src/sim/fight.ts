@@ -1,4 +1,4 @@
-import { arrivalOrder, ROLES, waveGroup, type MachineKind } from '../content/machines'
+import { arrivalOrder, ROLES, THREAT, waveGroup, type MachineKind } from '../content/machines'
 import { RANGE } from '../content/range'
 import type { Tuning } from '../content/tuning'
 import { Bolts } from './bolts'
@@ -37,6 +37,11 @@ export class Fight {
   private readonly queue: MachineKind[] = []
   private pause = FIRST_BREAK
   private spawnGap = 0
+  /** Machines of the current group still to appear. */
+  private due = 0
+  private groupPoints = 0
+  private sinceGroup = 0
+  private waveTotal = 0
   private meleeGap = 0
   private shotGap = 0
   private navGap = 0
@@ -117,36 +122,53 @@ export class Fight {
     return ahead ? -1 - 1.5 * ahead : 0
   }
 
+  /** Threat points of everything standing right now. */
+  get fieldPoints(): number { let n = 0; for (const m of this.machines) if (m.alive) n += THREAT[m.kind]; return n }
+
+  /** Lets the next part of the wave in: about a third of it, never a tiny leftover. */
+  private release(): void {
+    const size = Math.max(6, Math.min(40, this.waveTotal * 0.35))
+    let left = 0, points = 0, count = 0
+    for (const k of this.queue) left += THREAT[k]
+    while (count < this.queue.length && (points < size || left - points < size * 0.5)) points += THREAT[this.queue[count++]!]
+    this.due = count; this.groupPoints = points; this.sinceGroup = 0
+  }
+
   private direct(t: Tuning, p: Player, events: EventQueue): void {
     if (this.pause > 0) {
       this.pause -= DT
       if (this.pause <= 0) {
         this.queue.push(...arrivalOrder(waveGroup(++this.wave)))
+        this.waveTotal = this.queue.reduce((sum, k) => sum + THREAT[k], 0)
+        this.release()
         events.push('wave', 0, 0, 0, 0, 0, 0, this.wave)
       }
       return
     }
-    this.spawnGap -= DT
-    if (this.queue.length && this.spawnGap <= 0) {
+    this.spawnGap -= DT; this.sinceGroup += DT
+    const field = this.fieldPoints
+    // Never quiet during a wave: the next group comes while part of the last one is still fighting
+    if (this.queue.length && this.due === 0 && (field <= this.groupPoints * t.nextGroupAt || this.sinceGroup > t.groupTimeout)) this.release()
+    if (this.due > 0 && (this.spawnGap <= 0 || field === 0)) {
       const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars }[this.queue[0]!]
       const free = pool.find((m) => !m.alive)
       if (free) {
         const at = this.spawnPoint(p)
         free.spawn(at[0], at[1], at[2], t)
         events.push('spawn', at[0], at[1] + 0.5, at[2])
-        this.queue.shift(); this.spawnGap = 0.3
+        this.queue.shift(); this.due--; this.spawnGap = 0.3
       } else if (new Set(this.queue).size > 1) this.queue.push(this.queue.shift()!)   // that kind is full: let the other through
     }
     if (!this.queue.length && this.aliveCount === 0) { this.pause = BREAK; events.push('waveClear', 0, 0, 0, 0, 0, 0, this.wave) }
   }
 
-  /** A random spawn point at a fair distance; falls back to the farthest one. */
+  /** A random spawn point at a fair distance: far enough to see it coming, near enough to matter soon. */
   private spawnPoint(p: Player): readonly [number, number, number] {
     const all = RANGE.enemySpawns, start = Math.floor(this.rng.next() * all.length)
     let far = all[0]!, farD = 0
     for (let i = 0; i < all.length; i++) {
       const s = all[(start + i) % all.length]!, d = Math.hypot(s[0] - p.x, s[2] - p.z)
-      if (d > 13) return s
+      if (d > 13 && d < 30) return s
       if (d > farD) { farD = d; far = s }
     }
     return far

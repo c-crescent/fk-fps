@@ -48,6 +48,7 @@ Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2
 - Difficulty ramps: steps get bigger as a run goes on, because upgrades add up unevenly. Steep steps come only now and then (every third wave), and every new machine arrives on one.
 - A new machine debuts alone, then comes as a pair in the next wave and stays the focus until another arrives.
 - Big machines take at most 60% of the points, so melee and ranged pressure never thins out.
+- A wave arrives in groups. The next group comes when half of the last one is destroyed, or after 12 seconds, so there is no dead air during a wave. The break belongs between waves only.
 - Rooms in stage 3 use the same points.
 
 ## Stages

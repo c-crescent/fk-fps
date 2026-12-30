@@ -434,6 +434,30 @@ describe('mortar', () => {
 })
 
 describe('waves', () => {
+  it('never go quiet partway, however fast you are, and still pause between waves', () => {
+    for (const wave of [2, 5, 9, 12]) for (const pace of [0.05, 0.4]) {
+      const w = make({ health: 1e6, startWave: wave }), f = w.fight!
+      let next = 0, quiet = 0, longest = 0, pause = 0, started = false, now = 0
+      run(w, 90, {}, () => {
+        now += 1 / STEP_HZ
+        if (f.wave > wave) return true
+        if (f.aliveCount) started = true
+        // Destroys one machine every `pace` seconds, as soon as it stands
+        if (now >= next) { const m = f.machines.find((x) => x.alive && x.time > 0.05); if (m) { m.damage(1e6); next = now + pace } }
+        if (started && !f.aliveCount) { if (f.remaining) { quiet += 1 / STEP_HZ; longest = Math.max(longest, quiet) } else pause += 1 / STEP_HZ } else quiet = 0
+      })
+      expect(longest, `wave ${wave} at ${pace}`).toBeLessThan(0.05); expect(pause).toBeGreaterThan(2.3)
+    }
+  })
+  it('come in groups that overlap, and keep coming for a player who only runs away', () => {
+    const w = make({ health: 1e6, startWave: 5 }), f = w.fight!, total = threatOf(waveGroup(5)); run(w, 5)
+    const first = f.fieldPoints; expect(first).toBeLessThan(total * 0.6); expect(first).toBeGreaterThan(total * 0.3)
+    run(w, 6); expect(f.fieldPoints).toBe(first)
+    run(w, 6); expect(f.fieldPoints).toBeGreaterThan(first); run(w, 16); expect(f.fieldPoints).toBe(total)
+    const q = make({ health: 1e6, startWave: 5 }), g = q.fight!; run(q, 5); const n = g.machines.filter((m) => m.alive)
+    while (g.fieldPoints > first * 0.5) n.pop()!.damage(1e6)
+    const left = g.aliveCount; run(q, 0.1); expect(g.aliveCount).toBeGreaterThan(left)
+  })
   it('spend their points exactly, in whole machines', () => {
     for (let n = 1; n <= 60; n++) {
       const g = waveGroup(n); expect(threatOf(g), `wave ${n}`).toBe(waveBudget(n))
