@@ -47,6 +47,8 @@ export abstract class Machine {
   protected side = 1
   protected detour = 0
   private grounded = false
+  /** Seconds spent pushing against something without getting anywhere. */
+  protected blockedFor = 0
   private checkX = 0; private checkZ = 0; private checkTime = 0
   private readonly want = { x: 0, y: 0, z: 0 }
   private readonly moved = { x: 0, y: 0, z: 0 }
@@ -72,7 +74,7 @@ export abstract class Machine {
     this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z
     this.vx = this.vy = this.vz = this.flash = this.detour = this.checkTime = this.time = 0
     this.side = this.rng.next() < 0.5 ? -1 : 1
-    this.alive = true; this.grounded = false
+    this.alive = true; this.grounded = false; this.blockedFor = 0
     this.begin(t)
     this.solid(true); this.sync(true)
   }
@@ -152,7 +154,9 @@ export abstract class Machine {
     if (this.grounded) this.vy = 0
     else if (this.vy > 0 && moved.y < want.y * 0.5) this.vy = 0
     this.x += moved.x; this.y += moved.y; this.z += moved.z
-    this.stride += Math.hypot(moved.x, moved.z)
+    const went = Math.hypot(moved.x, moved.z)
+    this.stride += went
+    this.blockedFor = went < 0.4 * Math.hypot(wx, wz) * dt ? this.blockedFor + dt : 0
     this.sync(false)
   }
 

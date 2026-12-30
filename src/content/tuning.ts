@@ -34,7 +34,7 @@ export const DEFAULT_TUNING = {
   crowdDrag: 0.65,
 
   scrapperHealth: 40,
-  scrapperSpeed: 6.5,
+  scrapperSpeed: 7,
   scrapperWindup: 0.4,
   scrapperRange: 2.7,
   scrapperDamage: 12,

@@ -3,7 +3,7 @@ import type { EventQueue } from './events'
 import type { Physics } from './physics'
 import { PLAYER, type Player } from './player'
 
-const POOL = 32, RADIUS = 0.16
+const POOL = 32, RADIUS = 0.1
 
 export interface Bolt { on: boolean; x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; left: number; passed: boolean }
 

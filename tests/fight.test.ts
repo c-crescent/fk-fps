@@ -59,6 +59,13 @@ describe('scrapper', () => {
     const { w } = duel(...(p as [number, number, number, number, number, number]))
     expect(run(w, 14, {}, () => w.player.hp < 100)).toBeLessThan(13)
   })
+  it.each([5, 6, 6.5, 7, 8, 9])('gets around cover from every side at %s m/s', (scrapperSpeed) => {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, x = Math.sin(a) * 3.2, z = -5 + Math.cos(a) * 3.2
+      const { w } = duel(-x, 0, -10 - z, x, 0, z, { scrapperSpeed })
+      expect(run(w, 9, {}, () => w.player.hp < 100), `angle ${i}`).toBeLessThan(8)
+    }
+  })
   it('never winds up through a wall', () => {
     const { w, s } = duel(0, 0, -6.6, 0, 0, -3.4, { scrapperRange: 4 })
     run(w, 6, {}, () => { if (s.state === 'windup' && s.time < 0.01) expect(w.physics.sees(s.x, 0.9, s.z, w.player.x, 1, w.player.z)).toBe(true); return w.player.hp < 100 })

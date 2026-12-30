@@ -41,8 +41,9 @@ export class Scrapper extends Machine {
           break
         }
         let k = 1
-        if (this.open && dist < 3.4 && Math.abs(dy) < 1.5 && this.detour <= 0) {
-          // Waiting for a turn: circle just out of reach instead of piling up
+        if (!mayAttack && this.open && dist < 3.4 && Math.abs(dy) < 1.5 && this.detour <= 0) {
+          // Waiting for a turn: circle just out of reach instead of piling up; turn round when something is in the way
+          if (this.blockedFor > 0.15) { this.side = -this.side; this.blockedFor = 0 }
           const out = dist < 2.6 ? -0.6 : 0.2
           this.goX = (-dz / dist) * this.side + (dx / dist) * out; this.goZ = (dx / dist) * this.side + (dz / dist) * out
           k = 0.6
