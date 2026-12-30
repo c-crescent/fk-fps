@@ -1,8 +1,8 @@
 # fk-fps
 
-A roguelike FPS in the browser. The design and roadmap are in [DESIGN.md](DESIGN.md).
+A roguelike FPS in the browser. The design and roadmap are in [DESIGN.md](DESIGN.md), the current state and next steps in [HANDOFF.md](HANDOFF.md).
 
-So far: waves of melee and ranged machines (Scrappers and Gunners), three big ones (Stomper, Ram and Mortar), three rooms and a flying boss (the Kestrel), the Rifle kit, a target range, a live tuning panel and a frame-rate stress test.
+So far: waves of melee and ranged machines (Scrappers and Gunners), three big ones (Stomper, Ram and Mortar), three rooms and a flying boss (the Kestrel), two classes (Vector, and Deadeye without its upgrade trees), a target range, a live tuning panel and a frame-rate stress test.
 TypeScript, Three.js, Rapier and Vite. No server and no network calls.
 
     npm install
@@ -22,4 +22,4 @@ Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Se
 | `src/ui` | HUD, tuning panel, reports |
 
 To make tuned values permanent, use **Copy values** in the tuning panel and update `src/content/tuning.ts`.
-Sounds and models are generated in code. The Saira Condensed font is under the SIL Open Font License.
+Models and most sounds are generated in code; the recorded gunshots are CC0, see `src/assets/guns/SOURCES.md`. The Saira Condensed font is under the SIL Open Font License.

@@ -1,0 +1,59 @@
+# Hand-off
+
+Written 30 December 2026, for whoever picks the project up next. State: commit `ba60072` plus this document.
+
+fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https://c-crescent.github.io/fk-fps/.
+[DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) the upgrade ideas and their settled numbers, [README.md](README.md) the commands and folders. This page only covers where things stand and what those files do not say.
+
+## Where it stands
+**A full run works**: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run.
+
+| Part | State |
+|---|---|
+| Machines | Scrapper, Gunner, Stomper, Ram, Mortar, Kestrel (boss) |
+| Rooms | 3 rooms and the boss arena, with a pit and shock tiles |
+| Vector | Complete: rifle, dash, grenade, and all three upgrade trees |
+| Deadeye | Starting kit only: revolver, dodge roll, dual wielding. Its Weapon, Special and Movement cards give plain improvements for now |
+| Utility and Stats cards | Complete, shared by all classes |
+| Reaver | Not started |
+| Cycle 2 | Not designed: needs 3 new machines and a boss |
+
+At `ba60072`, all 315 tests and the three browser checks passed, and the live page was identical to the local build.
+
+**Not yet confirmed by a person:** how Deadeye feels and sounds, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
+
+## Next
+1. **Deadeye's Revolver tree** (Sniper, Fanning, Golden Bullet). Fully designed in UPGRADES.md. This was proposed as the next step but not confirmed yet.
+2. **Deadeye's Dodge Roll tree** (Double Roll, Protected, Slam). Also fully designed.
+3. **Deadeye's Dual Wield tree.** Needs ideas from the owner first.
+4. Reaver, then cycle 2. Both need design first.
+
+Open question: should shock tiles react to machines as well? They react only to the player now.
+
+## Latest decisions
+- The Kestrel's weak points are its two gun pods, so one can always be hit. Its health as a boss went from 6000 to 9000 at the same time. The owner called this fine for now.
+- Its laser follows the player at 18° per second for 1.8 s. Moving on or using a pillar avoids it.
+- "Heavy" is the default rifle sound. The other eight are still in the menu under Settings.
+- Deadeye's numbers are first guesses, set so that damage over time matches the rifle (147 and 149 per second). All of them are in the tuning panel (T).
+
+## Rules that are easy to break
+- Every machine is always vulnerable. No bonus damage during openings; weak points are the only bonus.
+- Every attack has a visible and audible warning and can be dodged. Big attacks take turns.
+- Every wave has at least one melee machine and one that shoots straight. No dead air during a wave.
+- The page makes no network requests and must work opened straight from disk. New sounds or images have to be bundled.
+- `src/sim` must not touch graphics or the browser, and must use its own seeded random numbers. Replays are tested to be identical.
+
+## How to add an upgrade tree
+1. Put the cards in the class's `trees` in `src/content/kits.ts` (Vector's are in `src/content/upgrades.ts`). The offers in `src/sim/build.ts` then pick them up.
+2. Add the effects. Weapons: `src/sim/rifle.ts`, which also fires the revolver, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts`. Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding. `Dual` does not receive its upgrades yet.
+3. The menu's "Try a…" lists show only Vector's trees and are hidden for Deadeye. See `trials`, `chosen` and `showKit` in `src/main.ts`.
+4. `tests/deadeye.test.ts` expects that Deadeye is offered no tree cards. Change that test with the first tree.
+
+A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), so `damage` means revolver damage while Deadeye is played. Stat upgrades then work for every class without extra code.
+
+## Working on it
+- `npm test`, then `npm run build` and `npm run test:browser`. The browser check tests the built page, so build first. Run the two suites one after the other: together they overload a 4-core machine and time out.
+- `node tests/browser-check.mjs range` runs one part of the browser check. The others are `fight` and `run`. Screenshots go to `test-output`.
+- Pushing to `main` tests and deploys, in one to two minutes. The owner tests on the live page and has asked for work to go straight to `main`, without pull requests.
+- Frame rates measured in a container use software drawing and say nothing about real speed. Use the stress test in the menu on a real computer.
+- Sources and licences of the recorded gunshots are in `src/assets/guns/SOURCES.md`. All are CC0.
