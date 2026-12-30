@@ -136,8 +136,9 @@ Notes
 - Reading: a stun is an effect the player causes, so it does not break the rule against extra damage during enemy openings. Stunned enemies take normal damage and only hold still.
 - Reading: Combat Roll and Launch move Scrappers and Gunners, not big machines, like melee knockback.
 - Reading: Free Reload happens when the roll ends.
-- Open: Free Reload with Golden Bullet gives a new Golden Bullet on every roll, which gets around the slow reload that keeps it in check.
-- Open: does the slam damage grow with the height of the fall?
+- Free Reload with Golden Bullet places a new Golden Bullet on every roll. This strong combo is intended.
+- Slam damage grows with the height of the fall. Reading: up to a limit.
+- Rebound does not refresh the roll, so the cooldown normally prevents a second slam from the top. If something else resets the cooldown (such as Momentum), slamming again is allowed and does full height damage.
 
 ## Utility upgrades
 Shared across all classes. These have no levels or branches.
