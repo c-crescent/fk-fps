@@ -47,7 +47,7 @@ The basic Dash only dashes. The Dash Jump becomes an upgrade.
 |---|---|---|
 | **Dash Jump** | A jump cancels the dash into a high leap | **Second charge** |
 | | | **Air dash**: triggers another horizontal dash while already in the air |
-| | | **Jump after dash**: allows another jump after the leap that cancels the dash. 4 jumps in total with the double jump upgrade |
+| | | **Jump after dash**: allows another jump after the leap that cancels the dash. 3 jumps in total with the double jump upgrade: leap, extra jump, double jump |
 | **Farther Dash** | The dash covers more ground and can go up walls | **Vector Dash**: can change direction while dashing |
 | | | **Backwards Dash** |
 | | | **Second charge** |
@@ -64,7 +64,6 @@ Notes
 - Reading: dashing into a wall carries on up it for the distance left in the dash, and over the top if it reaches it.
 
 Open
-- Jump after dash: leap, extra jump and double jump make 3. Where does the 4th come from?
 - Backwards Dash: a dash that can go backwards, or a second press that returns you to where you started?
 
 ## Utility upgrades
