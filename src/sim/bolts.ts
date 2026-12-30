@@ -1,6 +1,6 @@
 import type { Tuning } from '../content/tuning'
 import type { EventQueue } from './events'
-import type { Machine } from './machine'
+import type { Aim, Machine } from './machine'
 import type { Physics } from './physics'
 import { PLAYER, type Player } from './player'
 
@@ -18,7 +18,7 @@ export class Bolts {
 
   constructor(private physics: Physics) {}
 
-  fire(x: number, y: number, z: number, p: Player, t: Tuning, events: EventQueue): void {
+  fire(x: number, y: number, z: number, p: Aim, t: Tuning, events: EventQueue): void {
     const b = this.items.find((i) => !i.on)
     if (!b) return
     const dx = p.x - x, dy = p.y + 1.05 - y, dz = p.z - z, l = Math.hypot(dx, dy, dz) || 1, v = t.boltSpeed / l

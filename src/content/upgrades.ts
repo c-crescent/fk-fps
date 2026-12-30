@@ -78,11 +78,27 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
       { id: 'lockTurret', title: 'Shoulder Turret', text: 'Instead of locking on, summons a turret that aims by itself for 6 seconds.' },
     ] },
   ],
-  special: [],
+  special: [
+    { id: 'sticky', title: 'Sticky', text: 'Sticks to what it hits. The blast halves movement for 4 seconds.', next: [
+      { id: 'frost', title: 'Frost', text: 'Also slows attacks, so their warnings last longer.' },
+      { id: 'acid', title: 'Acid', text: 'Leaves acid on the floor that damages and slows for 5 seconds.' },
+      { id: 'spread', title: 'Spread', text: 'Slowed machines that are destroyed slow the ones around them.' },
+    ] },
+    { id: 'cluster', title: 'Cluster', text: 'Splinters into 5 smaller grenades.', next: [
+      { id: 'clusterBoost', title: 'Boost', text: 'Explodes on contact, and its blasts throw you without hurting you.' },
+      { id: 'clusterCharge', title: 'Extra Charge', text: 'Holds two grenades.' },
+      { id: 'clusterMore', title: 'More Clusters', text: 'Splinters into 9 smaller grenades.' },
+    ] },
+    { id: 'mark', title: 'Mark', text: 'Machines that survive the blast take 40% more damage for 5 seconds.', next: [
+      { id: 'markWeak', title: 'Weak Points', text: 'Weak points of marked machines take another 40% more.' },
+      { id: 'markLong', title: 'Longer Duration', text: 'Marks last 9 seconds, and weak point hits start them over.' },
+      { id: 'markGhost', title: 'Afterimage', text: 'Marked machines attack a ghost of where you were 1 second ago.' },
+    ] },
+  ],
   movement: [
     { id: 'dashJump', title: 'Dash Jump', text: 'A longer dash that Space cancels into a high leap at full speed.', next: [
       { id: 'leapCharge', title: 'Second Charge', text: 'Holds two dashes.' },
-      { id: 'leapAir', title: 'Air Dash', text: 'Dash once more while you are in the air.' },
+      { id: 'leapAir', title: 'Air Dash', text: 'Dash once more in the air, on top of the speed you already have.' },
       { id: 'leapJump', title: 'Jump After Dash', text: 'Jump once more after the leap.' },
     ] },
     { id: 'farDash', title: 'Farther Dash', text: 'A much faster, longer dash that runs up walls and over the top.', next: [
@@ -106,7 +122,13 @@ export const RIFLE = {
   turretTime: 6, turretCooldown: 8, turretRate: 8, turretDamage: 0.6, turretReach: 35,
 }
 export const MOVES = {
-  airDashTime: 0.35, climbSpeed: 14, climbMost: 5.6, wallJump: 7, returnTime: 2, returnSpeed: 45,
+  airDashTime: 0.35, airDashAdds: 7, airDashMost: 30, climbSpeed: 14, climbMost: 5.6, wallJump: 7, returnTime: 2, returnSpeed: 45,
   thrust: 60, jetGrip: 6, ceiling: 7, burstUp: 14, burstSide: 16, burstFuel: 0.12, burstGap: 0.7, timedFlight: 1.5,
   hoverFuel: 2.4, hoverSpeed: 0.6, hoverHeight: 3,
+}
+export const GRENADE = {
+  stickFuse: 0.5, slowTime: 4, slow: 0.5, frostPace: 0.6, spreadReach: 6,
+  acidRadius: 4, acidTime: 5, acidDamage: 40, acidTick: 0.25,
+  minis: 5, moreMinis: 9, miniDamage: 0.4, miniRadius: 0.58, boost: 17, miniBoost: 3.5, boostCeiling: 7,
+  markTime: 5, markLong: 9, markDamage: 1.4, markWeak: 1.4, ghostDelay: 1, ghostRing: 0.5,
 }

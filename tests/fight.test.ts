@@ -203,7 +203,7 @@ describe('stomper', () => {
     expect(safe).toBeGreaterThanOrEqual(7)
   })
   it('the ring does not reach players on a platform', () => {
-    const { w } = giant(-10, 0, -10, -16, 3, -10); w.fight!.shocks.fire(-10, 0, -10); run(w, 1.2); expect(w.player.hp).toBe(100)
+    const { w } = giant(-10, 0, -10, -16, 3, -10); w.fight!.shocks.fire(-10, 0, -10, DEFAULT_TUNING.shockRange); run(w, 1.2); expect(w.player.hp).toBe(100)
   })
   it.each([['across the room', 0, 0, -12, 0, 0, 20], ['up the ramp', 0, 0, 14, -19, 3, -15], ['up the stairs', 0, 0, 14, 20, 3, -15], ['around cover', 0, 0, -9, 0, 0, -1.5], ['past the pillars', 14, 0, -9, -12, 0, 17]])(
     'walks to you: %s', (_n, sx, sy, sz, px, py, pz) => {

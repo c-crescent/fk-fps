@@ -13,6 +13,7 @@ import { MORTAR_COLOR, MortarView, ShellView } from './mortars'
 import { RAM_COLOR, RamView } from './rams'
 import { RingView } from './rings'
 import { MarkView } from './marks'
+import { StatusView } from './status'
 import { ShotView } from './shots'
 import { STOMPER_COLOR, StomperView } from './stompers'
 
@@ -36,6 +37,7 @@ export class View {
   private readonly shots = new ShotView()
   private readonly rings = new RingView()
   private readonly marks = new MarkView()
+  private readonly status = new StatusView()
   private readonly beamFrom = new THREE.Vector3()
   private readonly shells = new ShellView(8)
   private zoom = 0
@@ -67,7 +69,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group, this.rings.group, this.shells.group, this.marks.mesh)
+    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group, this.rings.group, this.shells.group, this.status.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -240,12 +242,13 @@ export class View {
           this.shake = Math.min(1, this.shake + Math.max(0, 0.95 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 26))
           break
         }
+        case 'spread': this.shots.explode(e.x, e.y, e.z, e.value * 0.5, world.special.color); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 30, 9, 0.07, world.special.color); break
         case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
         case 'explode': {
-          this.shots.explode(e.x, e.y, e.z, e.value)
-          fx.burst(e.x, e.y + 0.1, e.z, 0, 0.6, 0, 50, 9, 0.1, 0xff8a2a); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 26, 6, 0.13, 0x4c5358)
+          this.shots.explode(e.x, e.y, e.z, e.value, world.special.color)
+          fx.burst(e.x, e.y + 0.1, e.z, 0, 0.6, 0, 50, 9, 0.1, world.special.color); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 26, 6, 0.13, 0x4c5358)
           this.blast.position.set(e.x, e.y + 0.6, e.z); this.blast.intensity = 160
           const d = Math.hypot(e.x - world.player.x, e.z - world.player.z)
           this.shake = Math.min(1, this.shake + Math.max(0, 1 - d / 22))
@@ -306,7 +309,8 @@ export class View {
     }
     this.shots.update(world, alpha, dt)
     this.marks.update(world, alpha, cam)
-    this.rings.update(world.fight?.shocks.items, t.shockRange, alpha)
+    this.rings.update(world.fight?.shocks.items, alpha)
+    this.status.update(world, alpha, dt)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 

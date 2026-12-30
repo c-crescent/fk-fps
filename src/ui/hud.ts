@@ -9,6 +9,7 @@ export class Hud {
   private readonly mark = $('hitmark')
   private readonly reloadBar = $('reloadbar'); private readonly reloadFill = this.reloadBar.firstElementChild as HTMLElement
   private readonly dashFill = $('dash').querySelector('b')!
+  private readonly specialName = $('special').querySelector('span')!
   private readonly dashName = $('dash').querySelector('span')!
   private readonly specialBox = $('special'); private readonly specialFill = this.specialBox.querySelector('b')!; private special = -1
   private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
@@ -115,6 +116,7 @@ export class Hud {
     const left = p.moves.ready(t)
     const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
+    this.text(this.specialName, world.special.label)
     const special = Math.round(world.special.ready(t) * 60) / 60
     if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1) }
     const alt = world.rifle.altName

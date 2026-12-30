@@ -15,7 +15,7 @@ import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[] }
+export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
@@ -72,11 +72,13 @@ export class World {
     }
     this.rifle = new Rifle({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats,
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
-    for (const category of ['weapon', 'movement'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
+    for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
     this.player.moves.learn(this.build.path('movement'))
     this.rifle.configure(this.build)
-    this.special = new Grenade(this.physics, (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null })
-    this.special.machines = this.fight?.machines ?? []
+    this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,
+      machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
+      burn: (m, amount) => { const f = m.flash; if (m.damage(amount)) this.killed(m, 0, 0.4, 0, false); else m.flash = Math.max(f, 0.3) } })
+    this.special.learn(this.build.path('special'))
     this.physics.step()
   }
 
@@ -114,7 +116,7 @@ export class World {
       if (this.options.upgrades) for (let i = from; i < this.events.count; i++) if (this.events.items[i]!.type === 'waveClear') this.offerIn = CLEAR_TIME
     }
     this.physics.step()
-    this.special.step(DT, cmd, player, tuning, this.events, this.blast)
+    this.special.step(DT, cmd, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
     if (cmd.melee && this.meleeCooldown <= 0) this.melee(cmd)
     this.rifle.step(DT, cmd, tuning)
@@ -138,6 +140,7 @@ export class World {
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
     this.rifle.configure(this.build)
     if (card.type === 'tree' && card.category === 'movement') p.moves.learn(this.build.path('movement'))
+    if (card.type === 'tree' && card.category === 'special') this.special.learn(this.build.path('special'))
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
@@ -185,12 +188,13 @@ export class World {
   }
 
   /** Explosion: full damage at the centre, half at the edge, stopped by walls. */
-  private readonly blast = (x: number, y: number, z: number, radius: number, damage: number, skip?: Foe): void => {
+  private readonly blast = (x: number, y: number, z: number, radius: number, damage: number, skip?: Foe, touch?: (m: Machine) => void): void => {
     for (const m of this.fight?.machines ?? this.targets) {
       if (!m.alive || m === skip) continue
       const cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = m.x - x, dz = m.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
       const d = Math.max(0, Math.hypot(dx, cy - y, dz) + 0.4 - wide)
       if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, m.x, cy, m.z)) continue
+      if ('kind' in m) touch?.(m)
       if (m.damage(damage * (1 - 0.5 * Math.min(1, d / radius)))) this.killed(m, dx / (d || 1), 0.4, dz / (d || 1), false)
     }
   }
@@ -198,6 +202,7 @@ export class World {
   private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean, finished = false): void {
     this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2, ram: 3, mortar: 4 }[m.kind] : 0, weak)
     this.reward('kind' in m ? m : null, finished)
+    if ('kind' in m) this.special.died(m)
   }
 
   private reward(m: Machine | null, finished: boolean): void {
@@ -242,7 +247,7 @@ export class World {
 
   private readonly wound = (t: Foe, amount: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dx: number, dy: number, dz: number, weak: boolean): void => {
     this.events.push('hitTarget', x, y, z, nx, ny, nz, amount, weak)
-    if (t.damage(amount)) this.killed(t, dx, dy, dz, weak)
+    if ('kind' in t ? t.damage(amount, weak) : t.damage(amount)) this.killed(t, dx, dy, dz, weak)
   }
 
   /** Fingerprint of the state; two replays of the same run must match. */

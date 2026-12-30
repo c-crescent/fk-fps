@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULT_TUNING } from '../src/content/tuning'
-import { MOVES, RIFLE, STATS, TRADED, TREES, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
+import { GRENADE, MOVES, RIFLE, STATS, TRADED, TREES, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
 import { Build, statText } from '../src/sim/build'
 import { newCommand, type Command } from '../src/sim/command'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
@@ -302,10 +302,13 @@ describe('dash tree', () => {
     const first = id === 'leapCharge' ? 'dashJump' : 'farDash'; expect(count(dashes([first]), 'dash')).toBe(1)
     const w = dashes([first, id]); expect(count(w, 'dash')).toBe(2); expect(w.player.moves.stock).toBe(0); run(w, 2.5); expect(w.player.moves.stock).toBe(1); run(w, 1.6); expect(w.player.moves.stock).toBe(2)
   })
-  it('Air Dash: one level dash per time in the air', () => {
-    const w = mover(['dashJump', 'leapAir']); run(w, 0.15, { movement: true }); run(w, 0.25, { jump: true }); const y = w.player.y
-    run(w, 0.2, { movement: true, right: 1 }); expect(count(w, 'dash')).toBe(2); expect(w.player.vx).toBeGreaterThan(14); expect(Math.abs(w.player.y - y)).toBeLessThan(0.05)
-    run(w, 0.25); run(w, 0.05, { movement: true }); expect(count(w, 'dash')).toBe(2)
+  it('Air Dash: builds on the leap, once per time in the air', () => {
+    const w = mover(['dashJump', 'leapAir']); run(w, 0.15, { movement: true }); run(w, 0.15, { jump: true }); const up = w.player.vy, y = w.player.y; expect(-w.player.vz).toBeGreaterThan(14.5)
+    run(w, 0.05, { movement: true }); expect(count(w, 'dash')).toBe(2); expect(-w.player.vz).toBeCloseTo(DEFAULT_TUNING.dashJumpSpeed + MOVES.airDashAdds, 0); expect(w.player.vy).toBeGreaterThan(up - 2); expect(w.player.vy).toBeLessThan(up)
+    run(w, 0.4); expect(-w.player.vz).toBeGreaterThan(21); expect(w.player.y).toBeGreaterThan(y + 1); run(w, 0.05, { movement: true }); expect(count(w, 'dash')).toBe(2)
+    // Sideways, it turns all of that speed; falling, it holds your height; a jump out of it keeps the speed
+    const s = mover(['dashJump', 'leapAir', ], { airJumps: 1 }); run(s, 0.15, { movement: true }); run(s, 0.6, { jump: true }); expect(s.player.vy).toBeLessThan(0); const h = s.player.y
+    run(s, 0.2, { movement: true, right: 1 }); expect(s.player.vx).toBeGreaterThan(21); expect(Math.abs(s.player.y - h)).toBeLessThan(0.05); run(s, 0.05, { jump: true }); expect(count(s, 'airjump')).toBe(1); expect(s.player.vx).toBeGreaterThan(21)
     const plain = mover(['dashJump']); run(plain, 0.15, { movement: true }); run(plain, 0.25, { jump: true }); run(plain, 0.1, { movement: true }); expect(count(plain, 'dash')).toBe(1)
   })
   it('Jump After Dash: three jumps with Double Jump, two without, and only after a leap', () => {
@@ -364,5 +367,95 @@ describe('dash tree', () => {
       const p = w.player; if (!(p.y > -0.1 && p.y < 11 && Math.abs(p.x) < 24 && Math.abs(p.z) < 28)) throw new Error(`outside: ${p.x} ${p.y} ${p.z}`)
     })
     expect(w.fight!.machines.some((m) => m.alive)).toBe(true)
+  }, 30000)
+})
+
+describe('grenade tree', () => {
+  const armed = (path: string[], tuning = {}, extra = {}) => { const w = new World({ ...DEFAULT_TUNING, ...tuning }, { seed: 3, fight: true, special: path, ...extra }); w.fight!.nextIn(1e9); w.player.teleport(0, 0, 24); run(w, 0.2); return w }
+  type Kind = 'scrappers' | 'gunners' | 'stompers' | 'rams' | 'mortars'
+  const put = (w: World, x: number, z: number, hp = 1e5, kind: Kind = 'gunners', i = 0) => { const m = w.fight![kind][i]!; m.spawn(x, 0, z, w.tuning); m.hp = m.maxHp = hp; return m }
+  /** Stands still, but its timers run. */
+  const dummy = (w: World, i: number, x: number, z: number, hp = 1e5) => { const m = put(w, x, z, hp, 'gunners', i); m.step = (dt) => { (m as unknown as { tickTimers: (d: number) => void }).tickTimers(dt) }; return m }
+  const lost = (m: { hp: number; maxHp: number }) => m.maxHp - m.hp
+  const DOWN = -0.12
+  const bang = (w: World, pitch = DOWN) => { run(w, 0.1, { special: true, pitch }); run(w, 3, { pitch }, () => count(w, 'explode') > 0) }
+
+  it('Sticky: sticks to the machine it hits, moves with it and slows it by half', () => {
+    const w = armed(['sticky']), m = dummy(w, 0, 0, 14); run(w, 0.1, { special: true }); run(w, 1, {}, () => w.special.live.stuck)
+    expect(w.special.live.to).toBe(m); m.x += 1; const x = w.special.live.x; run(w, 0.05); expect(w.special.live.x).toBeCloseTo(x + 1, 1); expect(m.slowFor).toBe(0)
+    run(w, 0.6); expect(count(w, 'explode')).toBe(1); expect(lost(m)).toBeGreaterThan(80); expect(m.slowFor).toBeGreaterThan(3.7); expect(m.frostFor).toBe(0)
+    const speed = (slow: number) => { const v = armed([], { health: 1e6 }), s = put(v, 0, -10, 1e5, 'scrappers'); run(v, 0.8); s.slowFor = slow; const from = s.stride; run(v, 1); return s.stride - from }
+    expect(speed(4) / speed(0)).toBeCloseTo(0.5, 1)
+  })
+  it('Sticky: sticks to walls too, and goes off when a machine comes near', () => {
+    const w = armed(['sticky']); run(w, 0.1, { special: true, yaw: Math.PI }); run(w, 0.4, { yaw: Math.PI }, () => w.special.live.stuck); expect(w.special.live.stuck).toBe(true); expect(w.special.live.z).toBeGreaterThan(27.5); expect(count(w, 'bounce')).toBe(0)
+  })
+  const warning = (kind: Kind, setup: (m: ReturnType<typeof put>) => void, during: (m: ReturnType<typeof put>) => void = () => {}) => {
+    const w = armed([], { health: 1e6 }), m = put(w, 0, kind === 'scrappers' ? 18 : 12, 1e5, kind); setup(m)
+    let n = 0, started = false; run(w, 14, {}, () => { const st = (m as unknown as { state: string }).state, on = ['windup', 'raise', 'aim', 'load'].includes(st); if (on) { n++; if (!started) { started = true; during(m) } } return started && !on }); return n / STEP_HZ
+  }
+  it.each(['scrappers', 'gunners', 'stompers', 'rams', 'mortars'] as Kind[])('Frost: %s warn longer, never partway through a warning', (kind) => {
+    const normal = warning(kind, () => {}), slowed = warning(kind, (m) => { m.frostFor = 99 })
+    expect(slowed / normal).toBeCloseTo(1 / GRENADE.frostPace, 1)
+    expect(warning(kind, () => {}, (m) => { m.frostFor = 99 })).toBeCloseTo(normal, 1); expect(warning(kind, (m) => { m.frostFor = 99 }, (m) => { m.frostFor = 0 })).toBeCloseTo(slowed, 1)
+  })
+  it('Frost: a slowed lunge covers the same ground', () => {
+    const far = (frost: number) => { const w = armed([], { health: 1e6 }), s = put(w, 0, 18, 1e5, 'scrappers'); s.frostFor = frost; run(w, 9, {}, () => s.state === 'lunge'); const from = s.stride; run(w, 2, {}, () => s.state !== 'lunge'); return s.stride - from }
+    expect(far(99)).toBeCloseTo(far(0), 0)
+  })
+  it('Acid: hurts and slows everything standing in it for five seconds, nothing outside', () => {
+    const w = armed(['sticky', 'acid']), a = dummy(w, 0, 0, 14), b = dummy(w, 1, 8, 14); bang(w); const hit = lost(a); run(w, 5.5)
+    expect(lost(a) - hit).toBeGreaterThan(180); expect(lost(a) - hit).toBeLessThanOrEqual(GRENADE.acidDamage * GRENADE.acidTime); expect(lost(b)).toBe(0); expect(b.slowFor).toBe(0); expect(a.slowFor).toBeGreaterThan(3); expect(w.special.pools.some((p) => p.on)).toBe(false)
+    const k = armed(['sticky', 'acid']), weak = dummy(k, 0, 0, 14, 150); bang(k); expect(weak.alive).toBe(true); run(k, 5); expect(weak.alive).toBe(false); expect(k.stats.kills).toBe(1)
+  })
+  it('Spread: slowed machines pass it on when they die, again and again', () => {
+    const go = (path: string[]) => { const w = armed(path), a = dummy(w, 0, 0, 14, 10), b = dummy(w, 1, 5.5, 14), c = dummy(w, 2, 11, 14); bang(w); expect(a.alive).toBe(false); return { w, b, c } }
+    expect(go(['sticky']).b.slowFor).toBe(0); const { w, b, c } = go(['sticky', 'spread']); expect(b.slowFor).toBeGreaterThan(3); expect(c.slowFor).toBe(0)
+    b.hp = 1; w.rifle['f'].wound(b, 5, b.x, 1, b.z, 0, 1, 0, 0, 0, 1, false); expect(c.slowFor).toBeGreaterThan(3)
+  })
+  it('Cluster: five splinters, nine with More Clusters, that spread out before they burst', () => {
+    for (const [path, n] of [[['cluster'], 5], [['cluster', 'clusterMore'], 9]] as const) {
+      const w = armed([...path]), a = dummy(w, 0, 0, 14); bang(w); expect(w.special.items.filter((g) => g.on && g.mini).length).toBe(n); const first = lost(a)
+      const far: number[] = []; run(w, 2, {}, () => { for (const g of w.special.items) if (g.on) far.push(Math.hypot(g.x, g.z - 14)) }); expect(count(w, 'pop')).toBe(n); expect(Math.max(...far)).toBeGreaterThan(2); expect(lost(a)).toBeGreaterThanOrEqual(first)
+    }
+  })
+  it('Extra Charge: two grenades, each of which comes back', () => {
+    const w = armed(['cluster', 'clusterCharge']); run(w, 0.1, { special: true }); run(w, 0.1, { special: true }); run(w, 0.1, { special: true }); expect(count(w, 'throw')).toBe(2)
+    expect(w.special.stock).toBe(0); run(w, 6); expect(w.special.stock).toBe(1); run(w, 6); expect(w.special.stock).toBe(2)
+  })
+  it('Boost: a throw at your feet launches you, unhurt and under the roof', () => {
+    const w = armed(['cluster', 'clusterBoost']); let top = 0; run(w, 2, { special: true, pitch: -1.5 }, () => { top = Math.max(top, w.player.y) }); expect(top).toBeGreaterThan(3.5); expect(top).toBeLessThan(8); expect(w.player.hp).toBe(100)
+    const plain = armed(['cluster']); top = 0; run(plain, 2, { special: true, pitch: -1.5 }, () => { top = Math.max(top, plain.player.y) }); expect(top).toBeLessThan(0.1)
+  })
+  it('Mark: survivors take 40% more for five seconds, not from the grenade itself', () => {
+    const w = armed(['mark']), plain = armed([]), a = dummy(w, 0, 0, 14), b = dummy(plain, 0, 0, 14); bang(w); bang(plain); expect(lost(a)).toBeCloseTo(lost(b), 3)
+    const hp = a.hp; a.damage(100, true); expect(hp - a.hp).toBeCloseTo(140); run(w, 5.1); const later = a.hp; a.damage(100); expect(later - a.hp).toBe(100)
+  })
+  it('Weak Points: another 40% on weak points only', () => {
+    const w = armed(['mark', 'markWeak']), a = dummy(w, 0, 0, 14); bang(w); let hp = a.hp; a.damage(100, true); expect(hp - a.hp).toBeCloseTo(196); hp = a.hp; a.damage(100); expect(hp - a.hp).toBeCloseTo(140)
+  })
+  it('Longer Duration: nine seconds, started over by weak point hits only', () => {
+    const w = armed(['mark', 'markLong']), a = dummy(w, 0, 0, 14); bang(w); expect(a.markFor).toBeGreaterThan(8.8); run(w, 5); a.damage(1); expect(a.markFor).toBeLessThan(4.1); a.damage(1, true); expect(a.markFor).toBe(9)
+  })
+  it('Afterimage: gunners shoot where you were a second ago, and still hit you if you stand still', () => {
+    const go = (marked: boolean, strafe: number) => { const w = armed([]), g = put(w, 0, 4); w.player.teleport(-6, 0, 24); if (marked) { g.markFor = 99; g.markGhost = true }
+      let aim = NaN; run(w, 6, { right: strafe }, () => { const b = w.fight!.bolts.items.find((q) => q.on); if (b) { aim = b.x + (b.vx * (w.player.z - b.z)) / b.vz - w.player.x; return true } }); run(w, 1.5); return { aim, hp: w.player.hp } }
+    expect(go(true, 0).hp).toBeLessThan(100); expect(Math.abs(go(false, 0.5).aim)).toBeLessThan(1); expect(go(true, 0.5).aim).toBeLessThan(-3)
+  })
+  it('Afterimage: the ghost trails by one second; mortars shell it and stomper rings reach half as far', () => {
+    const w = armed([], { health: 1e6 }); run(w, 1.5, { right: 1 }); const x = w.player.x; run(w, 1); expect(w.fight!.ghost.x).toBeCloseTo(x, 0); expect(w.fight!.haunted).toBe(false)
+    const m = armed([], { health: 1e6 }), mo = put(m, 0, 4, 1e5, 'mortars'); mo.markFor = 99; mo.markGhost = true; let k = 0
+    run(m, 9, {}, (c) => { c.right = Math.floor(k++ / 200) % 2 ? 1 : -1; const s = m.fight!.shells.items.find((i) => i.on); if (!s) return; expect(Math.hypot(s.x - m.fight!.ghost.x, s.z - m.fight!.ghost.z)).toBeLessThan(0.3); return true }); expect(m.fight!.haunted).toBe(true); expect(count(m, 'lob')).toBe(1)
+    for (const marked of [false, true]) { const s = armed([], { health: 1e6 }), st = put(s, 0, 16, 1e5, 'stompers'); if (marked) { st.markFor = 99; st.markGhost = true } let far = 0; run(s, 12, {}, () => { for (const r of s.fight!.shocks.items) if (r.on) far = Math.max(far, r.r) }); expect(far).toBeCloseTo(DEFAULT_TUNING.shockRange * (marked ? 0.5 : 1), 0) }
+  })
+  it.each(TREES.special.flatMap((v) => [[v.id], ...v.next!.map((n) => [v.id, n.id])]).map((p) => [p.join(' ')]))('%s: a long fight works and nobody leaves the room', (path) => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e6, startWave: 9, grenadeCooldown: 1.5 }, { seed: 6, fight: true, special: path.split(' ') }); let k = 0
+    run(w, 25, { fire: true }, (c) => {
+      const p = w.player, m = w.fight!.machines.find((x) => x.alive); c.forward = k % 300 < 200 ? 1 : -1; c.right = k % 170 < 85 ? 1 : -1
+      if (m) { c.yaw = Math.atan2(p.x - m.x, p.z - m.z); c.pitch = k % 700 < 200 ? -1.3 : Math.atan2(m.centerY - p.y - 1.62, Math.hypot(m.x - p.x, m.z - p.z)) }
+      c.special = k % 60 === 0; c.jump = k % 95 === 0; k++
+      for (const a of [p, ...w.fight!.machines.filter((x) => x.alive)]) if (!(a.y > -0.1 && a.y < 11 && Math.abs(a.x) < 24 && Math.abs(a.z) < 28)) throw new Error(`outside: ${a.x} ${a.y} ${a.z}`)
+    })
+    expect(w.stats.kills).toBeGreaterThan(4); expect(count(w, 'explode')).toBeGreaterThan(0)
   }, 30000)
 })

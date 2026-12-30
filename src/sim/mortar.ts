@@ -42,10 +42,10 @@ export class Mortar extends Machine {
   private enter(s: MortarState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx
+    const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
     this.tickTimers(dt)
-    this.rest = Math.max(0, this.rest - dt); this.kick = Math.max(0, this.kick - dt * 4)
-    const dx = p.x - this.x, dz = p.z - this.z, dist = Math.hypot(dx, dz) || 0.001
+    this.rest = Math.max(0, this.rest - dt * this.tempo); this.kick = Math.max(0, this.kick - dt * 4)
+    const dx = at.x - this.x, dz = at.z - this.z, dist = Math.hypot(dx, dz) || 0.001
     let wx = 0, wz = 0
 
     switch (this.state) {
@@ -58,8 +58,9 @@ export class Mortar extends Machine {
           break
         }
         if (this.shouldThink(ctx.tick)) {
-          this.backing = dist < NEAR + 3
-          if (this.backing) this.backOff(ctx.bigNav, p, dist)
+          const near = Math.hypot(p.x - this.x, p.z - this.z)
+          this.backing = near < NEAR + 3
+          if (this.backing) this.backOff(ctx.bigNav, p, near)
           else if (dist > FAR) this.followPath(ctx.bigNav, p)
           else this.goX = this.goZ = 0
         }
@@ -74,7 +75,7 @@ export class Mortar extends Machine {
         if (this.time >= this.shots * t.mortarGap) {
           const s = Math.sin(this.yaw), c = Math.cos(this.yaw)
           const x = this.x + s * MUZZLE.forward, y = this.y + MUZZLE.up, z = this.z + c * MUZZLE.forward
-          ctx.lob(x, y, z, LEADS[this.shots % LEADS.length]!)
+          ctx.lob(x, y, z, LEADS[this.shots % LEADS.length]!, at)
           events.push('lob', x, y, z)
           this.kick = 1
           if (++this.shots >= t.mortarShells) { this.rest = t.mortarRest * this.rng.range(0.9, 1.2); this.enter('walk') }

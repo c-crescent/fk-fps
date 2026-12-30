@@ -23,10 +23,10 @@ export class Gunner extends Machine {
   private enter(s: GunnerState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx
+    const { t, events } = ctx, at = this.fooled ? ctx.ghost : ctx.player
     this.tickTimers(dt)
-    this.rest = Math.max(0, this.rest - dt)
-    const dx = p.x - this.x, dz = p.z - this.z, dist = Math.hypot(dx, dz) || 0.001
+    this.rest = Math.max(0, this.rest - dt * this.tempo)
+    const dx = at.x - this.x, dz = at.z - this.z, dist = Math.hypot(dx, dz) || 0.001
     let wx = 0, wz = 0, grip = 9
 
     switch (this.state) {
@@ -36,7 +36,7 @@ export class Gunner extends Machine {
       case 'move':
         if (this.shouldThink(ctx.tick)) this.decide(ctx, dx, dz, dist)
         if (mayAttack && this.sees && this.rest <= 0 && dist < t.gunnerRange * 1.5) {
-          this.enter('windup'); events.push('charge', this.x, this.y + MUZZLE.up, this.z, 0, 0, 0, t.gunnerWindup)
+          this.enter('windup'); events.push('charge', this.x, this.y + MUZZLE.up, this.z, 0, 0, 0, t.gunnerWindup / this.tempo)
           break
         }
         wx = this.wishX * t.gunnerSpeed; wz = this.wishZ * t.gunnerSpeed
@@ -45,7 +45,7 @@ export class Gunner extends Machine {
         grip = 14
         if (this.time >= t.gunnerWindup) {
           const f = MUZZLE.forward
-          ctx.fire(this.x + (dx / dist) * f, this.y + MUZZLE.up, this.z + (dz / dist) * f)
+          ctx.fire(this.x + (dx / dist) * f, this.y + MUZZLE.up, this.z + (dz / dist) * f, at)
           this.rest = t.gunnerRest * this.rng.range(0.85, 1.25)
           this.side = this.rng.next() < 0.5 ? -1 : 1
           this.enter('recover')
@@ -61,7 +61,7 @@ export class Gunner extends Machine {
 
   /** Close in without a view, back off when crowded, otherwise drift sideways. */
   private decide(ctx: FightContext, dx: number, dz: number, dist: number): void {
-    const { t, player: p, nav, physics } = ctx, ux = dx / dist, uz = dz / dist
+    const { t, nav, physics } = ctx, p = this.fooled ? ctx.ghost : ctx.player, ux = dx / dist, uz = dz / dist
     this.sees = physics.sees(this.x, this.y + MUZZLE.up, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z)
     if (!this.sees || dist > t.gunnerRange) {
       this.followPath(nav, p)

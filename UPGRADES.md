@@ -60,6 +60,13 @@ Notes
 - Frost: slower attacks mean longer warnings, never warnings that change length partway.
 - Afterimage: Scrappers lunge at the ghost, Gunners shoot it, Rams line up on it, Mortars shell it. The Stomper does not aim, so its ring reaches half as far. It replaces random spread, which could hit a player who dodged correctly.
 
+- Built. Sticky: goes off half a second after it sticks; half movement speed for 4 s.
+- Frost: attacks at 60% speed, warnings and lunges alike. An attack already under way does not change.
+- Acid: a 4 m pool for 5 s, 40 damage a second, slows too. Spread: reaches 6 m.
+- Cluster: 5 splinters (9 with More Clusters), 40% damage and a bit over half the radius each. Boost goes off on contact, so you can throw it at your feet.
+- Mark: 40% more damage for 5 s, for machines that survive the blast. Weak Points: 40% on top of that. Longer Duration: 9 s.
+- Afterimage: aim is fixed on you or the ghost when an attack starts, never partway. Mortars drop all three shells on the ghost instead of leading you.
+
 ## Movement Skill upgrades
 Same shape as weapons: 3 variants, each branching into 3 more.
 
@@ -81,6 +88,7 @@ The basic Dash only dashes. The Dash Jump becomes an upgrade.
 Notes
 - Built. The basic Dash goes straight for 0.5 s, about 7.5 m. A jump gets you out of it, at running speed.
 - Dash Jump: 1 s at 15 m/s, leap 3 m high.
+- Air Dash: adds 7 m/s to the speed you already have (22 m/s out of a leap), keeps you rising, and you keep the speed afterwards.
 - Farther Dash: 1 s at 22 m/s, up walls to about 5.6 m. Space pushes off the wall.
 - Backwards Dash: 2 s after the dash ends to press again; you slide back along the way you came.
 - Jet Pack: hold Shift, 2 s of fuel, 3 s to refill. No Fuel: 3 s of flight, 5 s cooldown. Hover: 60% speed, 4.8 s, about 3 m up.

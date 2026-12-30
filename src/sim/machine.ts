@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { MachineKind } from '../content/machines'
 import type { Tuning } from '../content/tuning'
+import { GRENADE } from '../content/upgrades'
 import type { EventQueue } from './events'
 import type { Nav } from './nav'
 import { GROUP, type Physics } from './physics'
@@ -12,6 +13,9 @@ export const THINK_EVERY = 10
 
 export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number; halfWidth?: number; halfLength?: number }
 
+/** Something to aim at: the player, or the ghost of where they were. */
+export interface Aim { x: number; y: number; z: number; vx: number; vz: number }
+
 /** What a machine can see and use during a fight. */
 export interface FightContext {
   tick: number
@@ -21,13 +25,15 @@ export interface FightContext {
   bigNav: Nav
   physics: Physics
   player: Player
+  /** Where the player was a moment ago; Afterimage makes machines aim there. */
+  ghost: Aim
   machines: readonly Machine[]
   events: EventQueue
   /** `shell` marks mortar blasts, which Block can stop. */
   hurt(amount: number, x: number, z: number, shell?: boolean): void
-  fire(x: number, y: number, z: number): void
-  stomp(x: number, y: number, z: number): void
-  lob(x: number, y: number, z: number, lead: number): void
+  fire(x: number, y: number, z: number, at: Aim): void
+  stomp(x: number, y: number, z: number, range: number): void
+  lob(x: number, y: number, z: number, lead: number, at: Aim): void
 }
 
 /** Everything machines share: body, health, path following, keeping apart. Subclasses decide what to do. */
@@ -40,6 +46,12 @@ export abstract class Machine {
   /** Low enough for a Finisher; pulses white. */
   ripe = false
   private pulse = 0
+  /** Seconds left of what the player's grenades did to it. */
+  slowFor = 0; frostFor = 0; markFor = 0
+  markTime = 0; markWeak = false; markKeep = false; markGhost = false
+  /** Speed of its attacks and whether they go for the ghost. Both are fixed when an attack starts, so a warning never changes partway. */
+  tempo = 1
+  fooled = false
   private shoved = 0; private shoveX = 0; private shoveZ = 0
   /** 1 right after a hit, fades to 0. */
   flash = 0
@@ -96,6 +108,7 @@ export abstract class Machine {
     this.side = this.rng.next() < 0.5 ? -1 : 1
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
     this.begin(t)
+    this.slowFor = this.frostFor = this.markFor = 0; this.tempo = 1; this.fooled = false
     this.maxHp = this.hp; this.ripe = false; this.shoved = 0
     this.solid(true); this.sync(true)
   }
@@ -104,8 +117,12 @@ export abstract class Machine {
   shove(vx: number, vz: number, seconds: number): void { this.shoveX = vx; this.shoveZ = vz; this.shoved = seconds }
 
   /** Returns true if this hit destroyed it. */
-  damage(amount: number): boolean {
+  damage(amount: number, weak = false): boolean {
     if (!this.alive) return false
+    if (this.markFor > 0) {
+      amount *= GRENADE.markDamage * (weak && this.markWeak ? GRENADE.markWeak : 1)
+      if (weak && this.markKeep) this.markFor = this.markTime
+    }
     this.hp -= amount; this.flash = 1
     if (this.hp > 0) return false
     this.alive = false
@@ -118,18 +135,20 @@ export abstract class Machine {
     this.flash = Math.max(0, this.flash - dt * 8)
     if (this.ripe) { this.pulse += dt * 14; this.flash = Math.max(this.flash, 0.4 + 0.4 * Math.sin(this.pulse)) }
     this.shoved = Math.max(0, this.shoved - dt)
-    this.time += dt
+    this.slowFor = Math.max(0, this.slowFor - dt); this.frostFor = Math.max(0, this.frostFor - dt); this.markFor = Math.max(0, this.markFor - dt)
+    if (!this.attacking) { this.tempo = this.frostFor > 0 ? GRENADE.frostPace : 1; this.fooled = this.markFor > 0 && this.markGhost }
+    this.time += dt * this.tempo
   }
 
   protected shouldThink(tick: number): boolean { return (tick + this.index) % THINK_EVERY === 0 }
 
   /** Updates goX/goZ to lead towards the player. Call when shouldThink() says so. */
-  protected followPath(nav: Nav, p: Player): void {
+  protected followPath(nav: Nav, p: Aim): void {
     const dt = THINK_EVERY / 120, dx = p.x - this.x, dz = p.z - this.z, dist = Math.hypot(dx, dz)
     this.checkTime += dt; this.detour -= dt
     if (this.checkTime > 0.8) {
       // Hardly moved while trying to reach the player: step sideways for a moment
-      if (dist > 4 && Math.hypot(this.x - this.checkX, this.z - this.checkZ) < 0.5) {
+      if (dist > 4 && Math.hypot(this.x - this.checkX, this.z - this.checkZ) < (this.slowFor > 0 ? 0.5 * GRENADE.slow : 0.5)) {
         this.detour = 0.4; this.side = -this.side
         const a = this.rng.next() * Math.PI * 2
         this.goX = Math.sin(a); this.goZ = Math.cos(a)
@@ -154,6 +173,7 @@ export abstract class Machine {
   /** Moves towards the wished velocity, keeping apart from other machines and out of the player's body. */
   protected move(wx: number, wz: number, grip: number, dt: number, ctx: FightContext, crowd = true): void {
     const p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
+    if (this.slowFor > 0 && !this.attacking) { wx *= GRENADE.slow; wz *= GRENADE.slow }
     // Big machines ignore small ones but never stand inside each other
     if (!this.planted && this.loose) {
       for (const o of ctx.machines) {

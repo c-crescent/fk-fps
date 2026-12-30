@@ -92,6 +92,12 @@ export class Physics {
     const floor = y + 0.9 - this.wallDistance(x, y + 0.9, z, 0, -1, 0, 1.5)
     return floor > y - 0.6 && y + fall < floor + 0.01 ? Math.min(0, floor + 0.02 - y) : fall
   }
+  /** Rise of the floor per metre along x and z; a step or an edge counts as flat. */
+  slopeAt(x: number, y: number, z: number): { x: number; z: number } {
+    const floor = (ax: number, az: number) => y + 0.8 - this.wallDistance(ax, y + 0.8, az, 0, -1, 0, 14)
+    const slope = (d: number) => (Math.abs(d) < 0.5 ? d / 0.8 : 0)
+    return { x: slope(floor(x + 0.4, z) - floor(x - 0.4, z)), z: slope(floor(x, z + 0.4) - floor(x, z - 0.4)) }
+  }
   sees(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
     const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz) || 1
     return this.wallDistance(ax, ay, az, dx / l, dy / l, dz / l, l) >= l - 0.01

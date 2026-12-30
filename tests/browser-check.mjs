@@ -49,9 +49,9 @@ try {
   await step('R reloads', async () => { await page.keyboard.press('KeyR'); await wait(() => __game.world.weapon.reloading > 0); await wait(() => __game.world.weapon.ammo === 30) })
   await step('a chosen rifle upgrade starts the range, and the right mouse button uses it', async () => {
     await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu')
-    await page.selectOption('#s-weapon', 'railgun railPierce'); await page.selectOption('#s-movement', 'jetPack jetHover'); await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
+    await page.selectOption('#s-weapon', 'railgun railPierce'); await page.selectOption('#s-movement', 'jetPack jetHover'); await page.selectOption('#s-special', 'cluster clusterCharge'); await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
     await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu'); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight)
-    await get(() => { __game.world.rifle.charge = 1 }); await page.waitForTimeout(300); assert.equal(await page.innerText('#alt span'), 'Railgun'); assert.equal(await page.innerText('#dash span'), 'Jet Pack')
+    await get(() => { __game.world.rifle.charge = 1 }); await page.waitForTimeout(300); assert.equal(await page.innerText('#alt span'), 'Railgun'); assert.equal(await page.innerText('#dash span'), 'Jet Pack'); assert.equal(await page.innerText('#special span'), 'Cluster 2')
     await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); await wait(() => __game.world.rifle.charge === 0)
     assert.equal(await get(() => __game.world.player.dashTimer), 0)
     await page.keyboard.down('ShiftLeft'); await wait(() => __game.world.player.y > 2); await shot('3b-jet'); await page.keyboard.up('ShiftLeft'); await wait(() => __game.world.player.grounded)
@@ -82,6 +82,8 @@ try {
     await wait(() => __game.world.fight.scrappers.some((s) => s.state === 'windup'))
     await get(() => { const { world: w, input } = __game, s = w.fight.scrappers.find((x) => x.attacking) ?? w.fight.scrappers[0]; input.yaw = Math.atan2(w.player.x - s.x, w.player.z - s.z); input.pitch = -0.25 })
     await shot('3-windup'); await wait(() => __game.world.player.hp < 100); await shot('4-hurt')
+    // At a few fps the script is too slow to stay alive through the next steps by itself
+    await get(() => { __game.tuning.health = __game.world.player.hp = 5000 }); assert.ok(await get(() => __game.world.deadFor < 0))
   })
   await step('E strikes, destroys and heals', async () => {
     for (let i = 0; i < 40 && !(await get(() => __game.world.stats.melee > 0)); i++) {
@@ -92,9 +94,9 @@ try {
     assert.ok(await get(() => __game.world.stats.kills > 0))
   })
   await step('with Dash Jump, Shift dashes and Space cancels it into a leap; Q throws a grenade', async () => {
-    await get(() => { const w = __game.world; w.player.moves.learn(['dashJump']); __game.tuning.dashJumpTime = 4 /* long enough to catch at a few fps */; __game.tuning.health = w.player.hp = 5000; w.player.teleport(0, 0, 24); __game.input.yaw = 0; __game.input.pitch = 0 })
+    await get(() => { const w = __game.world; w.player.moves.learn(['dashJump']); __game.tuning.health = w.player.hp = 5000; w.player.teleport(0, 0, 24); __game.input.yaw = 0; __game.input.pitch = 0 })
     await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.dashTimer > 0); await page.keyboard.press('Space'); await wait(() => __game.world.player.dashTimer === 0 && __game.world.player.z < 15)
-    await get(() => { __game.tuning.dashJumpTime = 1 }); await page.keyboard.press('KeyQ'); await wait(() => __game.world.special.live.on || __game.world.special.ready(__game.tuning) < 1)
+    await page.keyboard.press('KeyQ'); await wait(() => __game.world.special.live.on || __game.world.special.ready(__game.tuning) < 1)
     await wait(() => !__game.world.special.live.on); await shot('8-grenade')
   })
   await step('gunner charges and shoots', async () => {

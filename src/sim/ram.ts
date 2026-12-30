@@ -62,11 +62,11 @@ export class Ram extends Machine {
   }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx
+    const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
     this.tickTimers(dt)
-    this.rest = Math.max(0, this.rest - dt)
+    this.rest = Math.max(0, this.rest - dt * this.tempo)
     this.wary = Math.max(0, this.wary - dt)
-    const dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
+    const dx = at.x - this.x, dz = at.z - this.z, dy = at.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), toPlayer = Math.atan2(dx, dz), rate = t.ramTurn * (Math.PI / 180)
     let wx = 0, wz = 0, grip = 7
 
@@ -81,7 +81,7 @@ export class Ram extends Machine {
           this.lane = lane; this.enter('aim'); events.push('rev', this.x, this.y + 1, this.z)
           break
         }
-        if (this.shouldThink(ctx.tick)) this.followPath(ctx.bigNav, p)
+        if (this.shouldThink(ctx.tick)) this.followPath(ctx.bigNav, at)
         if (level && open && dist < 5 && ahead < 0.5) {
           // You are beside or behind it: drive on to make room, then come around
           if (this.free(ctx, 4) > 3) { wx = s * t.ramSpeed; wz = c * t.ramSpeed }
@@ -106,7 +106,7 @@ export class Ram extends Machine {
         }
         break
       case 'rush': {
-        const v = Math.min(t.rushSpeed, 6 + this.time * 90)
+        const v = Math.min(t.rushSpeed, 6 + this.time * 90) * this.tempo
         wx = s * v; wz = c * v; grip = 200
         break
       }

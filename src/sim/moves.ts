@@ -23,6 +23,8 @@ export class Moves {
   private buffer = 0
   private dirX = 0; private dirZ = 0
   private inAir = false; private airDashed = false
+  /** An air dash adds to the speed you already have. */
+  private airSpeed = 0
   private startY = 0
   /** Seconds left to go back, and where you have been since the dash began (x, y, z triples). */
   private returnFor = 0
@@ -107,9 +109,10 @@ export class Moves {
     if (p.dashTimer < 1e-9) p.dashTimer = 0
     if (this.climbing) return this.climb(t, events)
     if (this.has('farSteer')) this.steer(wx, wz, t.dashJumpSteer * (Math.PI / 180) * dt)
-    const speed = this.has('farDash') ? t.farSpeed : t.dashJumpSpeed
+    const speed = this.inAir ? this.airSpeed : this.has('farDash') ? t.farSpeed : t.dashJumpSpeed
     p.vx = this.dirX * speed; p.vz = this.dirZ * speed
-    p.vy = this.inAir ? 0 : p.vy - t.gravity * dt
+    // In the air it keeps you rising, and holds your height instead of falling
+    p.vy = this.inAir ? Math.max(0, p.vy - t.gravity * dt) : p.vy - t.gravity * dt
     if (p.jumpBuffer <= 0) return true
     if (this.has('dashJump') && !this.inAir) {
       // Jump cancels the dash at any point and keeps its speed
@@ -119,8 +122,9 @@ export class Moves {
       p.airJumpsLeft = t.airJumps + (this.has('leapJump') ? 1 : 0)
       events.push('leap')
     } else if (onGround || p.airJumpsLeft > 0) {
-      // An ordinary jump also gets you out, but at running speed
+      // An ordinary jump also gets you out, at running speed on the ground and at full speed in the air
       p.dashTimer = 0
+      if (this.inAir) return true
       p.vx = this.dirX * Math.min(speed, t.runSpeed); p.vz = this.dirZ * Math.min(speed, t.runSpeed)
     }
     return true
@@ -132,7 +136,7 @@ export class Moves {
     this.dirX = l > 0.01 ? wx / l : -Math.sin(cmd.yaw)
     this.dirZ = l > 0.01 ? wz / l : -Math.cos(cmd.yaw)
     this.buffer = 0; this.inAir = air; this.climbing = false; this.startY = p.y
-    if (air) this.airDashed = true
+    if (air) { this.airDashed = true; this.airSpeed = Math.min(MOVES.airDashMost, Math.max(t.dashJumpSpeed, Math.hypot(p.vx, p.vz) + MOVES.airDashAdds)) }
     else { if (this.stock === this.most) p.dashJumpCooldown = this.wait(t); this.stock-- }      // starts counting once the dash is over
     p.dashTimer = this.dashTime(t)
     if (this.has('farReturn')) { this.returnFor = MOVES.returnTime; this.trail.length = 0; this.trail.push(p.x, p.y, p.z) }

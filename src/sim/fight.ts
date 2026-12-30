@@ -1,6 +1,7 @@
 import { arrivalOrder, ROLES, THREAT, waveGroup, type MachineKind } from '../content/machines'
 import { RANGE } from '../content/range'
 import type { Tuning } from '../content/tuning'
+import { GRENADE } from '../content/upgrades'
 import { Bolts } from './bolts'
 import type { EventQueue } from './events'
 import { Gunner } from './gunner'
@@ -48,6 +49,11 @@ export class Fight {
   private navNode = -2
   private bigGap = 0
   private heavyGap = 0
+  /** Where the player was a second ago. */
+  readonly ghost = { x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0 }
+  /** Some machine is after the ghost. */
+  haunted = false
+  private readonly past: number[] = []
   /** When each big kind last started an attack. */
   private readonly lastTurn: Partial<Record<MachineKind, number>> = {}
   private readonly ctx: FightContext
@@ -66,10 +72,10 @@ export class Fight {
     this.bolts = new Bolts(physics)
     this.bolts.machines = this.machines
     this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
-    this.ctx = { tick: 0, t, nav: this.nav, bigNav: this.bigNav, physics, player, machines: this.machines, events, hurt,
-      fire: (x, y, z) => this.bolts.fire(x, y, z, player, t, events),
-      stomp: (x, y, z) => this.shocks.fire(x, y, z),
-      lob: (x, y, z, lead) => this.shells.fire(x, y, z, player, lead, t) }
+    this.ctx = { tick: 0, t, nav: this.nav, bigNav: this.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
+      fire: (x, y, z, at) => this.bolts.fire(x, y, z, at, t, events),
+      stomp: (x, y, z, range) => this.shocks.fire(x, y, z, range),
+      lob: (x, y, z, lead, at) => this.shells.fire(x, y, z, at, lead, t) }
   }
 
   /** Starts the next wave this many seconds from now. */
@@ -82,6 +88,7 @@ export class Fight {
     const { ctx } = this, { t, player: p, events } = ctx
     ctx.tick = tick
     this.seconds += DT
+    this.remember(p)
     this.direct(t, p, events)
 
     this.navGap -= DT
@@ -107,7 +114,7 @@ export class Fight {
       m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns : this.meleeGap <= 0 && melee < t.scrapperTurns)
       if (!was && m.attacking) {
-        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap }[m.kind as 'ram'] + 0.9 }
+        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap }[m.kind as 'ram'] / m.tempo + 0.9 }
         else if (role === 'ranged') { shots++; this.shotGap = t.gunnerGap } else { melee++; this.meleeGap = 0.22 }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
@@ -115,6 +122,15 @@ export class Fight {
     this.bolts.step(DT, p, t, events, ctx.hurt)
     this.shocks.step(DT, p, t, ctx.hurt)
     this.shells.step(p, t, events, this.hurtShell)
+  }
+
+  private remember(p: Player): void {
+    const g = this.ghost, past = this.past
+    past.push(p.x, p.y, p.z)
+    g.px = g.x; g.py = g.y; g.pz = g.z
+    g.x = past[0]!; g.y = past[1]!; g.z = past[2]!
+    if (past.length >= (GRENADE.ghostDelay / DT) * 3) past.splice(0, 3)
+    this.haunted = this.machines.some((m) => m.alive && (m.fooled || (m.markFor > 0 && m.markGhost)))
   }
 
   /** Big kinds take turns: each kind waits a little for every other one that has not attacked for longer. */

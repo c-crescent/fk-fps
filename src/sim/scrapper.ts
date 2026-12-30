@@ -22,9 +22,9 @@ export class Scrapper extends Machine {
   private enter(s: ScrapperState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx
+    const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
     this.tickTimers(dt)
-    const dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
+    const dx = at.x - this.x, dz = at.z - this.z, dy = at.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     let wx = 0, wz = 0, grip = 12
 
     switch (this.state) {
@@ -33,8 +33,8 @@ export class Scrapper extends Machine {
         break
       case 'chase': {
         if (this.shouldThink(ctx.tick)) {
-          this.open = dist < 5 && ctx.physics.sees(this.x, this.y + 0.9, this.z, p.x, p.y + 1, p.z)
-          this.followPath(ctx.nav, p)
+          this.open = dist < 5 && ctx.physics.sees(this.x, this.y + 0.9, this.z, at.x, at.y + 1, at.z)
+          this.followPath(ctx.nav, at)
         }
         if (mayAttack && this.open && dist < t.scrapperRange && dy > -1.2 && dy < 2.2) {
           this.enter('windup'); events.push('windup', this.x, this.y + 0.8, this.z)
@@ -65,8 +65,8 @@ export class Scrapper extends Machine {
         }
         break
       case 'lunge':
-        wx = this.lungeX * 13; wz = this.lungeZ * 13; grip = 60
-        if (!this.hasHit && dist < PLAYER.radius + SHAPE.radius + 0.3 && dy > -1.3 && dy < 1.2) {
+        wx = this.lungeX * 13 * this.tempo; wz = this.lungeZ * 13 * this.tempo; grip = 60
+        if (!this.hasHit && Math.hypot(p.x - this.x, p.z - this.z) < PLAYER.radius + SHAPE.radius + 0.3 && p.y - this.y > -1.3 && p.y - this.y < 1.2) {
           this.hasHit = true; ctx.hurt(t.scrapperDamage, this.x, this.z)
         }
         if (this.time > 0.22) this.enter('recover')

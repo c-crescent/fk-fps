@@ -30,12 +30,12 @@ export class RingView {
     }
   }
 
-  update(shocks: readonly Shock[] | undefined, range: number, alpha: number): void {
+  update(shocks: readonly Shock[] | undefined, alpha: number): void {
     for (let i = 0; i < COUNT; i++) {
       const s = shocks?.[i], m = this.rings[i]!
       m.visible = !!s?.on
       if (!s?.on) continue
-      const r = lerp(s.pr, s.r, alpha), fade = Math.min(1, (range - r) / 1.5 + 0.15)
+      const r = lerp(s.pr, s.r, alpha), fade = Math.min(1, (s.range - r) / 1.5 + 0.15)
       m.position.set(s.x, s.y + 0.02, s.z)
       const at = m.geometry.getAttribute('position') as THREE.BufferAttribute, a = at.array as Float32Array
       for (let k = 0, o = 0; k <= SEGMENTS; k++) {

@@ -1,4 +1,5 @@
 import type { Tuning } from '../content/tuning'
+import { GRENADE } from '../content/upgrades'
 import { Machine, type FightContext, type Shape } from './machine'
 import { GROUP, type Physics } from './physics'
 import type { Player } from './player'
@@ -45,8 +46,10 @@ export class Stomper extends Machine {
     const { t, player: p, events } = ctx
     this.tickTimers(dt)
     this.ptilt = this.tilt
-    this.rest = Math.max(0, this.rest - dt)
+    this.rest = Math.max(0, this.rest - dt * this.tempo)
     const dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
+    // It does not aim, so a ghost halves its reach instead
+    const range = t.shockRange * (this.fooled ? GRENADE.ghostRing : 1)
     let wx = 0, wz = 0, turn = 3
 
     switch (this.state) {
@@ -54,7 +57,7 @@ export class Stomper extends Machine {
         if (this.time > 0.6) this.enter('walk')
         break
       case 'walk': {
-        if (mayAttack && this.rest <= 0 && dist < t.shockRange * 0.85 && dy > -0.6 && dy < 2.6) {
+        if (mayAttack && this.rest <= 0 && dist < range * 0.85 && dy > -0.6 && dy < 2.6) {
           this.enter('raise'); events.push('raise', this.x, this.y + 1.5, this.z)
           break
         }
@@ -69,7 +72,7 @@ export class Stomper extends Machine {
         turn = 0
         if (this.time >= t.stomperWindup) {
           const x = this.x + Math.sin(this.yaw) * FOOT, z = this.z + Math.cos(this.yaw) * FOOT
-          ctx.stomp(x, this.y, z)
+          ctx.stomp(x, this.y, z, range)
           events.push('stomp', x, this.y, z)
           this.rest = t.stomperRest * this.rng.range(0.9, 1.2)
           this.enter('recover')
