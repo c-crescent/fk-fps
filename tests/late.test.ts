@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { waveGroup } from '../src/content/machines'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand } from '../src/sim/command'
 import { initPhysics } from '../src/sim/physics'
@@ -7,7 +8,7 @@ import { World } from '../src/sim/world'
 beforeAll(() => initPhysics())
 
 describe('late waves', () => {
-  it.each([5, 7, 9, 11])('wave %i: every kind takes part and nobody leaves the room', (wave) => {
+  it.each([5, 7, 8, 11, 16])('wave %i: every kind takes part and nobody leaves the room', (wave) => {
     const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: wave, fight: true }), f = w.fight!, c = newCommand()
     let salvos = 0
     f.wave = wave - 1
@@ -25,6 +26,9 @@ describe('late waves', () => {
       idle = f.rams.some((r) => r.alive) && !f.rams.some((r) => r.attacking) ? idle + 1 : 0; longest = Math.max(longest, idle)
     }
     process.stdout.write(`wave ${wave}: ${rush} charges, ${stomp} stomps, ${salvos} salvos, longest without a charge ${(longest / 120).toFixed(1)} s\n`)
-    expect(bad).toBe(0); expect(rush).toBeGreaterThan(1); expect(stomp).toBeGreaterThan(1); if (wave >= 7) expect(salvos).toBeGreaterThan(1)
+    expect(bad).toBe(0); 
+    // Everyone in the wave gets to act
+    const g = waveGroup(wave)
+    for (const [kind, acts] of [['ram', rush], ['stomper', stomp], ['mortar', salvos]] as const) if (g[kind]) expect(acts, kind).toBeGreaterThan(1)
   }, 60000)
 })

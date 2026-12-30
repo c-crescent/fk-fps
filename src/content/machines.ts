@@ -20,11 +20,35 @@ export function arrivalOrder(g: Group): MachineKind[] {
     .sort((a, b) => a.at - b.at).map((e) => e.kind)
 }
 
-/** Who appears in each wave. Must always satisfy hasFoundation(). */
-export const waveGroup = (n: number): Group => ({
-  scrapper: Math.min(24, 3 + Math.floor((n - 1) * 1.6)),
-  gunner: Math.min(10, Math.max(1, Math.floor(n * 0.75))),
-  stomper: n < 3 ? 0 : Math.min(3, 1 + Math.floor((n - 3) / 4)),
-  ram: n < 5 ? 0 : Math.min(2, 1 + Math.floor((n - 5) / 4)),
-  mortar: n < 7 ? 0 : Math.min(2, 1 + Math.floor((n - 7) / 5)),
-})
+/**
+ * How much pressure one machine adds, with a Scrapper as 1. Weighs how long it takes to destroy, how hard it hits
+ * and how much it dictates where you go. Everything that sizes a fight counts in these points, never in heads.
+ */
+export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5 }
+export const threatOf = (g: Group): number => (Object.keys(g) as MachineKind[]).reduce((sum, k) => sum + g[k] * THREAT[k], 0)
+
+/** Points per wave: gentle steps, with a steep one every STEEP_EVERY waves. */
+export const FIRST = 6, GENTLE = 3, STEEP = 8, STEEP_EVERY = 4
+export const waveBudget = (n: number): number => FIRST + (n - 1) * GENTLE + Math.floor(n / STEEP_EVERY) * (STEEP - GENTLE)
+
+/** First wave of each big machine, and the most of it in one wave. New ones never arrive on a steep wave. */
+const HEAVIES = [{ kind: 'stomper', from: 3, most: 3 }, { kind: 'ram', from: 5, most: 2 }, { kind: 'mortar', from: 7, most: 2 }] as const
+/** At most this share of the points goes to big machines, so the push and pull always stays the core. */
+const HEAVY_SHARE = 0.5
+
+/** Who appears in each wave. Spends the budget exactly and always satisfies hasFoundation(). */
+export function waveGroup(n: number): Group {
+  const g: Group = { scrapper: 0, gunner: 0, stomper: 0, ram: 0, mortar: 0 }, budget = waveBudget(n)
+  // A new machine is bought first, then the others in turn
+  const shop = HEAVIES.filter((h) => n >= h.from).sort((a, b) => Number(b.from === n) - Number(a.from === n))
+  let left = budget * HEAVY_SHARE
+  for (let bought = true; bought;) {
+    bought = false
+    for (const h of shop) if (g[h.kind] < h.most && THREAT[h.kind] <= left) { g[h.kind]++; left -= THREAT[h.kind]; bought = true }
+  }
+  // The rest is about two Scrappers for every Gunner
+  const rest = budget - threatOf(g)
+  g.gunner = Math.max(1, Math.floor(rest / (2 * THREAT.scrapper + THREAT.gunner)))
+  g.scrapper = (rest - g.gunner * THREAT.gunner) / THREAT.scrapper
+  return g
+}

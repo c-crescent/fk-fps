@@ -43,6 +43,12 @@ Upgrades improve a slot or swap it for a variant in the same family. A slot hold
 | Ram | Heavy | Makes you sidestep | Marks a lane on the floor, locks its heading, then charges straight down it. Crashes into walls | Engine on the back |
 | Mortar | Heavy | Makes you relocate | Lobs three shells over cover onto marked circles, aiming further ahead of you each time. Cannot fire up close, so it backs away | The cannon on top, always aimed at the sky |
 
+### Threat points
+Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6.
+- Fights grow in gentle steps. Steep steps are fine, but only now and then (every fourth wave), and never together with a new machine.
+- Big machines take at most half the points, so melee and ranged pressure stays the core.
+- Rooms in stage 3 use the same points.
+
 ## Stages
 | Stage | Contents | Move on when |
 |---|---|---|
