@@ -71,13 +71,17 @@ A gunship, and the first enemy that flies.
 - **Cluster bomb**: now and then it drops one onto marked circles, like the Mortar's.
 - **Supercharged**: at 30% health it adds lasers to its guns. Only in the boss fight, never as a normal enemy.
 - **Arena**: has pillars the player can hide behind.
+- **Weak point**: at the back, so the Kestrel has to stop turning towards the player at some point.
 
 Proposals, not decided yet
 - Guns: 0.6 s wind-up with glowing barrels, then about 10 bolts in 1.2 s that trail behind a moving player. Strafing beats it, standing still does not.
 - Cluster bomb: one big circle that splits into about five small ones. It aims at where the player hides, so no pillar is safe for long.
 - Laser: a thin line tracks the player for about 1 s, stops moving, then turns into a beam. Pillars block it. Guns and lasers take turns, so there is always a way out.
 - Flight: circles 5 to 6 m up and moves to get a clear shot around pillars. It never leaves the reach of any weapon.
-- Weak point: the engine at the back, exposed while it turns. Always vulnerable, like every machine.
+- Weak point: the engine at the back, always vulnerable. Its attacks decide when the player can see it:
+  - Cluster bomb: a bombing run. It locks its heading, flies straight over the player, drops the bomb and keeps going for about 1.5 s with its back to them, then takes about 1 s to turn round. The main chance.
+  - Laser: its heading locks when the line stops moving and stays locked until the beam ends, about 1.5 s. A quick player can get round behind it.
+  - Guns: it keeps turning, but slowly, so a dash underneath gets a short look at the engine.
 - Scrappers arrive in small groups through the fight: they are the melee half of the foundation and the player's way to get health back.
 - Arena: about 44 x 44 m and flat, with six pillars from floor to roof, no hazards and no high ground.
 - As a normal enemy: less health, guns and cluster bomb only, one at a time, about 8 threat points.
