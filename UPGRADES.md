@@ -11,7 +11,7 @@ Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpr
 Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
 - **Vector**: starts with the Rifle, Dash and Grenade.
 - **Deadeye**: the Revolver class.
-- The Shotgun class has no name yet.
+- **Reaver**: the Shotgun class.
 
 ## Weapon upgrades
 Every weapon has 3 variants, all straight upgrades. Each variant branches into 3 more.
