@@ -8,7 +8,7 @@ import { World } from '../src/sim/world'
 beforeAll(() => initPhysics())
 
 describe('late waves', () => {
-  it.each([5, 7, 8, 11, 16])('wave %i: every kind takes part and nobody leaves the room', (wave) => {
+  it.each([4, 6, 9, 12, 16])('wave %i: every kind takes part and nobody leaves the room', (wave) => {
     const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: wave, fight: true }), f = w.fight!, c = newCommand()
     let salvos = 0
     f.wave = wave - 1

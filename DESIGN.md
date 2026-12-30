@@ -45,7 +45,7 @@ Upgrades improve a slot or swap it for a variant in the same family. A slot hold
 
 ### Threat points
 Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6.
-- Fights grow in gentle steps. Steep steps are fine, but only now and then (every fourth wave), and never together with a new machine.
+- Fights grow in gentle steps. Steep steps come only now and then (every third wave), and every new machine arrives on one.
 - Big machines take at most half the points, so melee and ranged pressure stays the core.
 - Rooms in stage 3 use the same points.
 

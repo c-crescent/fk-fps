@@ -441,17 +441,17 @@ describe('waves', () => {
       if (n <= 16) process.stdout.write(`plan ${n} | ${g.scrapper} | ${g.gunner} | ${g.stomper} | ${g.ram} | ${g.mortar} | ${threatOf(g)} | +${n > 1 ? waveBudget(n) - waveBudget(n - 1) : 0}\n`)
     }
   })
-  it('get steeply harder only now and then, and never when a new machine arrives', () => {
+  it('get steeply harder only now and then, and always when a new machine arrives', () => {
     const step = (n: number) => waveBudget(n) - waveBudget(n - 1)
     for (let n = 2; n <= 60; n++) expect(step(n) > 3, `wave ${n}`).toBe(n % STEEP_EVERY === 0)
-    for (const kind of ['stomper', 'ram', 'mortar'] as const) { let n = 1; while (!waveGroup(n)[kind]) n++; expect(waveGroup(n)[kind]).toBe(1); expect(step(n)).toBe(3) }
+    for (const kind of ['stomper', 'ram', 'mortar'] as const) { let n = 1; while (!waveGroup(n)[kind]) n++; expect(waveGroup(n)[kind]).toBe(1); expect(step(n)).toBe(8) }
   })
 
-  it('bring the first mortar in wave 7, and can start later for testing', () => {
-    expect(waveGroup(6).mortar).toBe(0); expect(waveGroup(7).mortar).toBe(1)
+  it('bring the first mortar in wave 9, and can start later for testing', () => {
+    expect(waveGroup(8).mortar).toBe(0); expect(waveGroup(9).mortar).toBe(1)
     const w = make({ startWave: 7 }); run(w, 2); expect(w.fight!.wave).toBe(7)
   })
-  it('bring the first ram in wave 5', () => { expect(waveGroup(4).ram).toBe(0); expect(waveGroup(5).ram).toBe(1) })
+  it('bring the first ram in wave 6', () => { expect(waveGroup(5).ram).toBe(0); expect(waveGroup(6).ram).toBe(1) })
   it('bring the first stomper in wave 3, with small machines around it', () => {
     expect(waveGroup(2).stomper).toBe(0); expect(waveGroup(3).stomper).toBe(1)
     const order = arrivalOrder(waveGroup(3)); expect(order[0]).not.toBe('stomper'); expect(order.at(-1)).not.toBe('stomper')
