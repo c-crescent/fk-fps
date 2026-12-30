@@ -117,6 +117,28 @@ Notes
 - Reading: jet pack fuel refills on the ground.
 - Reading: dashing into a wall carries on up it for the distance left in the dash, and over the top if it reaches it.
 
+### Deadeye: Dodge Roll (not built)
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Double Roll** | 2 charges | **Triple Roll**: 3 charges |
+| | | **Climbing Roll**: the roll can go up walls and small ledges |
+| | | **Flash Roll**: rolling releases a small flash bang that briefly stuns enemies, making them easier to headshot |
+| **Protected** | Rolling gives invulnerability | **Combat Roll**: knocks back nearby enemies |
+| | | **Afterguard**: damage reduction for a bit after the roll ends |
+| | | **Free Reload**: rolling reloads the weapon |
+| **Slam** | Rolling in the air does a ground slam with area damage | **Launch**: the slam knocks small enemies up |
+| | | **Slow**: the slam slows enemies |
+| | | **Rebound**: press roll again after the slam to jump back up to the same height |
+
+Notes
+- Names of the level 2 upgrades are placeholders.
+- Reading: the basic roll gives no invulnerability, since Protected adds it. It avoids attacks by moving.
+- Reading: a stun is an effect the player causes, so it does not break the rule against extra damage during enemy openings. Stunned enemies take normal damage and only hold still.
+- Reading: Combat Roll and Launch move Scrappers and Gunners, not big machines, like melee knockback.
+- Reading: Free Reload happens when the roll ends.
+- Open: Free Reload with Golden Bullet gives a new Golden Bullet on every roll, which gets around the slow reload that keeps it in check.
+- Open: does the slam damage grow with the height of the fall?
+
 ## Utility upgrades
 Shared across all classes. These have no levels or branches.
 
