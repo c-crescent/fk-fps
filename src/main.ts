@@ -229,6 +229,10 @@ async function start(): Promise<void> {
         case 'sightLock': sound.play('sightLock', 0.3 + near * 0.4, pan, 0); break
         case 'hum': sound.play('hum', 0.4 + near * 0.5, pan * 0.7, 0); hud.point(e.x, e.z, false); break
         case 'discharge': sound.play('zap', 0.4 + near * 0.5, pan * 0.6); sound.play('explode', 0.2 + near * 0.5, pan * 0.6); break
+        case 'rear': sound.play('raise', 0.45 + near * 0.5, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'coil': sound.play('coil', 0.7, pan * 0.4, 0); hud.point(e.x, e.z, false); break
+        case 'hiss': sound.play('hiss', 0.2 + near * 0.3, pan, 0.08); break
+        case 'split': sound.play('crash', 0.9, 0, 0); sound.play('raise', 0.8, 0, 0); hud.announce('It splits in two'); break
         case 'charge': sound.play('charge', 0.2 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'bolt': sound.play('bolt', 0.2 + near * 0.4, pan); break
         case 'boltWall': sound.play('wall', 0.7 * near, pan); break

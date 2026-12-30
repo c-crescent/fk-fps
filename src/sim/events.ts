@@ -8,6 +8,7 @@ export type EventType =
   | 'block' | 'revive' | 'shieldUp' | 'shieldDown'
   | 'spin' | 'dive' | 'bomb' | 'track' | 'beam' | 'surge'
   | 'load' | 'lob' | 'whistle' | 'shellLand'
+  | 'hiss' | 'coil' | 'rear' | 'split'
   | 'fuse' | 'boom' | 'sight' | 'sightLock' | 'hum' | 'discharge'
   | 'hitWall' | 'hitTarget' | 'kill' | 'respawn'
 

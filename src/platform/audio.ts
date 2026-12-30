@@ -2,7 +2,7 @@ import { GUN_SOUNDS, RATE, render, REVOLVER } from './guns'
 
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'fuse' | 'sight' | 'sightLock' | 'hum' | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam'
+  | 'coil' | 'hiss' | 'fuse' | 'sight' | 'sightLock' | 'hum' | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -61,6 +61,9 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   turret: [0.1, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.6; return (lp + Math.sin(TAU * (520 * t - 1600 * t * t)) * 0.7) * 0.6 * Math.exp(-t * 42) } }],
   // Ticks that speed up over the same 0.8 s the tile takes to fire
   arm: [0.8, () => { let ph = 0; return (t, p) => { ph += (5 + 26 * p * p) / 44100; return (Math.sin(TAU * (900 + 700 * p) * t) * Math.exp(-(ph % 1) * 9) * 0.5 + ((t * 100) % 1 - 0.5) * 0.25 * p) * 0.8 } }],
+  // A rattle that tightens over the 2 s of the coil
+  coil: [2, () => { let ph = 0, lp = 0; return (_t, p) => { ph += (16 + 34 * p) / 44100; lp += (noise() - lp) * 0.6; return lp * 1.5 * Math.exp(-(ph % 1) * 5) * (0.4 + 0.6 * p) } }],
+  hiss: [0.5, () => { let lp = 0; return (_t, p) => { const n = noise(); lp += (n - lp) * 0.25; return (n - lp) * 0.4 * Math.sin(p * Math.PI) } }],
   // Dry clicks that run together over the 0.8 s of the fuse
   fuse: [0.8, () => { let ph = 0; return (t, p) => { ph += (7 + 34 * p * p) / 44100; const q = ph % 1; return ((Math.sin(TAU * 2300 * t) > 0 ? 0.35 : -0.35) + noise() * 0.25) * Math.exp(-q * 12) * (0.6 + 0.4 * p) } }],
   // A thin climbing whine, then two hard beeps when the line stops

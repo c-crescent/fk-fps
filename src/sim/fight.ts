@@ -2,6 +2,7 @@ import { arrivalOrder, ROLES, THREAT, waveGroup, type MachineKind } from '../con
 import { BOLDER, BOSS_ROOM, cycleOf, isBoss, ROOMS, waveNumber } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import { GRENADE } from '../content/upgrades'
+import { Adder } from './adder'
 import { Bolts } from './bolts'
 import type { EventQueue } from './events'
 import { Gunner } from './gunner'
@@ -22,7 +23,8 @@ import { Squib } from './squib'
 import { Stomper } from './stomper'
 
 /** Scrappers that keep coming during a boss fight: something to heal from, and the push that goes with its pull. */
-const HELP = { size: 3, every: 8, first: 4 }
+const HELP = { every: 8, first: 4 }
+const HELPERS: MachineKind[][] = [['scrapper', 'scrapper', 'scrapper'], ['scrapper', 'squib', 'scrapper']]
 const FIRST_BREAK = 1.5, BREAK = 2.5
 
 /** Path maps take a moment to build, so each room's are kept. */
@@ -41,12 +43,13 @@ export class Fight {
   readonly squibs: Squib[]
   readonly lancers: Lancer[]
   readonly magnets: Magnet[]
+  readonly adders: Adder[]
   /** The same machines by kind. */
   private readonly pools: Record<MachineKind, readonly Machine[]>
   /** Set by the world: what a Squib's blast does to the machines around it. */
   boom: FightContext['boom'] = () => {}
   /** The boss, from its arrival until it is destroyed. */
-  boss: Kestrel | null = null
+  boss: Kestrel | Adder | null = null
   private helpIn = 0
   readonly shells: Shells
   readonly machines: Machine[]
@@ -93,9 +96,10 @@ export class Fight {
     this.squibs = Array.from({ length: 8 }, (_, i) => new Squib(physics, rng, 32 + i))
     this.lancers = Array.from({ length: 5 }, (_, i) => new Lancer(physics, rng, 40 + i))
     this.magnets = [new Magnet(physics, rng, 45)]
-    this.pools = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars, kestrel: this.kestrels, squib: this.squibs, lancer: this.lancers, magnet: this.magnets }
+    this.adders = [new Adder(physics, rng, 46)]
+    this.pools = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars, kestrel: this.kestrels, squib: this.squibs, lancer: this.lancers, magnet: this.magnets, adder: this.adders }
     this.machines = Object.values(this.pools).flat()
-    player.obstacles = [...this.stompers, ...this.rams, ...this.mortars, ...this.magnets]
+    player.obstacles = [...this.stompers, ...this.rams, ...this.mortars, ...this.magnets, ...this.adders[0]!.segments]
     this.shells = new Shells(physics)
     this.wave = wave - 1
     this.bolts = new Bolts(physics)
@@ -158,7 +162,7 @@ export class Fight {
       m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
       if (!was && m.attacking) {
-        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst, magnet: t.magnetWindup + t.magnetPull }[m.kind as 'ram'] / m.tempo + 0.9 }
+        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst, magnet: t.magnetWindup + t.magnetPull, adder: 0 }[m.kind as 'ram'] / m.tempo + 0.9 }
         else if (role === 'ranged') { shots++; this.shotGap = (t.gunnerGap * t.gunnerTurns) / (t.gunnerTurns + bolder) } else { melee++; this.meleeGap = (0.22 * t.scrapperTurns) / (t.scrapperTurns + bolder) }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
@@ -181,7 +185,7 @@ export class Fight {
   private patience(kind: MachineKind): number {
     const mine = this.lastTurn[kind] ?? -1
     let ahead = 0
-    for (const list of [this.stompers, this.rams, this.mortars, this.kestrels, this.magnets]) {
+    for (const list of [this.stompers, this.rams, this.mortars, this.kestrels, this.magnets, this.adders]) {
       const k = list[0]!.kind
       if (k !== kind && (this.lastTurn[k] ?? -1) < mine && list.some((m) => m.alive)) ahead++
     }
@@ -204,9 +208,9 @@ export class Fight {
     if (this.pause > 0) {
       this.pause -= DT
       if (this.pause <= 0 && this.room >= BOSS_ROOM && isBoss(this.wave + 1)) {
-        const k = this.boss = this.kestrels[0]!
+        const k = this.boss = this.room === BOSS_ROOM ? this.kestrels[0]! : this.adders[0]!
         this.wave++; this.helpIn = HELP.first
-        k.boss = true; k.spawn(0, 0, p.z > 0 ? -12 : 12, t)
+        k.boss = true; k.spawn(0, 0, (p.z > 0 ? -1 : 1) * (k.kind === 'kestrel' ? 12 : 18), t)
         events.push('wave', 0, 0, 0, 0, 0, 0, this.wave)
       } else if (this.pause <= 0) {
         this.queue.push(...arrivalOrder(waveGroup(waveNumber(++this.wave))))
@@ -237,17 +241,18 @@ export class Fight {
   /** Keeps a few Scrappers around the boss. They fall with it. */
   private help(events: EventQueue): void {
     if (!this.boss!.alive) {
+      if (this.boss instanceof Adder) for (const s of this.boss.segments) events.push('boom', s.x, 0.6, s.z, 0, 1, 0, 2)
       this.boss = null; this.queue.length = this.due = 0
       this.bolts.clear(); this.shells.clear()
       for (const m of this.machines) if (m.alive) { m.damage(1e9); events.push('kill', m.x, m.centerY, m.z, 0, 0.5, 0, 0) }
       return
     }
-    if (this.scrappers.some((s) => s.alive) || this.queue.length) return
+    if (this.scrappers.some((s) => s.alive) || this.squibs.some((s) => s.alive) || this.queue.length) return
     this.helpIn -= DT
     if (this.helpIn > 0) return
     this.helpIn = HELP.every
-    for (let i = 0; i < HELP.size; i++) this.queue.push('scrapper')
-    this.due = HELP.size
+    this.queue.push(...HELPERS[this.room - BOSS_ROOM]!)
+    this.due = this.queue.length
   }
 
   /** A random spawn point at a fair distance: far enough to see it coming, near enough to matter soon. */

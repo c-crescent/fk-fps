@@ -81,6 +81,8 @@ export abstract class Machine {
   hull: RAPIER.Collider | null = null
   /** Second weak point, for machines with a pair of them. */
   twin: RAPIER.Collider | null = null
+  /** Solid parts beyond these, for machines made of several bodies. */
+  readonly parts: { collider: RAPIER.Collider; weak: boolean }[] = []
   protected vx = 0; protected vy = 0; protected vz = 0
   /** Direction the path suggests; not normalised. */
   protected goX = 0; protected goZ = 0
@@ -114,9 +116,11 @@ export abstract class Machine {
 
   /** Whether the player has to walk around it. */
   get blocks(): boolean { return this.alive && !!this.shape.halfWidth }
+  /** The part of it closest to a point, for blasts and melee. */
+  nearest(_x: number, _z: number): { x: number; y: number; z: number } { return this }
   /** Height of the body's centre, where aimed attacks should go. */
   get centerY(): number { return this.y + this.shape.height * 0.58 }
-  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on); this.twin?.setEnabled(on) }
+  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on); this.twin?.setEnabled(on); for (const p of this.parts) p.collider.setEnabled(on) }
 
   spawn(x: number, y: number, z: number, t: Tuning): void {
     this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z

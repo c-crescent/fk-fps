@@ -111,6 +111,7 @@ export class World {
     this.byCollider.set(t.torso.handle, { target: t, weak: false })
     this.byCollider.set(t.head.handle, { target: t, weak: true })
     if ('kind' in t && t.twin) this.byCollider.set(t.twin.handle, { target: t, weak: true })
+    if ('kind' in t) for (const p of t.parts) this.byCollider.set(p.collider.handle, { target: t, weak: p.weak })
     if ('kind' in t && t.hull) this.byCollider.set(t.hull.handle, { target: t, weak: false })
   }
 
@@ -260,9 +261,9 @@ export class World {
   private readonly blast = (x: number, y: number, z: number, radius: number, damage: number, skip?: Foe, touch?: (m: Machine) => void): void => {
     for (const m of this.fight?.machines ?? this.targets) {
       if (!m.alive || m === skip) continue
-      const cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = m.x - x, dz = m.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
+      const at = 'kind' in m ? m.nearest(x, z) : m, cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = at.x - x, dz = at.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
       const d = Math.max(0, Math.hypot(dx, cy - y, dz) + 0.4 - wide)
-      if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, m.x, cy, m.z)) continue
+      if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, at.x, cy, at.z)) continue
       if ('kind' in m) touch?.(m)
       if (m.damage(damage * (1 - 0.5 * Math.min(1, d / radius)))) this.killed(m, dx / (d || 1), 0.4, dz / (d || 1), false)
     }
@@ -272,7 +273,11 @@ export class World {
   private readonly boom = (x: number, y: number, z: number): void => {
     const { squibRadius, squibMachineDamage } = this.tuning
     this.events.push('boom', x, y + 0.4, z, 0, 1, 0, squibRadius)
-    for (const m of this.fight!.machines) if (m.alive && Math.abs(m.y - y) < 2 && Math.hypot(m.x - x, m.z - z) < squibRadius + Math.max(0, m.shape.radius - 0.42)) this.burn(m, squibMachineDamage)
+    for (const m of this.fight!.machines) {
+      if (!m.alive) continue
+      const at = m.nearest(x, z)
+      if (Math.abs(at.y - y) < 2 && Math.hypot(at.x - x, at.z - z) < squibRadius + Math.max(0, m.shape.radius - 0.42)) this.burn(m, squibMachineDamage)
+    }
   }
 
   private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean, finished = false): void {
@@ -308,7 +313,7 @@ export class World {
     let best: Target | Machine | null = null, bestD = t.meleeReach
     for (const e of this.fight?.machines ?? this.targets) {
       if (!e.alive || Math.abs(e.y - p.y) > 1.8) continue
-      const dx = e.x - p.x, dz = e.z - p.z, far = Math.hypot(dx, dz)
+      const at = 'kind' in e ? e.nearest(p.x, p.z) : e, dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz)
       // Reach counts to the body of a big machine, not to its middle
       const d = Math.max(0, far - ('kind' in e ? Math.max(0, e.shape.radius - 0.42) : 0))
       if (d >= bestD || (far > 0.8 && (dx * fx + dz * fz) / far < 0.5)) continue
@@ -319,7 +324,8 @@ export class World {
     }
     if (!best) return
     this.stats.melee++
-    events.push('meleeHit', best.x, best.y + 0.7, best.z, fx, 0.3, fz)
+    const struck = 'kind' in best ? best.nearest(p.x, p.z) : best
+    events.push('meleeHit', struck.x, struck.y + 0.7, struck.z, fx, 0.3, fz)
     const finish = 'kind' in best && best.ripe
     if (best.damage(finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
   }

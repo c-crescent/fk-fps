@@ -107,7 +107,7 @@ describe('a run', () => {
     process.stdout.write(`scrappers attacking at once: ${most}\n`); expect(most[0]).toBe(DEFAULT_TUNING.scrapperTurns); expect(most[1]).toBeLessThanOrEqual(4); expect(most[2]).toBeGreaterThan(most[0]!)
   })
   it('starting later puts you in that wave\'s room, in either cycle', () => {
-    expect([1, 3, 4, 6, 7, 9, 10, 11, 13, 14, 17, 19, 20].map(roomOf)).toEqual([0, 0, 1, 1, 2, 2, 3, 0, 0, 1, 2, 2, 3]); expect(start({ wave: 7 }).room).toBe(2)
+    expect([1, 3, 4, 6, 7, 9, 10, 11, 13, 14, 17, 19, 20].map(roomOf)).toEqual([0, 0, 1, 1, 2, 2, 3, 0, 0, 1, 2, 2, 4]); expect(start({ wave: 7 }).room).toBe(2)
     expect([1, 9, 11, 12, 19].map(waveNumber)).toEqual([1, 9, 10, 11, 18])
     const w = start({ wave: 13 }); clear(w); expect(w.offer).not.toBeNull(); w.choose(0); expect(w.room).toBe(1); expect(count(w, 'room')).toBe(1)
   })
@@ -115,7 +115,7 @@ describe('a run', () => {
     const w = start({ wave: LAST_WAVE, weapon: ['burst'] }), rooms: number[] = []; expect(w.canGoOn).toBe(false); clear(w); expect(w.canGoOn).toBe(true); w.player.hp = 5; w.goOn()
     expect(w.wonFor).toBe(-1); expect(w.player.hp).toBe(w.tuning.health); expect(w.build.summary().length).toBe(1); expect(w.room).toBe(0); let cards = 0
     for (let wave = LAST_WAVE + 1; wave <= 2 * LAST_WAVE; wave++) { clear(w); expect(w.fight!.wave).toBe(wave); rooms.push(w.room); if (w.offer) { cards++; w.choose(0) } }
-    expect(rooms).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3]); expect(cards).toBe(9); expect(w.wonFor).toBeGreaterThanOrEqual(0); expect(w.canGoOn).toBe(false); w.goOn(); expect(w.room).toBe(3)
+    expect(rooms).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 4]); expect(cards).toBe(9); expect(w.wonFor).toBeGreaterThanOrEqual(0); expect(w.canGoOn).toBe(false); w.goOn(); expect(w.room).toBe(4)
   })
   it('the Kestrel comes back as one of the crowd', () => {
     const w = start({ wave: 11 }), k = w.fight!.kestrels[0]!; k.boss = true; run(w, 40, {}, () => k.alive); expect(k.alive).toBe(true); expect(k.maxHp).toBe(900); expect(w.fight!.boss).toBeNull()

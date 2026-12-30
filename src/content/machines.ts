@@ -4,9 +4,9 @@
  */
 export type Role = 'melee' | 'ranged' | 'heavy'
 /** Every kind, in the order the 'kill' event numbers them. */
-export const KINDS = ['scrapper', 'gunner', 'stomper', 'ram', 'mortar', 'kestrel', 'squib', 'lancer', 'magnet'] as const
+export const KINDS = ['scrapper', 'gunner', 'stomper', 'ram', 'mortar', 'kestrel', 'squib', 'lancer', 'magnet', 'adder'] as const
 export type MachineKind = (typeof KINDS)[number]
-export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy', mortar: 'heavy', kestrel: 'heavy', squib: 'melee', lancer: 'ranged', magnet: 'heavy' }
+export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy', mortar: 'heavy', kestrel: 'heavy', squib: 'melee', lancer: 'ranged', magnet: 'heavy', adder: 'heavy' }
 
 export type Group = Record<MachineKind, number>
 const group = (some: Partial<Group>): Group => ({ ...(Object.fromEntries(KINDS.map((k) => [k, 0])) as Group), ...some })
@@ -27,7 +27,7 @@ export function arrivalOrder(g: Group): MachineKind[] {
  * How much pressure one machine adds, with a Scrapper as 1. Weighs how long it takes to destroy, how hard it hits
  * and how much it dictates where you go. Everything that sizes a fight counts in these points, never in heads.
  */
-export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5, kestrel: 8, squib: 2, lancer: 3, magnet: 6 }
+export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5, kestrel: 8, squib: 2, lancer: 3, magnet: 6, adder: 9 }
 export const threatOf = (g: Group): number => (Object.keys(g) as MachineKind[]).reduce((sum, k) => sum + g[k] * THREAT[k], 0)
 
 /**
