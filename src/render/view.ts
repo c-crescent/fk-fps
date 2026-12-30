@@ -18,6 +18,7 @@ import { SHELLS } from '../sim/shells'
 import { KESTREL_COLOR, KestrelView } from './kestrels'
 import { MarkView } from './marks'
 import { HazardView } from './hazards'
+import { RiftView } from './rifts'
 import { StatusView } from './status'
 import { ShotView } from './shots'
 import { STOMPER_COLOR, StomperView } from './stompers'
@@ -44,6 +45,9 @@ export class View {
   private readonly marks = new MarkView()
   private readonly hazards = new HazardView()
   private readonly status = new StatusView()
+  private readonly rifts = new RiftView()
+  /** How far the camera still is from where a Blink put you. */
+  private readonly glide = new THREE.Vector3()
   private readonly beamFrom = new THREE.Vector3()
   private readonly shells = new ShellView(SHELLS)
   private zoom = 0
@@ -77,7 +81,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.shells.group, this.status.group, this.hazards.group, this.marks.mesh)
+    this.scene.add(this.shots.group, this.rings.group, this.shells.group, this.status.group, this.rifts.group, this.hazards.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -210,11 +214,11 @@ export class View {
       const e = events.items[i]!
       switch (e.type) {
         case 'shot':
-          this.gun.fire(tuning, (world.dual ? 2.4 : 1) * share, e.weak)
+          this.gun.fire(tuning, (world.dual ? 2.4 : world.reap ? 1.9 : 1) * share, e.weak)
           this.muzzle.set(scoped ? 0 : e.weak ? -0.17 : 0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld)
           fx.tracer(this.muzzle, e.x, e.y, e.z)
-          this.blast.position.copy(this.muzzle); this.blast.intensity = world.dual ? 45 : 26
-          this.shake = Math.min(1, this.shake + (world.dual ? 0.28 : 0.16) * share)
+          this.blast.position.copy(this.muzzle); this.blast.intensity = world.dual ? 45 : world.reap ? 70 : 26
+          this.shake = Math.min(1, this.shake + (world.dual ? 0.28 : world.reap ? 0.2 : 0.16) * share)
           break
         case 'gold': {
           const color = e.weak ? 0xdfeaf2 : 0xffc21a
@@ -232,6 +236,13 @@ export class View {
         // A bounce or a chain starts where the leg before it landed
         case 'leg': this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value); fx.tracer(this.beamFrom, e.x, e.y, e.z, e.weak ? 0.06 : 0.025, e.weak ? 0xffc21a : 0xff8c40, e.weak ? 5 : 9); break
         case 'return': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.2); break
+        case 'blink':
+          // The camera glides over instead of cutting
+          this.glide.set(e.x - e.nx, e.y - e.ny, e.z - e.nz); this.zoom = 1
+          fx.burst(e.x, e.y + 1, e.z, 0, 0.3, 0, 26, 5, 0.07, 0xb04cff); fx.burst(e.nx, e.ny + 0.3, e.nz, 0, 0.4, 0, 12, 4, 0.06, 0xb04cff)
+          break
+        case 'rift': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 30, 6, 0.08, 0x9a3cff); break
+        case 'reap': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 30, 6, 0.07, 0xd0245c); this.shake = Math.min(1, this.shake + 0.2); break
         case 'jet': fx.burst(e.x, e.y, e.z, 0, -1, 0, 7, 5, 0.07, 0xff8a2a); break
         case 'rail': {
           const k = 0.35 + 0.65 * world.rifle.power
@@ -338,7 +349,8 @@ export class View {
     const s = this.shake * this.shake * t.screenShake * 0.03
 
     if (orbit === undefined) {
-      cam.position.set(x + Math.cos(yaw) * bx, y, z - Math.sin(yaw) * bx)
+      const g = this.glide.multiplyScalar(dt > 0 ? Math.exp(-dt / 0.027) : 1)
+      cam.position.set(x + Math.cos(yaw) * bx + g.x, y + g.y, z - Math.sin(yaw) * bx + g.z)
       cam.rotation.set(
         pitch + lerp(w.prevPunchPitch, w.punchPitch, alpha),
         yaw + lerp(w.prevPunchYaw, w.punchYaw, alpha),
@@ -374,6 +386,7 @@ export class View {
     this.rings.update(world.fight?.shocks.items, alpha)
     this.hazards.update(world.hazards.tiles)
     this.status.update(world, alpha, dt)
+    this.rifts.update(world)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 
@@ -382,6 +395,7 @@ export class View {
     if (showGun && alive) {
       const inv = dt > 0 ? 1 / dt : 0
       const reload = w.reloading > 0 ? w.reloaded + 0.001 : 0
+      this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
       const foe = world.rifle.turretTarget

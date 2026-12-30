@@ -7,6 +7,7 @@ import type { EventQueue } from './events'
 import type { Machine } from './machine'
 import type { Physics } from './physics'
 import { PLAYER, type Player } from './player'
+import type { Reap } from './reap'
 import type { Rng } from './rng'
 import type { Target } from './targets'
 import type { Weapon } from './weapon'
@@ -18,6 +19,8 @@ export interface Field {
   readonly foes: readonly Foe[]
   /** Deadeye's second gun, which changes what its bullets do. */
   readonly dual: Dual | null
+  /** Reaver's special, which can speed up its gun. */
+  readonly reap: Reap | null
   stats: { shots: number; hits: number; weakHits: number }
   struckBy(collider: number): { target: Foe; weak: boolean } | undefined
   /** Damages one machine and reports the hit. The normal points out of it, the direction is the shot's. */
@@ -57,6 +60,8 @@ export class Rifle {
     w.rate = n.has('burstLauncher') ? RIFLE.launcherRate : n.has('burstArea') ? RIFLE.burstRate * RIFLE.areaRate : n.has('burst') ? RIFLE.burstRate : 1
     w.cost = n.has('burstLauncher') ? RIFLE.launcherCost : 1
   }
+  /** A machine was destroyed, by anything. */
+  died(_m: Machine, _t: Tuning): void {}
   clear(): void { for (const r of this.rounds) r.on = false; this.marks.length = 0; this.turretAt = null }
   private get turret(): boolean { return this.nodes.has('lockTurret') }
   /** Name of what the right mouse button does, or null while it does nothing. */

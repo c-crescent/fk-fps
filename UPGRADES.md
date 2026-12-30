@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Deadeye and its three trees are built too. Not built yet: everything for Reaver. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, all Utility upgrades, the Stats cards and the three trees of every class: Vector, Deadeye and Reaver. Reaver is built from a proposal that the owner has not confirmed. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A cycle is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before each boss.
@@ -11,7 +11,7 @@ Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility
 Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
 - **Vector**: starts with the Rifle, Dash and Grenade.
 - **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield.
-- **Reaver**: the Shotgun class.
+- **Reaver**: the Shotgun class. Starts with the Shotgun, Blink and Reap.
 
 ## Weapon upgrades
 Every weapon has 3 variants, all straight upgrades. Each variant branches into 3 more.
@@ -188,6 +188,60 @@ Notes
 - Slam: straight down at 32 m/s, 4 m around you, half the damage at the edge. 60 damage plus 20 for every metre fallen, up to 5 m. A slam out of an ordinary jump destroys every Scrapper it reaches. Reading: weapon damage upgrades do not change it. It uses the roll, and the cooldown starts on landing.
 - Launch: about 3 m up. Machines can do nothing until they land. Slow: half speed for 3 s, big machines too.
 - Rebound: 1 s after the slam to press again. A press just before landing counts.
+
+## Reaver
+Everything here is a proposal: only the shotgun, a short Blink, and a special with damage resistance and life steal were decided. All names are placeholders. Numbers are first guesses in `src/content/reaver.ts` and the Reaver group of the tuning panel.
+
+- Shotgun: 10 pellets of 15 in a fixed pattern (one, three, six) up to 4.5° from the middle, 1.5 shots a second, 6 shells, 1.2 s reload. The pattern only turns between shots.
+- Blink: 5 m at once, 1.8 s cooldown, also in the air. Goes through machines, not walls. No invulnerability.
+- Reap: 5 s of half damage and 5% of the damage you do as health, at most 8 a second; 12 s cooldown. Overkill does not count, and falls cost the same.
+
+### Shotgun
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Both Barrels** | Right click fires two shells, then 0.9 s wait | **Point Blank**: 60% more damage within 5 m, nothing extra from 8 m |
+| | | **Kickback**: the double shot throws you the opposite way |
+| | | **Blast Wave**: throws back small machines within 8 m; 60 damage to them and to what they hit |
+| **Slug** | Right click fires one exact bullet: 130 damage at any distance | **Return Shell**: weak point hits cost no shell |
+| | | **Harpoon**: pulls small machines to you, and you to big ones. 25 m |
+| | | **Splinter**: 45 damage to every other machine within 4 m |
+| **Drum** | 18 shells, 3.6 shots a second, 55% damage, 1.5 s reload | **Spin-Up**: 8% faster per shot, up to 60%, until you let go |
+| | | **Drum Feed**: a kill loads 3 shells, a big machine 8 |
+| | | **Shred**: 5% more damage per hit on the same machine, up to 50%, for 2 s |
+
+### Blink
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Cut Through** | 60 damage to what you pass through | **Chain Cut**: a kill makes it ready at once |
+| | | **Stagger**: they stop for 1 s |
+| | | **Quick Load**: 2 shells for each |
+| **Long Blink** | 9 m to where you look, also upwards | **Second Charge** |
+| | | **Close In**: lands 2.5 m in front of the machine you aim at, within 16 m |
+| | | **Ghost Walk**: through walls up to 3 m thick |
+| **Rift** | Pulls small machines within 5 m together for 1.5 s, slows big ones to 60% | **Collapse**: 120 damage at the end |
+| | | **Twin Rift**: a second one where you land |
+| | | **Deep Rift**: 4 s, 8 m |
+
+### Reap
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Overfill** | Healing beyond full becomes up to 40 extra health, until 6 s after | **Power Surge**: 25% more damage while you have it |
+| | | **Release**: Q spends it as a blast, 5 damage per point |
+| | | **Lasting**: it stays |
+| **Iron Hide** | 75% off damage, and crowds do not slow you | **Payback**: what it stopped comes back out as a blast, 6 times over, up to 300 |
+| | | **Unstoppable**: 25% faster, shoves small machines aside |
+| | | **Second Wind**: survives one hit at 1 health, with 1 s of invulnerability, and ends |
+| **Harvest** | 0.4 s longer per threat point destroyed, up to 10 s | **Bloodlust**: 8% faster fire and reload per kill, up to 40% |
+| | | **Drain Field**: 20 health a second from machines within 6 m |
+| | | **Early Harvest**: kills shorten the wait by 0.5 s per point |
+
+Notes
+- Long Blink follows the keys when you hold sideways or back, so it can still get you out.
+- Stagger works like Deadeye's Flash Roll: it breaks off an attack that is still being announced, one already under way finishes, the Kestrel is immune, and a machine cannot be stopped again for 3 s. A rift never breaks off an attack.
+- Harpoon: a jump, a Blink or a wall ends the pull.
+- Overfill and the Overhealth card share one bar: the larger amount counts.
+- Against the Kestrel, simulated players need about as long as Vector with the plain gun (35 s) if they stay under it, and almost twice as long (63 s) from 12 m. Slug went from 110 to 130 damage after that check.
+- `tests/reaver.test.ts` prints how strong each shotgun path is.
 
 ## Utility upgrades
 Shared across all classes. These have no levels or branches.

@@ -91,6 +91,21 @@ try {
     await menu(); await page.selectOption('#s-movement', ''); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight)
     await menu(); await page.click('[data-kit=vector]'); await again(); assert.equal(await page.innerText('#mag' + 'size'), '/ 30')
   })
+  await step('Reaver: a shotgun, Blink and Reap, and its own upgrades', async () => {
+    const menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
+    const again = async () => { await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight); await menu(); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight) }
+    const stand = () => get(() => { const g = __game; g.world.player.teleport(-3.5, 0.05, 8); g.input.yaw = 0; g.input.pitch = -0.08 })
+    await menu(); await page.click('[data-kit=reaver]'); await shot('4j-reaver-menu'); for (const tree of ['weapon', 'movement', 'special']) assert.equal(await page.locator(`#s-${tree} option`).count(), 13)
+    await again(); await stand(); assert.equal(await page.innerText('#rounds'), '6'); assert.equal(await page.innerText('#dash span'), 'Blink'); assert.equal(await page.innerText('#special span'), 'Reap'); assert.equal(await page.isVisible('#alt'), false); await page.waitForTimeout(300); await shot('4k-shotgun')
+    await page.mouse.down(); await wait(() => __game.world.stats.shots >= 1); await shot('4l-shot'); await page.mouse.up()
+    await page.keyboard.press('KeyQ'); await wait(() => __game.world.reap.active > 0); await page.waitForTimeout(300); await shot('4m-reap')
+    const z = await get(() => __game.world.player.z); await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.moves.stock === 0); assert.ok(z - await get(() => __game.world.player.z) > 3)
+    await menu(); await page.selectOption('#s-weapon', 'both bothKick'); await page.selectOption('#s-movement', 'rift riftDeep'); await again(); await stand(); assert.equal(await page.innerText('#alt span'), 'Both Barrels')
+    await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); await wait(() => __game.world.weapon.ammo === 4); await page.waitForTimeout(500)
+    await page.keyboard.down('KeyS'); await page.waitForTimeout(100); await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.moves.rifts.some((r) => r.on)); await page.keyboard.up('KeyS'); await page.waitForTimeout(300); await shot('4n-rift')
+    await menu(); await page.selectOption('#s-weapon', 'drum drumFeed'); await again(); assert.equal(await page.innerText('#mag' + 'size'), '/ 18')
+    await menu(); await page.click('[data-kit=vector]'); await again()
+  })
   await step('platform view', async () => { await get(() => { const g = __game; g.world.player.teleport(-19, 3.05, -6); g.input.yaw = -1; g.input.pitch = -0.12 }); await page.waitForTimeout(500); await shot('4-platform') })
   await step('T opens tuning and a change sticks', async () => {
     await page.keyboard.press('KeyT'); await wait(() => __game.mode === 'tuning')

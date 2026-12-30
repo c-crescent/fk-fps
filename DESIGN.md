@@ -42,7 +42,7 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 |---|---|---|---|
 | Vector | Rifle | Dash along the ground. The Dash Jump and other forms are upgrades | Grenade |
 | Deadeye | Revolver | Dodge Roll | Brief dual wielding |
-| Reaver | Shotgun | Short Blink | Damage resistance and life steal |
+| Reaver | Shotgun | Short Blink | Reap: damage resistance and life steal |
 
 Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack. Ideas are collected in [UPGRADES.md](UPGRADES.md).
 

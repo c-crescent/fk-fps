@@ -13,6 +13,9 @@ export class GunView {
   private readonly rifle: THREE.Mesh
   /** Each revolver's frame and its cylinder, which turns with every shot. */
   private readonly revolvers: { frame: THREE.Group; drum: THREE.Mesh; turn: number }[]
+  /** Reaver's shotgun, and its pump, which slides after every shot. */
+  private readonly shotgun = new THREE.Group(); private readonly pump: THREE.Mesh
+  private pumped = 9; private wantShotgun = false
   /** The Sniper's longer barrel and scope. */
   private readonly long: THREE.Mesh
   /** How far the guns are raised to the eyes, 0 to 1. */
@@ -85,6 +88,12 @@ export class GunView {
       tube(0.02, 0.2, -0.06, 0x202326), tube(0.029, 0.05, -0.18, 0x202326), tube(0.026, 0.04, 0.05, 0x202326), tube(0.0295, 0.012, -0.17, 0xff4a1c),
     ])!, paint)
     this.long.visible = false; this.revolvers[0]!.frame.add(this.long)
+    this.shotgun.add(new THREE.Mesh(mergeGeometries([
+      part(0.074, 0.09, 0.26, 0, 0, 0.02, 0xe8e9e7), part(0.036, 0.04, 0.5, -0.021, 0.024, -0.34, 0x3a3f44), part(0.036, 0.04, 0.5, 0.021, 0.024, -0.34, 0x3a3f44),
+      part(0.086, 0.052, 0.04, 0, 0.024, -0.58, 0x202326), part(0.03, 0.03, 0.4, 0, -0.02, -0.29, 0x202326), part(0.078, 0.026, 0.12, 0, -0.01, 0.02, 0x9a1f4c),
+      part(0.012, 0.022, 0.016, 0, 0.055, -0.56, 0xff4a1c), part(0.046, 0.13, 0.058, 0, -0.095, 0.12, 0x2b2f33, -0.35), part(0.052, 0.085, 0.22, 0, -0.03, 0.25, 0x3a3f44, 0.12),
+    ])!, paint), this.pump = new THREE.Mesh(part(0.07, 0.058, 0.15, 0, -0.022, -0.32, 0x9a1f4c), paint))
+    this.shotgun.visible = false; this.right.group.add(this.shotgun)
     this.left.group.visible = false
     const pod = new THREE.Mesh(mergeGeometries([
       part(0.1, 0.09, 0.16, 0, 0, 0, 0xe8e9e7), part(0.03, 0.03, 0.16, -0.022, 0.005, -0.15, 0x202326), part(0.03, 0.03, 0.16, 0.022, 0.005, -0.15, 0x202326),
@@ -97,13 +106,16 @@ export class GunView {
   fire(t: Tuning, power = 1, left = false): void {
     const h = left ? this.left : this.right
     h.kickV += 9 * t.gunKick * power; h.flashTime = 0.035; h.flash.rotation.z = Math.random() * 3
+    this.pumped = 0
     this.revolvers[left ? 1 : 0]!.turn += Math.PI / 3
   }
+  /** Shows the shotgun instead of the rifle. */
+  shells(on: boolean): void { if (on !== this.wantShotgun) { this.wantShotgun = this.shotgun.visible = on; this.rifle.visible = !on && !this.revolver } }
   /** Which gun to show, and whether there is one in each hand. */
   hold(revolver: boolean, both: boolean, long = false): void {
     this.wantBoth = both; this.long.visible = long
     if (revolver === this.revolver) return
-    this.revolver = revolver; this.rifle.visible = !revolver; this.both = 0
+    this.revolver = revolver; this.rifle.visible = !revolver && !this.wantShotgun; this.both = 0
     for (const r of this.revolvers) r.frame.visible = revolver
   }
 
@@ -133,7 +145,8 @@ export class GunView {
     this.swayY += (clamp(swingY * 0.006) - this.swayY) * ease
     this.dip += ((reload > 0 ? Math.sin(Math.min(1, reload) * Math.PI) ** 0.5 : 0) - this.dip) * (1 - Math.exp(-20 * dt))
     // Gun-butt strike: snaps across the screen within 60 ms, then eases home
-    this.strikeTime += dt
+    this.strikeTime += dt; this.pumped += dt
+    this.pump.position.z = 0.1 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (this.pumped - 0.12) / 0.26)) * Math.PI))
     const st = this.strikeTime, hit = st < 0.06 ? st / 0.06 : Math.max(0, 1 - (st - 0.06) / 0.26) ** 2
     this.both += ((this.wantBoth ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
     for (const h of [this.right, this.left]) {
@@ -145,7 +158,7 @@ export class GunView {
       g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - this.dip * 0.55, m * 0.035 + this.swayX * 1.5, m * this.dip * 0.5 - this.swayX * 2)
       g.position.x -= blow * 0.2; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
       g.rotation.y += blow * 1.15; g.rotation.z += blow * 0.5
-      h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.long.visible ? -0.62 : this.revolver ? -0.41 : -0.55)
+      h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.long.visible ? -0.62 : this.revolver ? -0.41 : this.wantShotgun ? -0.64 : -0.55)
       h.flashTime -= dt; h.flash.visible = h.flashTime > 0
     }
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-30 * dt))

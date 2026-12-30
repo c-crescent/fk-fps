@@ -58,6 +58,12 @@ export const REVOLVER: GunSound = { id: 'revolver', label: 'Revolver', takes: [m
   lp += (noise() - lp) * (0.35 * (1 - p) ** 2 + 0.02)
   return low(t * 0.7, p) * 1.3 + lp * 2.2 * Math.exp(-t * 11) * (1 - p)
 } } }
+/** Reaver's shotgun: the revolver's crack over a deeper, longer blast, and the pump after it. */
+export const SHOTGUN: GunSound = { id: 'shotgun', label: 'Shotgun', takes: [magnum1, magnum2, magnum3], seconds: 0.6, make: () => { const low = thump(); let lp = 0; return (t, p) => {
+  lp += (noise() - lp) * (0.22 * (1 - p) ** 2 + 0.02)
+  const click = (at: number) => (t > at ? Math.exp(-(t - at) * 130) * noise() * 0.22 : 0)
+  return low(t * 0.55, p) * 1.6 + lp * 3 * Math.exp(-t * 8) * (1 - p) + click(0.34) + click(0.45)
+} } }
 export type GunSoundId = string
 export const isGunSound = (id: unknown): id is GunSoundId => GUN_SOUNDS.some((g) => g.id === id)
 

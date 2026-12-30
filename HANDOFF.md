@@ -1,6 +1,6 @@
 # Hand-off
 
-Written 30 December 2026, for whoever picks the project up next. Updated the same day, after Deadeye's Dodge Roll tree.
+Written 30 December 2026, for whoever picks the project up next. Updated the same day, after Deadeye's Dodge Roll tree and the Reaver branch.
 
 fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https://c-crescent.github.io/fk-fps/.
 [DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) the upgrade ideas and their settled numbers, [README.md](README.md) the commands and folders. This page only covers where things stand and what those files do not say.
@@ -15,15 +15,15 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Vector | Complete: rifle, dash, grenade, and all three upgrade trees |
 | Deadeye | Complete: revolver, dodge roll, dual wielding, and all three upgrade trees |
 | Utility and Stats cards | Complete, shared by all classes |
-| Reaver | Not started |
+| Reaver | Built on a branch, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
 | Cycle 2 | Not designed: needs 3 new machines and a boss |
 
-With the Dodge Roll tree, all 432 tests and the three browser checks passed.
+With the Reaver and the Dodge Roll tree together, all 474 tests and the three browser checks passed.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-Reaver, then cycle 2. Both need design first.
+The owner's review of Reaver, whose design, numbers and names are all proposals. Then cycle 2, which needs design first.
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 

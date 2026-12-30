@@ -3,6 +3,7 @@ import { HAZARD, LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/roo
 import { THREAT } from '../content/machines'
 import { KITS, type KitId } from '../content/kits'
 import type { Tuning } from '../content/tuning'
+import { REAP } from '../content/reaver'
 import { UTILITY } from '../content/upgrades'
 import { Build, type Card } from './build'
 import type { Command } from './command'
@@ -14,8 +15,11 @@ import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
 import type { Machine } from './machine'
+import { Blink } from './blink'
+import { Reap } from './reap'
 import { Roll } from './roll'
 import { Revolver } from './revolver'
+import { Shotgun } from './shotgun'
 import { Rifle, type Foe } from './rifle'
 import { Grenade } from './special'
 import { Target } from './targets'
@@ -39,6 +43,8 @@ export class World {
   readonly special: Grenade
   /** Deadeye's third slot, in place of the grenade. */
   readonly dual: Dual | null = null
+  /** Reaver's third slot. */
+  readonly reap: Reap | null = null
   /** What Deadeye's roll does to everything else. */
   readonly roll: Roll
   readonly hazards = new Hazards()
@@ -86,14 +92,20 @@ export class World {
       this.fight.bolts.strike = (m, x, y, z, vx, vz) => {
         const l = Math.hypot(vx, vz) || 1
         this.events.push('hitTarget', x, y, z, -vx / l, 0, -vz / l, RETURN_DAMAGE)
-        if (m.damage(RETURN_DAMAGE)) this.killed(m, vx / l, 0.2, vz / l, false)
+        if (this.harm(m, RETURN_DAMAGE)) this.killed(m, vx / l, 0.2, vz / l, false)
       }
     } else for (const spec of RANGE.targets) this.addTarget(new Target(this.physics, this.rng, spec, 0, 0))
     for (let i = 0; i < (options.bots ?? 0); i++) {
       this.addTarget(new Target(this.physics, this.rng, null, -11 + (i % 10) * 2.4, 5 + Math.floor(i / 10) * 3.1))
     }
     if (kit === 'deadeye') this.dual = new Dual({ weapon: this.weapon, events: this.events, rng: this.rng, physics: this.physics, machines: this.fight?.machines ?? [], blast: this.blast, burn: this.burn })
-    this.rifle = new (kit === 'deadeye' ? Revolver : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual,
+    if (kit === 'reaver') {
+      const machines = this.fight?.machines ?? []
+      this.reap = new Reap({ player: this.player, events: this.events, physics: this.physics, machines, blast: this.blast, burn: this.sap })
+      this.player.moves = new Blink({ player: this.player, physics: this.physics, events: this.events, weapon: this.weapon, machines, blast: this.blast,
+        cut: (m, amount, dx, dz) => this.wound(m, amount, m.x, m.centerY, m.z, -dx, 0.2, -dz, dx, 0.2, dz, false) })
+    }
+    this.rifle = new (kit === 'deadeye' ? Revolver : kit === 'reaver' ? Shotgun : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual, reap: this.reap,
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
     this.player.moves.learn(this.build.path('movement'))
@@ -103,7 +115,7 @@ export class World {
     this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,
       machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
       burn: this.burn })
-    ;(this.dual ?? this.special).learn(this.build.path('special'))
+    ;(this.dual ?? this.reap ?? this.special).learn(this.build.path('special'))
     this.physics.step()
   }
 
@@ -149,7 +161,7 @@ export class World {
     this.falls()
     this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurt, this.burn)
     this.physics.step()
-    if (this.dual) this.dual.step(DT, cmd, tuning); else this.special.step(DT, cmd, tuning)
+    if (this.dual) this.dual.step(DT, cmd, tuning); else if (this.reap) this.reap.step(DT, cmd, tuning); else this.special.step(DT, cmd, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
     if (cmd.melee && this.meleeCooldown <= 0) this.melee(cmd)
     this.rifle.step(DT, cmd, tuning)
@@ -176,7 +188,7 @@ export class World {
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
     this.rifle.configure(this.build, this.tuning)
     if (card.type === 'tree' && card.category === 'movement') { p.moves.learn(this.build.path('movement')); this.roll.learn(this.build.path('movement')) }
-    if (card.type === 'tree' && card.category === 'special') (this.dual ?? this.special).learn(this.build.path('special'))
+    if (card.type === 'tree' && card.category === 'special') (this.dual ?? this.reap ?? this.special).learn(this.build.path('special'))
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
@@ -191,7 +203,7 @@ export class World {
     if (p.grounded && !this.physics.inPit(p.x, p.z, 1)) { this.firm.x = p.x; this.firm.y = p.y; this.firm.z = p.z }
     if (p.y < -3.5) {
       this.events.push('fell')
-      this.hurt(HAZARD.fall, p.x, p.z)
+      this.hurt(HAZARD.fall, p.x, p.z, false, true)
       if (this.deadFor < 0) { p.putBack(this.firm.x, this.firm.y, this.firm.z); this.safeFor = Math.max(this.safeFor, HAZARD.fallSafe) }
     }
     for (const m of this.fight?.machines ?? []) if (m.alive && m.y < -3) { m.damage(1e9); this.killed(m, 0, 1, 0, false) }
@@ -215,8 +227,8 @@ export class World {
     const { build, player: p, events } = this
     this.safeFor = Math.max(0, this.safeFor - DT)
     this.sinceHurt += DT
-    if (dashed && build.has('overhealth')) { p.over = UTILITY.overhealth; this.overFor = UTILITY.overhealthTime }
-    if (this.overFor > 0 && (this.overFor -= DT) <= 0) p.over = 0
+    if (dashed && build.has('overhealth')) { p.over = Math.max(p.over, UTILITY.overhealth); this.overFor = UTILITY.overhealthTime }
+    if (this.overFor > 0 && (this.overFor -= DT) <= 0) p.over = Math.min(p.over, this.reap?.extra ?? 0)
     if (build.has('shield') && this.sinceHurt > UTILITY.shieldDelay && p.shield < UTILITY.shield) {
       if (p.shield === 0) events.push('shieldUp')
       p.shield = Math.min(UTILITY.shield, p.shield + UTILITY.shieldRate * DT)
@@ -233,18 +245,24 @@ export class World {
     this.events.push('block', this.player.x, this.player.y + 1.2, this.player.z)
   }
 
-  private readonly hurt = (amount: number, x: number, z: number, shell = false): void => {
+  private readonly hurt = (amount: number, x: number, z: number, shell = false, fall = false): void => {
     const p = this.player
     if (this.deadFor >= 0 || this.safeFor > 0 || p.moves.safe) return
     if (shell && this.blocking > 0) { if (this.blockCooldown <= 0) this.blocked(); return }
     this.sinceHurt = 0
     amount *= this.roll.taken
-    let left = amount
+    // Nothing of Reap softens a fall
+    let left = amount = fall || !this.reap ? amount : this.reap.soften(amount, this.tuning)
     const over = Math.min(p.over, left); p.over -= over; left -= over
+    this.reap?.hit()
     const shield = Math.min(p.shield, left)
     if (shield > 0 && (p.shield -= shield) <= 0) { p.shield = 0; this.events.push('shieldDown') }
     p.hp = Math.max(0, p.hp - (left - shield))
     this.events.push('hurt', x, p.y + 1, z, 0, 0, 0, amount)
+    if (p.hp <= 0 && this.reap?.save(this.tuning)) {
+      p.hp = 1; this.safeFor = Math.max(this.safeFor, REAP.windTime)
+      this.events.push('revive', p.x, p.y + 1, p.z)
+    }
     if (p.hp <= 0 && this.build.has('revive') && !this.revived) {
       this.revived = true; p.hp = 1; this.safeFor = UTILITY.reviveTime
       this.events.push('revive', p.x, p.y + 1, p.z)
@@ -260,7 +278,7 @@ export class World {
       const d = Math.max(0, Math.hypot(dx, cy - y, dz) + 0.4 - wide)
       if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, m.x, cy, m.z)) continue
       if ('kind' in m) touch?.(m)
-      if (m.damage(damage * (1 - 0.5 * Math.min(1, d / radius)))) this.killed(m, dx / (d || 1), 0.4, dz / (d || 1), false)
+      if (this.harm(m, damage * (1 - 0.5 * Math.min(1, d / radius)))) this.killed(m, dx / (d || 1), 0.4, dz / (d || 1), false)
     }
   }
 
@@ -269,13 +287,15 @@ export class World {
     this.reward('kind' in m ? m : null, finished)
     if ('kind' in m) this.special.died(m)
     this.dual?.died(m)
+    if ('kind' in m) { this.reap?.died(m); this.rifle.died(m, this.tuning) }
   }
 
   private reward(m: Machine | null, finished: boolean): void {
     this.stats.kills++
     const p = this.player, before = p.hp
     if (!this.fight) return
-    p.hp = Math.min(this.tuning.health, p.hp + this.tuning.healPerKill * (finished ? UTILITY.finisherHeal : 1))
+    const heal = this.tuning.healPerKill * (finished ? UTILITY.finisherHeal : 1)
+    if (this.reap) this.reap.heal(heal, this.tuning); else p.hp = Math.min(this.tuning.health, p.hp + heal)
     if (m && this.build.has('momentum')) p.moves.refund(UTILITY.momentumPerPoint * THREAT[m.kind], this.tuning)
     if (p.hp > before) this.events.push('heal', 0, 0, 0, 0, 0, 0, p.hp - before)
   }
@@ -308,7 +328,19 @@ export class World {
     this.stats.melee++
     events.push('meleeHit', best.x, best.y + 0.7, best.z, fx, 0.3, fz)
     const finish = 'kind' in best && best.ripe
-    if (best.damage(finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
+    if (this.harm(best, finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
+  }
+
+  /** All damage the player deals passes here, so Reap can add to it and drink from it. */
+  private harm(t: Foe, amount: number, weak = false): boolean {
+    const before = t.hp, dead = 'kind' in t ? t.damage(amount * (this.reap?.power ?? 1), weak) : t.damage(amount * (this.reap?.power ?? 1))
+    this.reap?.drink(before - Math.max(0, t.hp), this.tuning)
+    return dead
+  }
+  /** Drain Field: like burn(), but it heals. */
+  private readonly sap = (m: Machine, amount: number): void => {
+    const before = m.hp
+    this.burn(m, amount * (this.reap?.power ?? 1)); this.reap?.drink(before - Math.max(0, m.hp), this.tuning)
   }
 
   /** Damage without hit sparks: acid and shock tiles. */
@@ -319,7 +351,7 @@ export class World {
 
   private readonly wound = (t: Foe, amount: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dx: number, dy: number, dz: number, weak: boolean): void => {
     this.events.push('hitTarget', x, y, z, nx, ny, nz, amount, weak)
-    if ('kind' in t ? t.damage(amount, weak) : t.damage(amount)) this.killed(t, dx, dy, dz, weak)
+    if (this.harm(t, amount, weak)) this.killed(t, dx, dy, dz, weak)
   }
 
   /** Fingerprint of the state; two replays of the same run must match. */
