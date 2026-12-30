@@ -1,0 +1,246 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RANGE } from '../content/range'
+import type { Tuning } from '../content/tuning'
+import type { Settings } from '../platform/settings'
+import type { World } from '../sim/world'
+import { PLAYER } from '../sim/player'
+import { Effects } from './effects'
+import { GunView } from './gun'
+
+const SKY = 0xdfe5e6, ACCENT = 0xff4a1c
+const RAD = Math.PI / 180
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k
+
+export class View {
+  readonly renderer: THREE.WebGLRenderer
+  readonly gpu: string
+  readonly gun = new GunView()
+  readonly effects: Effects
+  private readonly scene = new THREE.Scene()
+  private readonly camera = new THREE.PerspectiveCamera(70, 1, 0.05, 160)
+  private readonly sun = new THREE.DirectionalLight(0xfff6ea, 2.7)
+  private readonly blast = new THREE.PointLight(0xffa765, 0, 14, 1.6)
+  private torsos!: THREE.InstancedMesh; private heads!: THREE.InstancedMesh; private blobs!: THREE.InstancedMesh
+  private readonly o = new THREE.Object3D()
+  private readonly color = new THREE.Color()
+  private readonly muzzle = new THREE.Vector3()
+  private bobPhase = 0; private bobAmount = 0; private tilt = 0; private dip = 0; private shake = 0
+  private lastYaw = 0; private lastPitch = 0
+  private width = 0; private height = 0
+  /** Set when the player's foot lands, for footstep sounds. */
+  footstep = false
+
+  constructor(canvas: HTMLCanvasElement, private settings: Settings) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false })
+    const r = this.renderer, gl = r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
+    this.gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+    r.autoClear = false
+    r.info.autoReset = false
+    r.shadowMap.enabled = true
+    r.shadowMap.type = THREE.PCFShadowMap
+
+    this.scene.background = new THREE.Color(SKY)
+    this.scene.fog = new THREE.Fog(SKY, 35, 110)
+    this.scene.add(new THREE.HemisphereLight(0xf2f8ff, 0x8d8a84, 1.55), this.sun, this.sun.target, this.blast)
+    this.sun.position.set(-20, 38, 16)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(2048, 2048)
+    this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
+    Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
+    this.scene.add(this.buildRoom(), this.buildSign())
+    this.effects = new Effects(this.scene)
+    this.applySettings()
+  }
+
+  /** The whole room becomes one mesh, so it costs one draw call. */
+  private buildRoom(): THREE.Mesh {
+    const parts: THREE.BufferGeometry[] = [], c = new THREE.Color()
+    for (const b of RANGE.boxes) {
+      if (b.only === 'solid') continue
+      const [w, h, d] = b.size, g = new THREE.BoxGeometry(w, h, d)
+      const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), uv = g.getAttribute('uv')
+      const colors = new Float32Array(pos.count * 3)
+      for (let i = 0; i < pos.count; i++) {
+        // Grid follows world metres, which makes speed and distance readable
+        const x = pos.getX(i) + b.at[0], y = pos.getY(i) + b.at[1], z = pos.getZ(i) + b.at[2]
+        if (Math.abs(nor.getY(i)) > 0.5) uv.setXY(i, x / 4, z / 4)
+        else if (Math.abs(nor.getX(i)) > 0.5) uv.setXY(i, z / 4, y / 4)
+        else uv.setXY(i, x / 4, y / 4)
+        c.set(b.color)
+        if (h > 0.6 && h < 20 && pos.getY(i) < 0) c.multiplyScalar(0.74)   // painted-on contact shade
+        c.toArray(colors, i * 3)
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+      if (b.tiltX) g.rotateX(b.tiltX)
+      parts.push(g.translate(...b.at))
+    }
+    const mesh = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshLambertMaterial({ vertexColors: true, map: this.gridTexture() }))
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.matrixAutoUpdate = false
+    return mesh
+  }
+
+  private gridTexture(): THREE.Texture {
+    const s = 512, cv = document.createElement('canvas'); cv.width = cv.height = s
+    const g = cv.getContext('2d')!
+    g.fillStyle = '#fff'; g.fillRect(0, 0, s, s)
+    g.strokeStyle = 'rgba(30,36,40,.17)'; g.lineWidth = 2
+    for (let i = 1; i < 4; i++) { const p = (i * s) / 4; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.moveTo(0, p); g.lineTo(s, p); g.stroke() }
+    g.strokeStyle = 'rgba(30,36,40,.42)'; g.lineWidth = 5; g.strokeRect(0, 0, s, s)
+    const t = new THREE.CanvasTexture(cv)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
+    return t
+  }
+
+  private buildSign(): THREE.Mesh {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256
+    const g = cv.getContext('2d')!
+    g.fillStyle = '#ff4a1c'; g.fillRect(0, 0, 1024, 256)
+    g.fillStyle = '#fff'; g.font = '700 200px "Saira Condensed", sans-serif'; g.textBaseline = 'middle'
+    g.fillText('Gray Room', 40, 138); g.textAlign = 'right'; g.fillText('1', 984, 138)
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshLambertMaterial({ map: t }))
+    m.position.set(0, 6.4, -27.98)
+    return m
+  }
+
+  /** (Re)creates the target batches for a new world. */
+  attach(world: World): void {
+    for (const old of [this.torsos, this.heads, this.blobs]) {
+      if (old) { this.scene.remove(old); old.geometry.dispose(); (old.material as THREE.Material).dispose(); old.dispose() }
+    }
+    const n = world.targets.length
+    const shell = new THREE.CylinderGeometry(0.42, 0.24, 1.05, 7).translate(0, 0.85, 0)
+    const foot = new THREE.CylinderGeometry(0.34, 0.4, 0.12, 7).translate(0, 0.08, 0)
+    const make = (g: THREE.BufferGeometry, m: THREE.Material) => {
+      const mesh = new THREE.InstancedMesh(g, m, n)
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      mesh.frustumCulled = false
+      this.scene.add(mesh)
+      return mesh
+    }
+    this.torsos = make(mergeGeometries([shell, foot])!, new THREE.MeshLambertMaterial({ flatShading: true }))
+    this.heads = make(new THREE.IcosahedronGeometry(0.25, 1).translate(0, 1.62, 0), new THREE.MeshLambertMaterial({ flatShading: true }))
+    this.blobs = make(new THREE.CircleGeometry(0.55, 14).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x1b2226, transparent: true, opacity: 0.3, depthWrite: false }))
+    this.applySettings()
+  }
+
+  applySettings(): void {
+    const live = this.settings.shadows === 'live'
+    this.renderer.shadowMap.autoUpdate = live
+    this.renderer.shadowMap.needsUpdate = true
+    if (this.torsos) { this.torsos.castShadow = this.heads.castShadow = live; this.blobs.visible = !live }
+    this.effects.scale = this.settings.effects === 'full' ? 1 : 0.35
+    this.width = 0
+  }
+
+  private resize(): void {
+    const w = window.innerWidth, h = window.innerHeight
+    if (w === this.width && h === this.height) return
+    this.width = w; this.height = h
+    this.renderer.setPixelRatio(window.devicePixelRatio * this.settings.resolution)
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = this.gun.camera.aspect = w / h
+    this.gun.camera.updateProjectionMatrix()
+  }
+
+  get pixels(): string { const c = this.renderer.domElement; return `${c.width} × ${c.height}` }
+
+  /** Turns this frame's game events into sparks, tracers and kick. */
+  react(world: World, tuning: Tuning): void {
+    const { events } = world, fx = this.effects
+    for (let i = 0; i < events.count; i++) {
+      const e = events.items[i]!
+      switch (e.type) {
+        case 'shot':
+          this.gun.fire(tuning)
+          this.muzzle.set(0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld)
+          fx.tracer(this.muzzle, e.x, e.y, e.z)
+          this.blast.position.copy(this.muzzle); this.blast.intensity = 26
+          this.shake = Math.min(1, this.shake + 0.16)
+          break
+        case 'hitWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 7, 3.2, 0.035, 0x4c5358); fx.mark(e.x, e.y, e.z, e.nx, e.ny, e.nz); break
+        case 'hitTarget': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.weak ? 12 : 6, 4.2, 0.045, e.weak ? 0xffffff : ACCENT); break
+        case 'kill':
+          fx.burst(e.x, e.y, e.z, e.nx * 0.8, 0.5, e.nz * 0.8, 46, 6.5, 0.12, ACCENT)
+          fx.burst(e.x, e.y + 0.5, e.z, 0, 0.6, 0, 14, 5, 0.09, 0xffffff)
+          this.shake = Math.min(1, this.shake + 0.3)
+          break
+        case 'land': this.dip = Math.min(0.16, e.value * 0.011); break
+        case 'dash': this.shake = Math.min(1, this.shake + 0.15); break
+      }
+    }
+  }
+
+  /** alpha: how far we are between the last two simulation steps (0..1). Yaw and pitch are always the newest mouse input. */
+  render(world: World, t: Tuning, alpha: number, dt: number, yaw: number, pitch: number, showGun: boolean, orbit?: number): void {
+    this.resize()
+    const { player: p, weapon: w } = world, cam = this.camera
+    const x = lerp(p.px, p.x, alpha), z = lerp(p.pz, p.z, alpha)
+    let y = lerp(p.py, p.y, alpha) + lerp(p.prevStepOffset, p.stepOffset, alpha) + PLAYER.eye
+
+    const speed = Math.hypot(p.vx, p.vz), walking = p.grounded && p.dashTimer <= 0 ? Math.min(1, speed / t.runSpeed) : 0
+    this.bobAmount += (walking - this.bobAmount) * (1 - Math.exp(-10 * dt))
+    const before = Math.floor(this.bobPhase / Math.PI)
+    this.bobPhase += dt * 11.5 * walking
+    this.footstep = Math.floor(this.bobPhase / Math.PI) !== before
+    const bx = Math.cos(this.bobPhase) * 0.022 * this.bobAmount * t.headBob
+    const by = -Math.abs(Math.sin(this.bobPhase)) * 0.045 * this.bobAmount * t.headBob
+    this.dip *= Math.exp(-11 * dt); this.shake *= Math.exp(-9 * dt)
+    y += by - this.dip
+    const side = p.vx * Math.cos(yaw) - p.vz * Math.sin(yaw)
+    this.tilt += (Math.max(-1.6, Math.min(1.6, side / t.runSpeed)) - this.tilt) * (1 - Math.exp(-9 * dt))
+    const s = this.shake * this.shake * t.screenShake * 0.03
+
+    if (orbit === undefined) {
+      cam.position.set(x + Math.cos(yaw) * bx, y, z - Math.sin(yaw) * bx)
+      cam.rotation.set(
+        pitch + lerp(w.prevPunchPitch, w.punchPitch, alpha),
+        yaw + lerp(w.prevPunchYaw, w.punchYaw, alpha),
+        -this.tilt * t.strafeTilt * RAD + (Math.random() - 0.5) * s, 'YXZ')
+    } else {
+      cam.position.set(Math.sin(orbit) * 15, 6.8 + Math.sin(orbit * 0.7), 15 + Math.cos(orbit) * 6)
+      cam.lookAt(-3, 1.6, -8)
+    }
+    // The slider is horizontal FOV on a 16:9 screen, the usual convention in shooters
+    const fov = 2 * Math.atan(Math.tan((t.fov * RAD) / 2) * (9 / 16)) / RAD
+    if (cam.fov !== fov || cam.userData.aspect !== cam.aspect) { cam.fov = fov; cam.userData.aspect = cam.aspect; cam.updateProjectionMatrix() }
+
+    this.blast.intensity *= Math.exp(-32 * dt)
+    this.updateTargets(world, alpha)
+    this.effects.update(dt)
+
+    const r = this.renderer
+    r.info.reset(); r.clear(); r.render(this.scene, cam)
+    if (showGun) {
+      const inv = dt > 0 ? 1 / dt : 0
+      const reload = w.reloading > 0 ? 1 - w.reloading / t.reloadTime + 0.001 : 0
+      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
+      r.clearDepth(); r.render(this.gun.scene, this.gun.camera)
+    }
+    this.lastYaw = yaw; this.lastPitch = pitch
+  }
+
+  private updateTargets(world: World, alpha: number): void {
+    const o = this.o, c = this.color
+    for (let i = 0; i < world.targets.length; i++) {
+      const t = world.targets[i]!, g = t.alive ? t.grow * (2 - t.grow) : 0
+      o.position.set(lerp(t.px, t.x, alpha), lerp(t.py, t.y, alpha), lerp(t.pz, t.z, alpha))
+      const turn = Math.atan2(Math.sin(t.yaw - t.pyaw), Math.cos(t.yaw - t.pyaw))
+      o.rotation.set(0, t.pyaw + turn * alpha, 0)
+      o.scale.set(g * (1 + t.flash * 0.1), g * (1 - t.flash * 0.06), g * (1 + t.flash * 0.1))
+      o.updateMatrix()
+      this.torsos.setMatrixAt(i, o.matrix); this.heads.setMatrixAt(i, o.matrix)
+      this.torsos.setColorAt(i, c.set(ACCENT).lerp(WHITE, t.flash * 0.8))
+      this.heads.setColorAt(i, c.set(0xfff3d6))
+      o.position.y = (t.floating ? 0 : o.position.y) + 0.03; o.scale.setScalar(g); o.updateMatrix()
+      this.blobs.setMatrixAt(i, o.matrix)
+    }
+    this.torsos.instanceMatrix.needsUpdate = this.heads.instanceMatrix.needsUpdate = this.blobs.instanceMatrix.needsUpdate = true
+    this.torsos.instanceColor!.needsUpdate = this.heads.instanceColor!.needsUpdate = true
+  }
+}
+const WHITE = new THREE.Color(1, 1, 1)

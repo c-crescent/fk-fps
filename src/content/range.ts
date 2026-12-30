@@ -1,0 +1,83 @@
+/** Stage 1 test room. Data only: axis-aligned boxes plus optional tilt for ramps. */
+export interface Box {
+  at: [x: number, y: number, z: number]   // centre
+  size: [x: number, y: number, z: number]
+  color: number
+  tiltX?: number                          // radians, for ramps running along z
+  only?: 'visible' | 'solid'              // default: both
+}
+export type TargetSpec =
+  | { kind: 'static'; at: [number, number, number] }
+  | { kind: 'rail'; at: [number, number, number]; to: [number, number, number]; speed: number; floating?: boolean }
+
+const FLOOR = 0xb9bcbd, WALL = 0xd9dad8, COVER = 0x60666b, CLIMB = 0x3f8f95, TRIM = 0x34383c
+
+const boxes: Box[] = [
+  { at: [0, -0.5, 0], size: [48, 1, 56], color: FLOOR },
+  { at: [0, 4, -28.5], size: [50, 9, 1], color: WALL },
+  { at: [0, 4, 28.5], size: [50, 9, 1], color: WALL },
+  { at: [-24.5, 4, 0], size: [1, 9, 56], color: WALL },
+  { at: [24.5, 4, 0], size: [1, 9, 56], color: WALL },
+  { at: [0, 0.2, -27.9], size: [48, 0.4, 0.2], color: TRIM },
+  { at: [0, 0.2, 27.9], size: [48, 0.4, 0.2], color: TRIM },
+  { at: [-23.9, 0.2, 0], size: [0.2, 0.4, 56], color: TRIM },
+  { at: [23.9, 0.2, 0], size: [0.2, 0.4, 56], color: TRIM },
+
+  // Left: ramp up to a long platform
+  { at: [-19, 1.5, -12], size: [10, 3, 20], color: CLIMB },
+  // Right: stairs up to a platform, with a bridge towards the middle
+  { at: [19, 1.5, -14], size: [10, 3, 16], color: CLIMB },
+  { at: [9, 2.75, -18], size: [10, 0.5, 3], color: CLIMB },
+  // Middle: high perch, only reachable with a double jump
+  { at: [0, 2.4, -18], size: [8, 4.8, 5], color: COVER },
+
+  // Cover
+  { at: [-7, 0.6, 2], size: [4, 1.2, 1.2], color: COVER },
+  { at: [7, 0.6, 2], size: [4, 1.2, 1.2], color: COVER },
+  { at: [0, 1.25, -5], size: [2, 2.5, 2], color: COVER },
+  { at: [-12, 1, 10], size: [2, 2, 2], color: COVER },
+  { at: [-10, 0.5, 10.5], size: [2, 1, 2], color: COVER },
+  { at: [12, 1, 10], size: [2, 2, 2], color: COVER },
+  { at: [12, 2.75, 10.2], size: [1.5, 1.5, 1.5], color: COVER },
+  // Pillars
+  ...[-10, 10].flatMap((x) => [-9, 17].map((z): Box => ({ at: [x, 4, z], size: [1.6, 8, 1.6], color: WALL }))),
+]
+
+// Roof beams: scenery only, they stripe the floor with shadow
+for (let z = -24; z <= 24; z += 8) boxes.push({ at: [0, 8.9, z], size: [50, 0.5, 0.7], color: WALL, only: 'visible' })
+
+/** Slab whose top surface rises from floor level at zLow to `rise` at zHigh (towards -z). */
+function ramp(x: number, width: number, zLow: number, zHigh: number, rise: number): Box {
+  const run = zLow - zHigh, angle = Math.atan2(rise, run), t = 0.4
+  return {
+    at: [x, rise / 2 - (t / 2) * Math.cos(angle), (zLow + zHigh) / 2 - (t / 2) * Math.sin(angle)],
+    size: [width, t, Math.hypot(run, rise)], color: CLIMB, tiltX: angle,
+  }
+}
+boxes.push(ramp(-19, 6, 6, -2, 3))
+
+// Stairs: ten 0.3 m steps meeting the right platform at z = -6. You walk on a hidden ramp, so steps never snag.
+for (let i = 0; i < 10; i++) {
+  const h = 0.3 * (i + 1)
+  boxes.push({ at: [19, h / 2, 1.125 - i * 0.75], size: [6, h, 0.75], color: CLIMB, only: 'visible' })
+}
+boxes.push({ ...ramp(19, 6, 1.875, -5.625, 3), only: 'solid' })
+boxes.push({ at: [19, 2.8, -5.8], size: [6, 0.4, 0.5], color: CLIMB, only: 'solid' })
+
+export const RANGE = {
+  boxes,
+  spawn: [0, 0.05, 20] as [number, number, number],
+  bounds: { x: 22, z: 26 },
+  targets: [
+    { kind: 'static', at: [-3.5, 0, 3] },
+    { kind: 'static', at: [4, 0, -8] },
+    { kind: 'static', at: [0, 4.8, -18] },
+    { kind: 'static', at: [-19, 3, -18] },
+    { kind: 'static', at: [19, 3, -10] },
+    { kind: 'static', at: [9, 3, -18] },
+    { kind: 'rail', at: [-14, 0, -24], to: [14, 0, -24], speed: 5 },
+    { kind: 'rail', at: [-9, 0, -1.5], to: [9, 0, -1.5], speed: 3.5 },
+    { kind: 'rail', at: [-16, 3, -4], to: [-16, 3, -20], speed: 4 },
+    { kind: 'rail', at: [-13, 5, -13], to: [13, 5, -13], speed: 7, floating: true },
+  ] satisfies TargetSpec[] as TargetSpec[],
+}

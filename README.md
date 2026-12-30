@@ -1,1 +1,23 @@
 # fk-fps
+
+A roguelike FPS in the browser. The design and roadmap are in [DESIGN.md](DESIGN.md).
+
+Stage 1 is a test room called Gray Room: movement, one gun, targets, a live tuning panel and a frame-rate stress test.
+TypeScript, Three.js, Rapier and Vite. No server and no network calls.
+
+    npm install
+    npm run dev            # play while developing
+    npm run build          # makes dist/index.html, a single file that also opens straight from disk
+    npm test               # game rules, collisions, replays, one minute of 30-bot chaos
+    npm run test:browser   # drives the built page with real input (needs Playwright and Chromium)
+
+| Folder | Contents |
+|---|---|
+| `src/content` | Room layout and every feel value (data only) |
+| `src/sim` | The game itself at 120 steps per second; no graphics or browser code |
+| `src/render` | Three.js scene, effects, gun |
+| `src/platform` | Input, sound, settings, frame timing |
+| `src/ui` | HUD, tuning panel, reports |
+
+To make tuned values permanent, use **Copy values** in the tuning panel and update `src/content/tuning.ts`.
+Sounds and models are generated in code. The Saira Condensed font is under the SIL Open Font License.

@@ -1,0 +1,25 @@
+export type EventType =
+  | 'shot' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'airjump' | 'land' | 'dash'
+  | 'hitWall' | 'hitTarget' | 'kill' | 'respawn'
+
+/** One reusable record. Meaning of the fields depends on the type. */
+export interface SimEvent {
+  type: EventType
+  x: number; y: number; z: number
+  nx: number; ny: number; nz: number
+  value: number
+  weak: boolean
+}
+
+/** Things that happened this frame, read by graphics, sound and HUD. Records are reused to avoid garbage. */
+export class EventQueue {
+  readonly items: SimEvent[] = []
+  count = 0
+  push(type: EventType, x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0, value = 0, weak = false): void {
+    let e = this.items[this.count]
+    if (!e) this.items[this.count] = e = { type, x, y, z, nx, ny, nz, value, weak }
+    else { e.type = type; e.x = x; e.y = y; e.z = z; e.nx = nx; e.ny = ny; e.nz = nz; e.value = value; e.weak = weak }
+    this.count++
+  }
+  clear(): void { this.count = 0 }
+}

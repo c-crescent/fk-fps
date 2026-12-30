@@ -1,0 +1,54 @@
+# Design
+
+**You fight through rooms of machines by reading their attacks and answering with movement.**
+The feeling to aim for is flow. The part that must be excellent is the enemies.
+
+Single player, desktop browser first, offline desktop package later. No mobile.
+
+## Fixed rules
+- Enemies can always be hurt. Weak points never open or close, and there is no bonus damage for timing.
+- Every attack has a warning you can see and hear, and every kit can dodge it.
+- Attacks take turns: a few small machines at once, one major attack from a big machine at a time.
+- Every kill restores health, however you get it.
+- Guns have magazines and reloads. Reserve ammo is infinite and there are no ammo pickups.
+- Everyone has a double jump and a quick melee attack.
+
+## A run
+1. Pick a kit.
+2. Clear 6-8 rooms, choosing 1 of 3 upgrades after each.
+3. Beat the boss, which wins the run.
+4. Stop, or loop with the same build through harder rooms until death.
+
+Death unlocks new kits and upgrades for later runs, never permanent power.
+Loops get harder through more machines, tighter timing and nastier combinations, not extra enemy health.
+
+## Kits
+Balanced by time to kill, magazine and reload, cooldown and duration.
+
+| Kit | Weapon | Movement | Special |
+|---|---|---|---|
+| 1 | Rifle | Dash Jump | Grenade |
+| 2 | Revolver | Dodge Roll | Brief dual wielding |
+| 3 | Shotgun | Short Blink | Damage resistance and life steal |
+
+Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack.
+
+## Machines
+| Machine | Job | Attack | Weak point |
+|---|---|---|---|
+| Scrapper | Buffer and pressure | Small wind-up, then a short melee lunge. Easy to kite | Head |
+| Gunner | Makes you strafe | Winds up, then fires a fast but dodgeable projectile | Head |
+| Stomper | Makes you jump | Ground shockwaves | Core on the front |
+| Ram | Makes you sidestep | Straight charge | Engine on the back |
+| Mortar | Makes you relocate | Shells marked floor | Ammo drum on top |
+
+## Stages
+| Stage | Contents | Move on when |
+|---|---|---|
+| 1. Feel | Room, movement, rifle, tuning panel, stress test | Moving and shooting is fun by itself |
+| 2. Combat | Health and melee, Scrappers; then Gunners; Stomper; Ram and Mortar | One room is worth replaying |
+| 3. Run loop | Room order, kits, upgrades, death and restart | You want one more run |
+| 4. Content | 6-8 rooms, all kits, more upgrades, boss | A full run works start to finish |
+| 5. Polish and ship | Art, sound, music, menus, saves, desktop package | Stable on Windows, Mac and Linux |
+
+Frame rate targets: 144 fps on a laptop RTX 4070-class GPU, 60 fps on an M2 MacBook Air.

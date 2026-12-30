@@ -1,0 +1,74 @@
+import type { Command } from '../sim/command'
+import type { Settings } from './settings'
+
+const COUNT_TO_RAD = (0.022 * Math.PI) / 180   // same scale as Counter-Strike and other Source games
+const MAX_PITCH = (89 * Math.PI) / 180
+
+export class Input {
+  yaw = 0
+  pitch = 0
+  /** True when the browser gives raw mouse movement without system acceleration. */
+  raw = false
+  onLockChange: (locked: boolean) => void = () => {}
+  private readonly held = new Set<string>()
+  private fire = false
+  private jump = false; private dash = false; private reload = false
+
+  constructor(private element: HTMLElement, settings: Settings) {
+    document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
+    document.addEventListener('mousemove', (e) => {
+      if (!this.locked) return
+      const k = settings.sensitivity * COUNT_TO_RAD
+      this.yaw -= e.movementX * k
+      this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - e.movementY * k))
+    })
+    document.addEventListener('mousedown', (e) => {
+      if (!this.locked) return
+      if (e.button === 0) this.fire = true
+      if (e.button === 2) this.dash = true
+    })
+    document.addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false })
+    document.addEventListener('contextmenu', (e) => { if (this.locked) e.preventDefault() })
+    window.addEventListener('blur', () => this.release())
+    document.addEventListener('keydown', (e) => {
+      if (!this.locked) return
+      if (!e.metaKey && !e.ctrlKey) e.preventDefault()
+      if (e.repeat) return
+      this.held.add(e.code)
+      if (e.code === 'Space') this.jump = true
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.dash = true
+      if (e.code === 'KeyR') this.reload = true
+    })
+    document.addEventListener('keyup', (e) => { this.held.delete(e.code) })
+  }
+
+  get locked(): boolean { return document.pointerLockElement === this.element }
+
+  /** Must be called from a click. Prefers raw mouse input and falls back where it is unsupported. */
+  async lock(): Promise<boolean> {
+    const ask = async (options?: { unadjustedMovement: boolean }) => {
+      await (this.element.requestPointerLock as (o?: object) => Promise<void> | void).call(this.element, options)
+    }
+    try { await ask({ unadjustedMovement: true }); this.raw = true } catch {
+      this.raw = false
+      try { await ask() } catch { return false }
+    }
+    return true
+  }
+  unlock(): void { if (this.locked) document.exitPointerLock() }
+
+  private release(): void { this.held.clear(); this.fire = this.jump = this.dash = this.reload = false }
+  private axis(plus: string, plus2: string, minus: string, minus2: string): number {
+    const h = this.held
+    return +(h.has(plus) || h.has(plus2)) - +(h.has(minus) || h.has(minus2))
+  }
+
+  /** Fills the command for the next simulation step and consumes one-off presses. */
+  read(cmd: Command): void {
+    cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
+    cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
+    cmd.yaw = this.yaw; cmd.pitch = this.pitch
+    cmd.fire = this.fire; cmd.jump = this.jump; cmd.dash = this.dash; cmd.reload = this.reload
+    this.jump = this.dash = this.reload = false
+  }
+}

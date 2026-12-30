@@ -1,0 +1,228 @@
+import './ui/style.css'
+import { Sound } from './platform/audio'
+import { Input } from './platform/input'
+import { detectRefresh, FrameLog } from './platform/perf'
+import { load, PRESETS, save } from './platform/settings'
+import { View } from './render/view'
+import { autopilot } from './sim/autopilot'
+import { newCommand } from './sim/command'
+import { DT, initPhysics } from './sim/physics'
+import { World } from './sim/world'
+import { $ } from './ui/dom'
+import { Hud } from './ui/hud'
+import { PerfOverlay } from './ui/perf-overlay'
+import { showReport } from './ui/report'
+import { buildTuningPanel } from './ui/tuning-panel'
+
+type Mode = 'menu' | 'play' | 'tuning' | 'bench'
+const MAX_STEPS = 12   // after a long stall, slow down briefly rather than freeze trying to catch up
+
+async function start(): Promise<void> {
+  const status = $('status'), canvas = $<HTMLCanvasElement>('game')
+  const { settings, tuning } = load()
+  const persist = () => save({ settings, tuning })
+
+  const hz = await detectRefresh()
+  await Promise.all([initPhysics(), document.fonts.load('700 200px "Saira Condensed"').catch(() => {})])
+
+  let view: View
+  try { view = new View(canvas, settings) } catch (e) {
+    console.error(e)
+    status.textContent = 'This browser could not start WebGL. Turn on hardware acceleration in its settings and reload.'
+    status.className = 'bad'
+    return
+  }
+  const input = new Input(canvas, settings), sound = new Sound(), hud = new Hud()
+  sound.setVolume(settings.volume)
+  const recent = new FrameLog(480), overlay = new PerfOverlay(recent, hz)
+  const cmd = newCommand()
+
+  let mode: Mode = 'menu'
+  let world = new World(tuning, { seed: 1 }), fresh = true
+  view.attach(world)
+  let bench: { log: FrameLog; until: number; minutes: number; elapsed: number; tick: number } | null = null
+  let acc = 0, last = 0, skip = 2, orbit = 0.4
+
+  const newWorld = (options: ConstructorParameters<typeof World>[1]) => {
+    world.dispose(); world = new World(tuning, options); view.attach(world); acc = 0
+  }
+  const setMode = (m: Mode) => {
+    mode = m; skip = 2
+    $('menu').hidden = m !== 'menu'; $('tuning').hidden = m !== 'tuning'; $('benchbar').hidden = m !== 'bench'
+    $('hud').hidden = m !== 'play' && m !== 'tuning'
+    document.body.classList.toggle('in-menu', m === 'menu'); document.body.classList.toggle('in-tuning', m === 'tuning')
+    if (m === 'menu') $('play').textContent = fresh ? 'Play' : 'Continue'
+  }
+
+  const play = async () => {
+    sound.start()
+    if (await input.lock()) {
+      if (fresh) { fresh = false; newWorld({ seed: Date.now() }); input.yaw = input.pitch = 0 }
+      $('i-raw').textContent = input.raw ? 'Raw, no acceleration' : 'Uses your system’s mouse acceleration'
+    } else {
+      setMode('menu')
+      status.textContent = 'The browser did not hand over the mouse. Wait a second and click again.'
+      status.className = 'bad'
+    }
+  }
+  input.onLockChange = (locked) => {
+    if (locked) { status.textContent = 'Paused'; status.className = ''; setMode('play') }
+    else if (mode === 'play') setMode('menu')
+  }
+  $('play').addEventListener('click', () => void play())
+  canvas.addEventListener('click', () => { if (mode === 'tuning') void play() })
+  const openTuning = () => { setMode('tuning'); input.unlock() }
+  $('open-tuning').addEventListener('click', openTuning)
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey) return
+    if (mode === 'play' && e.code === 'KeyT') openTuning()
+    else if (mode === 'tuning' && e.code === 'Escape') setMode('menu')
+    else if (e.code === 'KeyF' && (mode === 'play' || mode === 'bench')) overlay.toggle()
+    else if (mode === 'bench' && e.code === 'Escape') endBench('Stopped early')
+  })
+  buildTuningPanel(tuning, persist, () => setMode('menu'))
+
+  // Stress test
+  const endBench = (interrupted = '') => {
+    if (!bench) return
+    const b = bench; bench = null
+    // If startup misread the display, trust the faster rate we actually reached
+    const reached = b.log.summary(hz).avg, rate = reached > hz * 1.1 ? Math.round(reached) : hz
+    showReport(b.log, { hz: rate, minutes: +(b.elapsed / 60).toFixed(1), gpu: view.gpu, pixels: view.pixels, interrupted,
+      settings: `resolution ${Math.round(settings.resolution * 100)}%, ${settings.shadows} shadows, ${settings.effects} effects` })
+    fresh = true
+    newWorld({ seed: 1 }); setMode('menu')
+    status.textContent = 'Ready'
+  }
+  const startBench = (minutes: number) => {
+    sound.start()
+    newWorld({ seed: 7, bots: 30, endlessAmmo: true })
+    bench = { log: new FrameLog(Math.ceil(minutes * 60 * hz * 1.1)), until: minutes * 60, minutes, elapsed: -1.5, tick: 0 }
+    Object.assign(cmd, IDLE)
+    setMode('bench')
+  }
+  for (const b of $('bench-buttons').querySelectorAll('button')) b.addEventListener('click', () => startBench(Number(b.dataset.min)))
+  $('bench-stop').addEventListener('click', () => endBench('Stopped early'))
+  document.addEventListener('visibilitychange', () => { skip = 2; if (document.hidden) endBench('The window was hidden, so the browser paused it') })
+
+  // Settings
+  const bindRange = (id: string, out: string, key: 'sensitivity' | 'volume' | 'resolution', text: (v: number) => string, apply = () => {}) => {
+    const el = $<HTMLInputElement>(id)
+    const show = () => { el.value = String(settings[key]); $(out).textContent = text(settings[key]) }
+    el.addEventListener('input', () => { settings[key] = Number(el.value); show(); apply(); persist(); showPreset() })
+    return show
+  }
+  const pct = (v: number) => `${Math.round(v * 100)}%`, applyView = () => view.applySettings()
+  const shows = [
+    bindRange('s-sens', 'o-sens', 'sensitivity', (v) => v.toFixed(2)),
+    bindRange('s-vol', 'o-vol', 'volume', pct, () => sound.setVolume(settings.volume)),
+    bindRange('s-res', 'o-res', 'resolution', pct, applyView),
+  ]
+  const shadow = $<HTMLInputElement>('s-shadow'), fx = $<HTMLInputElement>('s-fx')
+  const presetButtons = [...$('presets').querySelectorAll('button')]
+  const showPreset = () => {
+    for (const b of presetButtons) {
+      const p = PRESETS[b.dataset.preset as keyof typeof PRESETS]
+      b.setAttribute('aria-pressed', String(p.resolution === settings.resolution && p.shadows === settings.shadows && p.effects === settings.effects))
+    }
+  }
+  const showSettings = () => { shows.forEach((s) => s()); shadow.checked = settings.shadows === 'live'; fx.checked = settings.effects === 'full'; showPreset() }
+  shadow.addEventListener('change', () => { settings.shadows = shadow.checked ? 'live' : 'baked'; applyView(); persist(); showPreset() })
+  fx.addEventListener('change', () => { settings.effects = fx.checked ? 'full' : 'reduced'; applyView(); persist(); showPreset() })
+  for (const b of presetButtons) b.addEventListener('click', () => {
+    Object.assign(settings, PRESETS[b.dataset.preset as keyof typeof PRESETS]); applyView(); persist(); showSettings()
+  })
+  showSettings()
+
+  const integrated = /Intel|UHD|Iris|Radeon\(TM\) (Graphics|\d+M)|SwiftShader|Basic Render/i.test(view.gpu) && !/Arc|RTX|GTX/i.test(view.gpu)
+  $('i-hz').textContent = `${hz} Hz`
+  $('i-gpu').textContent = view.gpu + (integrated ? '. This looks like the slower built-in graphics: set your browser to High performance in Windows graphics settings.' : '')
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); endBench('The graphics driver reset'); input.unlock(); setMode('menu')
+    status.textContent = 'The graphics driver reset. Reload the page to continue.'; status.className = 'bad'
+  })
+
+  const hear = () => {
+    const { events, player } = world, quiet = mode === 'bench' ? 0.35 : 1
+    for (let i = 0; i < events.count; i++) {
+      const e = events.items[i]!
+      const dx = e.x - player.x, dz = e.z - player.z, dist = Math.hypot(dx, dz) || 1
+      const yaw = mode === 'bench' ? cmd.yaw : input.yaw
+      const pan = Math.max(-0.8, Math.min(0.8, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dist)), near = 1 / (1 + dist * 0.06)
+      switch (e.type) {
+        case 'shot': sound.play('shot', 0.55 * quiet); break
+        case 'hitWall': sound.play('wall', 0.5 * near * quiet, pan); break
+        case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
+        case 'kill': sound.play('kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
+        case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
+        case 'jump': case 'airjump': sound.play('jump', 0.5 * quiet, 0, 0.15); break
+        case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
+      }
+    }
+  }
+
+  const frame = (now: number) => {
+    requestAnimationFrame(frame)
+    const begun = performance.now()
+    const gap = last ? now - last : 1000 / hz
+    last = now
+    const dt = Math.min(gap / 1000, 0.1)
+
+    const moving = mode !== 'tuning' && !(mode === 'menu' && !fresh)
+    if (moving) {
+      acc += dt
+      let steps = 0
+      while (acc >= DT) {
+        if (++steps > MAX_STEPS) { acc = 0; break }
+        acc -= DT
+        if (mode === 'play') input.read(cmd)
+        else if (bench) autopilot(bench.tick++, cmd, world.player.x, world.player.z)
+        else Object.assign(cmd, IDLE)
+        world.step(cmd)
+      }
+    }
+    if (bench) {
+      bench.elapsed += dt
+      // Extra explosions on top of the gunfire: a fight busier than any planned room
+      if (Math.floor(bench.elapsed * 5) !== Math.floor((bench.elapsed - dt) * 5)) {
+        const t = world.targets[Math.floor(Math.random() * world.targets.length)]!
+        view.effects.burst(t.x, t.y + 1, t.z, 0, 0.6, 0, 60, 6, 0.12, 0xff4a1c)
+      }
+    }
+    if (moving) { view.react(world, tuning); hear(); world.events.clear() }
+
+    const inMenuScene = mode === 'menu' && fresh
+    if (inMenuScene) orbit += dt * 0.06
+    const live = mode === 'play'
+    view.render(world, tuning, acc / DT, moving ? dt : 0, live || !bench ? input.yaw : cmd.yaw, live || !bench ? input.pitch : cmd.pitch,
+      !inMenuScene, inMenuScene ? orbit : undefined)
+    if (view.footstep && live) sound.play('step', 0.35, 0, 0.12)
+    if (mode === 'play' || mode === 'tuning') hud.update(world, tuning, dt)
+
+    const work = performance.now() - begun
+    if (skip > 0) skip--
+    else {
+      recent.add(gap, work)
+      if (bench && bench.elapsed > 0) bench.log.add(gap, work)
+    }
+    if (mode === 'play' || mode === 'bench') overlay.update(dt, view.renderer.info.render.calls, view.pixels)
+    if (bench) {
+      const left = Math.max(0, Math.ceil(bench.until - bench.elapsed)), text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+      if ($('bench-left').textContent !== text) $('bench-left').textContent = text
+      if (bench.elapsed >= bench.until) endBench()
+    }
+  }
+
+  if ('__test' in window) Object.assign(window, { __game: { get world() { return world }, get mode() { return mode }, input, view, tuning, startBench, recent } })
+  setMode('menu')
+  status.textContent = 'Ready'
+  for (const b of document.querySelectorAll('button:disabled')) (b as HTMLButtonElement).disabled = false
+  requestAnimationFrame(frame)
+}
+const IDLE = newCommand()
+
+start().catch((e: unknown) => {
+  console.error(e)
+  $('status').textContent = `Could not start: ${e instanceof Error ? e.message : String(e)}`
+  $('status').className = 'bad'
+})

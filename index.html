@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gray Room</title>
+<meta name="claude:search" content="A first-person shooter test range that runs in the browser with mouse and keyboard. Run, double jump, dash and shoot moving orange targets in a bright gray-box room, tune how movement and the gun feel with live sliders, and run a frame-rate stress test with 30 moving bots.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hitmark"><i></i><i></i><i></i><i></i></div>
+  <div id="reloadbar"><b></b></div>
+  <div id="score"><span><b id="kills">0</b> destroyed</span><span><b id="accuracy">–</b> accuracy</span><span><b id="weak">0</b> weak-point hits</span></div>
+  <div id="ammo"><b id="rounds">30</b><span id="magsize">/ 30</span></div>
+  <div id="dash"><span>Dash</span><div><b></b></div></div>
+  <div id="keys"><kbd>T</kbd> tune feel <kbd>F</kbd> frame stats <kbd>Esc</kbd> menu</div>
+</div>
+
+<div id="perf">
+  <div><b id="fps">–</b> fps</div>
+  <canvas id="graph" width="240" height="48"></canvas>
+  <dl><dt>1% low</dt><dd id="p-low">–</dd><dt>CPU per frame</dt><dd id="p-work">–</dd><dt>Draw calls</dt><dd id="p-calls">–</dd><dt>Drawing at</dt><dd id="p-size">–</dd></dl>
+</div>
+
+<div id="benchbar" hidden><b id="bench-left"></b><span id="bench-note">Stress test running. Leave this window in front.</span><button id="bench-stop">Stop</button></div>
+
+<main id="menu">
+  <section id="lead">
+    <h1>Gray Room</h1>
+    <p id="status">Loading physics…</p>
+    <button id="play" class="big" disabled>Play</button>
+    <button id="open-tuning">Tune feel</button>
+    <h2>Controls</h2>
+    <dl class="keys">
+      <dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, left button fires</dd>
+      <dt>Space</dt><dd>Jump, again in the air</dd><dt>Shift or right mouse</dt><dd>Dash</dd>
+      <dt>R</dt><dd>Reload</dd><dt>T</dt><dd>Tune feel</dd><dt>F</dt><dd>Show or hide frame stats</dd>
+    </dl>
+  </section>
+  <section id="side">
+    <h2>Stress test</h2>
+    <p>30 moving bots, constant gunfire and explosions. Run it on both computers, then copy the result.</p>
+    <div class="row" id="bench-buttons">
+      <button data-min="1" disabled>1 min</button><button data-min="10" disabled>10 min</button><button data-min="20" disabled>20 min</button>
+    </div>
+    <h2>Settings</h2>
+    <div class="row" id="presets"><button data-preset="high">High (Windows)</button><button data-preset="balanced">Balanced (Mac)</button></div>
+    <label for="s-sens">Mouse sensitivity <output id="o-sens"></output></label><input id="s-sens" type="range" min="0.1" max="8" step="0.05">
+    <label for="s-vol">Volume <output id="o-vol"></output></label><input id="s-vol" type="range" min="0" max="1" step="0.05">
+    <label for="s-res">Resolution <output id="o-res"></output></label><input id="s-res" type="range" min="0.4" max="1" step="0.05">
+    <label class="check"><input id="s-shadow" type="checkbox"> Moving shadows</label>
+    <label class="check"><input id="s-fx" type="checkbox"> Full effects</label>
+    <dl id="system"><dt>Display</dt><dd id="i-hz">–</dd><dt>Graphics</dt><dd id="i-gpu">–</dd><dt>Mouse input</dt><dd id="i-raw">Checked when you press Play</dd></dl>
+  </section>
+</main>
+
+<aside id="tuning" hidden>
+  <header><h2>Tune feel</h2><p>Click the game to try your changes. Orange values differ from the defaults.</p></header>
+  <div id="fields"></div>
+  <footer><button id="t-copy">Copy values</button><button id="t-reset">Reset all</button><button id="t-close">Menu</button></footer>
+</aside>
+
+<div id="report" hidden role="dialog" aria-labelledby="r-title">
+  <div>
+    <h2 id="r-title"></h2><p id="r-sub"></p>
+    <dl id="r-list"></dl>
+    <h3>Average fps over time</h3><div id="r-bars"></div>
+    <footer><button id="r-copy" class="big">Copy result</button><button id="r-close">Close</button></footer>
+  </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
