@@ -107,6 +107,34 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
     ] },
   ],
 }
+/** Deadeye's trees. An empty one is designed but not built yet. */
+export const DEADEYE_TREES: typeof TREES = {
+  weapon: [
+    { id: 'sniper', title: 'Sniper', text: 'Hold the right mouse button to look through a scope. Much more damage per shot, but slower, and inaccurate without the scope.', next: [
+      { id: 'sniperCharge', title: 'Charged Shot', text: 'Damage grows while you stay zoomed in, up to 2.5 times. Every shot starts it over.' },
+      { id: 'sniperQuick', title: 'Quick Scope', text: 'Zooms in much faster, and reloads much faster after a zoomed shot.' },
+      { id: 'sniperHip', title: 'Combat Rifle', text: 'Shots without the scope become far more accurate.' },
+    ] },
+    { id: 'fanning', title: 'Fanning', text: 'Right mouse button: fires every bullet left at once, in a cone.', next: [
+      { id: 'fanSteady', title: 'Steady Hand', text: 'No cone: fanned bullets follow each other, and the gun climbs straight up. Pull down to hold it on target.' },
+      { id: 'fanRicochet', title: 'Ricochet', text: 'Fanned bullets bounce once, off machines and walls, towards another machine.' },
+      { id: 'fanTight', title: 'Tight Cone', text: 'A far narrower cone, but fanned bullets cannot hit weak points.' },
+    ] },
+    { id: 'golden', title: 'Golden Bullet', text: 'One bullet in every cylinder does 3.5 times the damage. You do not know which.', next: [
+      { id: 'goldSilver', title: 'Silver Bullet', text: 'The bullet after the golden one turns silver, for 2.5 times the damage. The golden one is never the last.' },
+      { id: 'goldWeak', title: 'Golden Weak Point', text: 'The golden bullet does twice as much again to weak points.' },
+      { id: 'goldChain', title: 'Chain', text: 'The golden bullet jumps on to another machine near the one it hits.' },
+    ] },
+  ],
+  special: [], movement: [],
+}
+/** Damage values are multiples of the revolver's damage; spreads and angles are in degrees. */
+export const REVOLVER = {
+  sniperDamage: 2.4, sniperRate: 0.5, hipSpread: 4.5, combatSpread: 0.8, zoom: 2.5, zoomTime: 0.28, quickZoomTime: 0.1, quickReload: 0.55,
+  chargeTime: 1.6, chargeDamage: 2.5,
+  fanCone: 6, tightCone: 1.5, fanGap: 0.065, fanClimb: 1.5, ricochetReach: 25, ricochetDamage: 0.6,
+  gold: 3.5, silver: 2.5, goldWeak: 2, chainReach: 16, chainDamage: 0.75,
+}
 /** Damage values are multiples of the rifle's damage, so weapon damage upgrades keep counting. */
 export const RIFLE = {
   railHits: 20, railDamage: 10, railLeast: 0.2, forks: 3, forkReach: 16, forkDamage: 0.6, bounceReach: 30,

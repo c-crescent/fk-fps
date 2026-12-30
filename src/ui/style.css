@@ -42,6 +42,11 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 #hitmark i:nth-child(1) { transform: rotate(45deg) translateX(15px); } #hitmark i:nth-child(2) { transform: rotate(135deg) translateX(15px); }
 #hitmark i:nth-child(3) { transform: rotate(225deg) translateX(15px); } #hitmark i:nth-child(4) { transform: rotate(315deg) translateX(15px); }
 #hitmark { opacity: 0; } #hitmark.weak i { background: #ffd23d; } #hitmark.kill i { background: var(--hot); }
+/* The rim stays see-through, so machines beside you are not hidden */
+#scope { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at center, transparent 35.6vh, rgba(20,24,26,.95) 36vh, rgba(20,24,26,.95) 37vh, rgba(20,24,26,.5) 37.4vh); }
+#scope i { position: absolute; background: rgba(20,24,26,.75); } #scope i:first-child { left: calc(50% - 36vh); width: 72vh; height: 1px; top: 50%; } #scope i:nth-child(2) { top: calc(50% - 36vh); height: 72vh; width: 1px; left: 50%; }
+#scope div { position: absolute; left: calc(50% - 60px); top: calc(50% + 60px); width: 120px; height: 6px; background: rgba(28,32,35,.45); } #scope b { display: block; height: 100%; background: #fff; transform-origin: 0 50%; } #scope div.full b { background: var(--hot); }
+#ammo.silver b { color: #fff; text-shadow: 0 0 3px #4d5a63, 0 0 3px #4d5a63, 0 0 10px #4d5a63; }
 #reloadbar { position: absolute; left: calc(50% - 40px); top: calc(50% + 34px); width: 80px; height: 5px; background: rgba(28,32,35,.45); visibility: hidden; }
 #reloadbar b, #dash b, #special b, #alt b { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
 #score, #ammo, #dash, #keys, #perf, #special, #alt { background: rgba(243,244,243,.86); }

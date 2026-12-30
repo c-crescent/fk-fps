@@ -21,13 +21,13 @@ export interface Field {
   wound(t: Foe, amount: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dx: number, dy: number, dz: number, weak: boolean): void
   blast(x: number, y: number, z: number, radius: number, damage: number, skip?: Foe): void
 }
-interface Hit { x: number; y: number; z: number; nx: number; ny: number; nz: number; d: number; foe: Foe | null; weak: boolean; solid: boolean }
+export interface Hit { x: number; y: number; z: number; nx: number; ny: number; nz: number; d: number; foe: Foe | null; weak: boolean; solid: boolean }
 export interface Round { on: boolean; x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; life: number }
 
 const centre = (f: Foe): number => ('kind' in f ? f.centerY : f.y + 0.9)
 const RANGE = 120
 
-/** Vector's rifle and everything its upgrade tree can turn it into. */
+/** Vector's rifle and everything its upgrade tree can turn it into. Deadeye's revolver builds on it. */
 export class Rifle {
   /** Railgun charge, 0 to 1. */
   charge = 0
@@ -39,15 +39,15 @@ export class Rifle {
   /** Machines locked on to right now; `open` tells whether you can see them. */
   readonly marks: { foe: Foe; open: boolean }[] = []
   readonly rounds: Round[] = Array.from({ length: 16 }, () => ({ on: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, life: 0 }))
-  private nodes = new Set<string>()
+  protected nodes = new Set<string>()
   private tick = 0
   private turretGap = 0
   private turretAt: Foe | null = null
 
-  constructor(private f: Field) {}
+  constructor(protected f: Field) {}
 
   /** Call whenever the build changes. */
-  configure(build: Build): void {
+  configure(build: Build, _t: Tuning): void {
     this.nodes = new Set(build.path('weapon'))
     const w = this.f.weapon, n = this.nodes
     w.burst = n.has('burst') && !n.has('burstLauncher') ? 3 : 0
@@ -91,19 +91,22 @@ export class Rifle {
     else if (this.tick % 4 === 0) this.findMarks(cmd)
   }
 
-  /** One pull of the normal trigger. */
-  fire(cmd: Command, t: Tuning): void {
-    const { player: p, weapon, events, rng, stats } = this.f, n = this.nodes
-    const pitch = cmd.pitch + weapon.punchPitch, yaw = cmd.yaw + weapon.punchYaw
+  /** Where a shot goes: the reticle, moved by recoil and by chance within a cone. */
+  protected aim(cmd: Command, degrees: number): { dx: number; dy: number; dz: number } {
+    const { weapon, rng } = this.f, pitch = cmd.pitch + weapon.punchPitch, yaw = cmd.yaw + weapon.punchYaw
     const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw)
     // Random point in the spread cone, using the camera's right and up vectors
-    const r = Math.tan((weapon.spreadDegrees(t) * Math.PI) / 180) * Math.sqrt(rng.next())
+    const r = Math.tan((degrees * Math.PI) / 180) * Math.sqrt(rng.next())
     const a = rng.next() * Math.PI * 2
     const u = Math.cos(a) * r, v = Math.sin(a) * r
-    let dx = -sy * cp + cy * u + sy * sp * v
-    let dy = sp + cp * v
-    let dz = -cy * cp - sy * u + cy * sp * v
-    const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l
+    const dx = -sy * cp + cy * u + sy * sp * v, dy = sp + cp * v, dz = -cy * cp - sy * u + cy * sp * v, l = Math.hypot(dx, dy, dz)
+    return { dx: dx / l, dy: dy / l, dz: dz / l }
+  }
+
+  /** One pull of the normal trigger. */
+  fire(cmd: Command, t: Tuning): void {
+    const { player: p, weapon, events, stats } = this.f, n = this.nodes
+    const { dx, dy, dz } = this.aim(cmd, weapon.spreadDegrees(t))
     const ox = p.x, oy = p.y + PLAYER.eye, oz = p.z
     stats.shots++
     weapon.kick(t)
@@ -135,7 +138,7 @@ export class Rifle {
     this.f.blast(x, y, z, radius, damage, skip)
   }
 
-  private trace(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, skip?: ReadonlySet<Foe>): Hit {
+  protected trace(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, skip?: ReadonlySet<Foe>): Hit {
     const hit = this.f.physics.castThrough(ox, oy, oz, dx, dy, dz, RANGE, skip && ((c) => { const s = this.f.struckBy(c); return !s || !skip.has(s.target) }))
     const d = hit ? hit.timeOfImpact : RANGE, s = hit ? this.f.struckBy(hit.collider.handle) : undefined
     return { x: ox + dx * d, y: oy + dy * d, z: oz + dz * d, nx: hit?.normal.x ?? 0, ny: hit?.normal.y ?? 0, nz: hit?.normal.z ?? 0, d, foe: s?.target ?? null, weak: s?.weak ?? false, solid: !!hit }
@@ -166,11 +169,15 @@ export class Rifle {
       const near = this.around(h, h.foe, RIFLE.forkReach).filter((c) => c.dx * dx + c.dy * dy + c.dz * dz > 0.2).slice(0, RIFLE.forks)
       for (const c of near) this.leap(h, c, h.foe, (g) => hurt(g, c.dx, c.dy, c.dz, RIFLE.forkDamage))
     } else if (n.has('railBounce') && h.solid) {
-      const into = 2 * (dx * h.nx + dy * h.ny + dz * h.nz), rx = dx - into * h.nx, ry = dy - into * h.ny, rz = dz - into * h.nz
-      // Bends towards a machine near its new path; off a machine it finds the closest one in sight
-      const c = this.around(h, h.foe, RIFLE.bounceReach).find((q) => h.foe || q.dx * rx + q.dy * ry + q.dz * rz > 0.8) ?? { dx: rx, dy: ry, dz: rz }
+      const c = this.bounceWay(h, dx, dy, dz, RIFLE.bounceReach)
       this.leap(h, c, h.foe, (g) => hurt(g, c.dx, c.dy, c.dz))
     }
+  }
+  /** Where a shot goes after bouncing off what it hit. */
+  protected bounceWay(h: Hit, dx: number, dy: number, dz: number, reach: number): { dx: number; dy: number; dz: number } {
+    const into = 2 * (dx * h.nx + dy * h.ny + dz * h.nz), rx = dx - into * h.nx, ry = dy - into * h.ny, rz = dz - into * h.nz
+    // Bends towards a machine near its new path; off a machine it finds the closest one in sight
+    return this.around(h, h.foe, reach).find((q) => h.foe || q.dx * rx + q.dy * ry + q.dz * rz > 0.8) ?? { dx: rx, dy: ry, dz: rz }
   }
   private beam(h: Hit, dx: number, dy: number, dz: number, first: boolean): void {
     this.f.events.push('rail', h.x, h.y, h.z, dx, dy, dz, h.d, first)
@@ -183,7 +190,7 @@ export class Rifle {
     if (g.foe) land(g)
   }
   /** Machines in sight of a point, closest first, with the direction to each. */
-  private around(h: Hit, except: Foe | null, reach: number): { foe: Foe; d: number; dx: number; dy: number; dz: number }[] {
+  protected around(h: Hit, except: Foe | null, reach: number): { foe: Foe; d: number; dx: number; dy: number; dz: number }[] {
     const x = h.x + h.nx * 0.05, y = h.y + h.ny * 0.05, z = h.z + h.nz * 0.05
     return this.f.foes.filter((m) => m.alive && m !== except).map((foe) => {
       const dx = foe.x - x, dy = centre(foe) - y, dz = foe.z - z, d = Math.hypot(dx, dy, dz) || 1

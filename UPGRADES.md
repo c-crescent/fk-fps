@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Deadeye is playable with its starting kit. Not built yet: Deadeye's upgrade trees and everything for Reaver. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Deadeye is playable. Deadeye's Revolver tree is built too. Not built yet: Deadeye's Dodge Roll and Dual Wield trees, and everything for Reaver. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A cycle is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before each boss.
@@ -10,7 +10,7 @@ Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility
 ## Classes
 Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
 - **Vector**: starts with the Rifle, Dash and Grenade.
-- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Until its trees are built, its Weapon, Special and Movement cards offer plain improvements.
+- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Until those trees are built, its Special and Movement cards offer plain improvements.
 - **Reaver**: the Shotgun class.
 
 ## Weapon upgrades
@@ -39,7 +39,7 @@ Notes
 - Numbers are in `RIFLE` in `src/content/upgrades.ts`. Damage is a multiple of the rifle's damage, so weapon damage upgrades keep counting.
 - Reading: Fork splits towards several enemies behind the first; Pierce carries on in a straight line.
 
-### Revolver (Deadeye, not built)
+### Revolver (Deadeye)
 | Level 1 | What it does | Level 2: one of |
 |---|---|---|
 | **Sniper** | Slower, long range, more damage. Inaccurate unless zoomed in; gets a scope | **Charged shot**: damage grows the longer you stay zoomed in, up to a limit |
@@ -55,6 +55,15 @@ Notes
 Notes
 - Reading: the cylinder holds 6, since the Golden Bullet can never be the 6th with Silver Bullet.
 - Names of the level 2 upgrades are placeholders.
+- Built. Numbers are first guesses in `REVOLVER` in `src/content/upgrades.ts`, as multiples of the revolver's damage.
+- Sniper: 2.4 times the damage at half the fire rate, 2.5 times zoom while right click is held (0.28 s to zoom in). 4.5° off from the hip.
+- Charged Shot: up to 2.5 times more after 1.6 s. Reading: every shot starts the charge over, and so does leaving the scope.
+- Quick Scope: 0.1 s to zoom in, reloads in 55% of the time after a zoomed shot. Combat Rifle: 0.8° off from the hip.
+- Fanning: 6° cone, all bullets in the same instant. Tight Cone: 1.5°. Ricochet: 60% damage after the bounce, and it bends towards a machine near its new path.
+- Steady Hand: a bullet every 0.065 s, each climbing exactly 1.5°. The aim only sinks back once the fan is over.
+- Golden Bullet: 3.5 times the damage. Silver: 2.5 times, and the ammo counter turns white when it is next. The gold one is never announced.
+- Golden Weak Point: twice as much again. Chain: 75% of the golden damage, up to 16 m.
+- Reading: with two guns, each has its own Golden Bullet, and the silver one follows from the same gun. Fanning fires both cylinders.
 - Right click: Sniper zooms, Fanning fans. Golden Bullet leaves it free.
 - Steady hand kicks the aim straight up, and the player pulls the mouse straight down to hold it on target.
 - Every reload places a new Golden Bullet, also an early one. The Revolver's reload has to be slow enough that reloading right after gold is not worth it.

@@ -4,6 +4,7 @@ export type EventType =
   | 'charge' | 'bolt' | 'boltWall' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'rev' | 'rush' | 'crash'
   | 'arm' | 'shock' | 'fell' | 'room' | 'won' | 'stick' | 'spread' | 'return' | 'jetStart' | 'jet'
   | 'rail' | 'altReady' | 'lock' | 'lockEnd' | 'turret' | 'launch' | 'pop'
+  | 'scope' | 'gold' | 'leg'
   | 'block' | 'revive' | 'shieldUp' | 'shieldDown'
   | 'spin' | 'dive' | 'bomb' | 'track' | 'beam' | 'surge'
   | 'load' | 'lob' | 'whistle' | 'shellLand'

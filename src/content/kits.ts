@@ -1,5 +1,5 @@
 import type { Tuning, TuningKey } from './tuning'
-import { TREES, type StatId, type TreeNode } from './upgrades'
+import { DEADEYE_TREES, TREES, type StatId, type TreeNode } from './upgrades'
 
 export type KitId = 'vector' | 'deadeye'
 export type Tree = 'weapon' | 'special' | 'movement'
@@ -28,7 +28,7 @@ export const KITS: Record<KitId, Kit> = {
   deadeye: {
     title: 'Deadeye', text: 'Revolver: one hard, exact shot per click. Dodge roll, and a second revolver for a few seconds.',
     names: { weapon: 'Revolver', special: 'Dual Wield', movement: 'Movement' }, special: 'Second revolver: hold to fire both',
-    trees: { weapon: [], special: [], movement: [] },     // designed, not built yet
+    trees: DEADEYE_TREES,
     improvements: { weapon, special: ['specialCooldown', 'dualTime'], movement: ['movementCooldown', 'dashTime'] },
     numbers: {
       damage: 'revolverDamage', fireRate: 'revolverRate', magazine: 'revolverMagazine', reloadTime: 'revolverReload', recoilUp: 'revolverRecoil',

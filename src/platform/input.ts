@@ -14,18 +14,20 @@ export class Input {
   pitch = 0
   /** True when the browser gives raw mouse movement without system acceleration. */
   raw = false
+  /** How much the view is enlarged. The mouse slows down with it, so aiming feels the same. */
+  zoom = 1
   onLockChange: (locked: boolean) => void = () => {}
   private readonly held = new Set<string>()
   private fire = false
   private tapped = false   // a click shorter than one frame still fires once
-  private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false
+  private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false; private altHeld = false
 
   constructor(private element: HTMLElement, settings: Settings) {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return
       if (this.onCard) { this.onCard({ slide: e.movementX }); return }
-      const k = settings.sensitivity * COUNT_TO_RAD
+      const k = settings.sensitivity * COUNT_TO_RAD / this.zoom
       this.yaw -= e.movementX * k
       this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - e.movementY * k))
     })
@@ -34,9 +36,9 @@ export class Input {
       if (this.onCard) { if (e.button === 0) this.onCard({ confirm: true }); return }
       if (e.button === 0) this.fire = this.tapped = true
       if (e.button === 1) { this.melee = true; e.preventDefault() }
-      if (e.button === 2) this.alt = true
+      if (e.button === 2) this.alt = this.altHeld = true
     })
-    document.addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false })
+    document.addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; if (e.button === 2) this.altHeld = false })
     document.addEventListener('contextmenu', (e) => { if (this.locked) e.preventDefault() })
     window.addEventListener('blur', () => this.release())
     document.addEventListener('keydown', (e) => {
@@ -76,7 +78,7 @@ export class Input {
   }
   unlock(): void { if (this.locked) document.exitPointerLock() }
 
-  private release(): void { this.held.clear(); this.tapped = this.fire = this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false }
+  private release(): void { this.held.clear(); this.tapped = this.fire = this.altHeld = this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false }
   private axis(plus: string, plus2: string, minus: string, minus2: string): number {
     const h = this.held
     return +(h.has(plus) || h.has(plus2)) - +(h.has(minus) || h.has(minus2))
@@ -87,7 +89,7 @@ export class Input {
     cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
     cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
     cmd.yaw = this.yaw; cmd.pitch = this.pitch
-    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.movementHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
+    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.altHeld = this.altHeld; cmd.movementHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
     this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false
   }
 }

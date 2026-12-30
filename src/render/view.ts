@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ROOMS, type Room } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import type { Settings } from '../platform/settings'
+import { REVOLVER } from '../content/upgrades'
+import { Revolver } from '../sim/revolver'
 import type { World } from '../sim/world'
 import { PLAYER } from '../sim/player'
 import { Effects } from './effects'
@@ -45,6 +47,8 @@ export class View {
   private readonly beamFrom = new THREE.Vector3()
   private readonly shells = new ShellView(SHELLS)
   private zoom = 0
+  /** How much the scope enlarges the view right now; 1 without it. */
+  magnified = 1
   private crouch = 0
   private fall = 0
   private readonly o = new THREE.Object3D()
@@ -198,16 +202,27 @@ export class View {
   /** Turns this frame's game events into sparks, tracers and kick. */
   react(world: World, tuning: Tuning): void {
     const { events } = world, fx = this.effects
+    let shots = 0
+    for (let i = 0; i < events.count; i++) if (events.items[i]!.type === 'shot') shots++
+    // Fanned bullets leave together: they share the kick of about two shots
+    const share = Math.min(1, 2 / (shots || 1)), scoped = this.magnified > 1.5
     for (let i = 0; i < events.count; i++) {
       const e = events.items[i]!
       switch (e.type) {
         case 'shot':
-          this.gun.fire(tuning, world.dual ? 2.4 : 1, e.weak)
-          this.muzzle.set(e.weak ? -0.17 : 0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld)
+          this.gun.fire(tuning, (world.dual ? 2.4 : 1) * share, e.weak)
+          this.muzzle.set(scoped ? 0 : e.weak ? -0.17 : 0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld)
           fx.tracer(this.muzzle, e.x, e.y, e.z)
           this.blast.position.copy(this.muzzle); this.blast.intensity = world.dual ? 45 : 26
-          this.shake = Math.min(1, this.shake + (world.dual ? 0.28 : 0.16))
+          this.shake = Math.min(1, this.shake + (world.dual ? 0.28 : 0.16) * share)
           break
+        case 'gold': {
+          const color = e.weak ? 0xdfeaf2 : 0xffc21a
+          fx.tracer(this.muzzle, e.x, e.y, e.z, 0.07, color, 5); fx.burst(e.x, e.y, e.z, -e.nx, -e.ny, -e.nz, 24, 7, 0.07, color)
+          break
+        }
+        // A bounce or a chain starts where the leg before it landed
+        case 'leg': this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value); fx.tracer(this.beamFrom, e.x, e.y, e.z, e.weak ? 0.06 : 0.025, e.weak ? 0xffc21a : 0xff8c40, e.weak ? 5 : 9); break
         case 'return': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.2); break
         case 'jet': fx.burst(e.x, e.y, e.z, 0, -1, 0, 7, 5, 0.07, 0xff8a2a); break
         case 'rail': {
@@ -323,7 +338,9 @@ export class View {
     const dashing = p.dashTimer > 0
     if (dashing) this.zoom += (0.8 - this.zoom) * (1 - Math.exp(-14 * dt)); else this.zoom *= Math.exp(-5 * dt)
     if (this.zoom < 0.01) this.zoom = 0
-    const fov = 2 * Math.atan(Math.tan(((t.fov + this.zoom * t.speedFov) * RAD) / 2) * (9 / 16)) / RAD
+    const alive = world.deadFor < 0, gun = world.rifle instanceof Revolver && alive ? world.rifle : null, scope = gun ? lerp(gun.prevScope, gun.scope, alpha) : 0
+    this.magnified = 1 + (REVOLVER.zoom - 1) * scope * scope * (3 - 2 * scope)
+    const fov = 2 * Math.atan((Math.tan(((t.fov + this.zoom * t.speedFov) * RAD) / 2) * (9 / 16)) / this.magnified) / RAD
     if (cam.fov !== fov || cam.userData.aspect !== cam.aspect) { cam.fov = fov; cam.userData.aspect = cam.aspect; cam.updateProjectionMatrix() }
 
     this.blast.intensity *= Math.exp(-32 * dt)
@@ -346,15 +363,16 @@ export class View {
 
     const r = this.renderer
     r.info.reset(); r.clear(); r.render(this.scene, cam)
-    if (showGun && world.deadFor < 0) {
+    if (showGun && alive) {
       const inv = dt > 0 ? 1 / dt : 0
-      const reload = w.reloading > 0 ? 1 - w.reloading / t.reloadTime + 0.001 : 0
-      this.gun.hold(!!world.dual, !!world.dual?.active)
+      const reload = w.reloading > 0 ? w.reloaded + 0.001 : 0
+      this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
       const foe = world.rifle.turretTarget
       const ty = foe ? Math.atan2(x - foe.x, z - foe.z) - yaw : 0
       this.gun.updateTurret(dt, world.rifle.turretOn, Math.atan2(Math.sin(ty), Math.cos(ty)), foe ? Math.atan2(foe.y + 1 - y, Math.hypot(foe.x - x, foe.z - z)) - pitch : 0)
-      r.clearDepth(); r.render(this.gun.scene, this.gun.camera)
+      // Behind the scope the gun itself is out of sight
+      if (scope < 0.6) { r.clearDepth(); r.render(this.gun.scene, this.gun.camera) }
     }
     this.lastYaw = yaw; this.lastPitch = pitch
   }

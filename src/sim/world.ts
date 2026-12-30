@@ -14,6 +14,7 @@ import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
 import type { Machine } from './machine'
+import { Revolver } from './revolver'
 import { Rifle, type Foe } from './rifle'
 import { Grenade } from './special'
 import { Target } from './targets'
@@ -88,11 +89,11 @@ export class World {
     for (let i = 0; i < (options.bots ?? 0); i++) {
       this.addTarget(new Target(this.physics, this.rng, null, -11 + (i % 10) * 2.4, 5 + Math.floor(i / 10) * 3.1))
     }
-    this.rifle = new Rifle({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats,
+    this.rifle = new (kit === 'deadeye' ? Revolver : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats,
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
     this.player.moves.learn(this.build.path('movement'))
-    this.rifle.configure(this.build)
+    this.rifle.configure(this.build, tuning)
     this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,
       machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
       burn: this.burn })
@@ -166,7 +167,7 @@ export class World {
     this.build.apply(this.base, this.tuning)
     p.hp = Math.min(this.tuning.health, p.hp + Math.max(0, this.tuning.health - before))
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
-    this.rifle.configure(this.build)
+    this.rifle.configure(this.build, this.tuning)
     if (card.type === 'tree' && card.category === 'movement') p.moves.learn(this.build.path('movement'))
     if (card.type === 'tree' && card.category === 'special') this.special.learn(this.build.path('special'))
     this.weapon.timed = this.build.has('timedReload')

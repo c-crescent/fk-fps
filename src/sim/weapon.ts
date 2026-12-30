@@ -4,11 +4,16 @@ import type { EventQueue } from './events'
 import type { Rng } from './rng'
 
 const RAD = Math.PI / 180, PRESS_BUFFER = 0.2
+export type Bullet = 'plain' | 'gold' | 'silver'
 
 /** Automatic rifle: timing, ammo, spread and recoil. Hit detection lives in World. */
 export class Weapon {
   ammo: number
   reloading = 0
+  /** How long the current reload takes in all. */
+  private reloadFull = 1
+  /** Multiplies the time the next reload takes. */
+  haste = 1
   bloom = 0                        // extra spread, degrees
   punchPitch = 0; punchYaw = 0     // view recoil, radians
   prevPunchPitch = 0; prevPunchYaw = 0
@@ -28,6 +33,19 @@ export class Weapon {
   guns = 1
   /** The shot that just left came from the second gun. */
   second = false
+  /** Sniper: never a second gun. Dual wielding doubles the damage instead, through `power`. */
+  solo = false
+  power = 1
+  /** Extra spread from firing without the scope, degrees. */
+  loose = 0
+  /** Fanning has the gun: no ordinary shots, no reload, and the recoil keeps climbing. */
+  busy = false
+  /** Golden Bullet: one in every cylinder; with Silver Bullet never the last, and the one after it is silver. */
+  private golden = false; private silver = false
+  /** Special bullets, by how many rounds are left when their turn comes. With two guns, each has its own. */
+  private readonly chambers = new Map<number, Bullet>()
+  /** What the last shot fired was. */
+  bullet: Bullet = 'plain'
   private pressed = 0
   private held = false
 
@@ -42,15 +60,45 @@ export class Weapon {
   }
   /** Takes up a second gun, both fully loaded, or puts it away. */
   hands(guns: 1 | 2, t: Tuning): void {
-    this.guns = guns; this.second = false
+    this.guns = this.solo ? 1 : guns; this.second = false; this.power = this.solo ? guns : 1
     if (guns === 2) { this.reloading = 0; this.ammo = this.size(t) } else this.ammo = Math.min(this.ammo, this.size(t))
+    this.deal(t.magazine)
   }
+
+  /** Turns the Golden Bullet and its silver on. The rounds already loaded get theirs at once. */
+  gild(golden: boolean, silver: boolean): void {
+    if (golden === this.golden && silver === this.silver) return
+    this.golden = golden; this.silver = silver
+    this.deal(Math.ceil(this.ammo / this.guns))
+  }
+  /** Hides a golden bullet somewhere in each cylinder of `each` rounds. */
+  private deal(each: number): void {
+    this.chambers.clear()
+    if (!this.golden || each < 1) return
+    const last = Math.min(this.silver ? 2 : 1, each)
+    for (let gun = 0; gun < this.guns; gun++) {
+      const left = last + Math.floor(this.rng.next() * (each - last + 1))
+      this.chambers.set(this.guns * (left - 1) + 1 + gun, 'gold')
+    }
+  }
+  /** The next bullet, as far as the player may know: silver is announced, gold is a secret. */
+  get known(): Bullet { return this.chambers.get(this.ammo) === 'silver' ? 'silver' : 'plain' }
+  /** Takes the next round, from whichever gun's turn it is. */
+  spend(endless = false): void {
+    this.bullet = this.chambers.get(this.ammo) ?? 'plain'
+    if (this.bullet === 'gold' && this.silver && this.ammo > this.guns) this.chambers.set(this.ammo - this.guns, 'silver')
+    if (!endless) this.ammo = Math.max(0, this.ammo - this.cost)
+    this.second = this.guns === 2 && !this.second
+  }
+  /** Progress of the reload, 0 to 1; 0 when not reloading. */
+  get reloaded(): number { return this.reloading > 0 ? 1 - this.reloading / this.reloadFull : 0 }
 
   /** Returns true if a shot leaves the gun on this step. */
   step(fire: boolean, reload: boolean, t: Tuning, dt: number, events: EventQueue, endless: boolean): boolean {
     this.prevPunchPitch = this.punchPitch; this.prevPunchYaw = this.punchYaw
     const recover = Math.exp(-t.recoilRecovery * dt)
-    this.punchPitch *= recover; this.punchYaw *= recover
+    if (this.busy) fire = reload = false
+    else { this.punchPitch *= recover; this.punchYaw *= recover }
     this.bloom *= Math.exp(-t.spreadRecovery * dt)
     // A burst always finishes, even if you let go
     const firing = fire || this.left > 0
@@ -59,10 +107,10 @@ export class Weapon {
 
     if (this.reloading > 0) {
       this.reloading -= dt
-      const done = 1 - this.reloading / t.reloadTime
+      const done = this.reloaded
       if (this.timed && reload && done >= UTILITY.reloadFrom && done <= UTILITY.reloadTo) this.reloading = 0
-      if (this.reloading <= 0) { this.reloading = 0; this.ammo = this.size(t); events.push('reloaded') }
-    } else if ((reload && this.ammo < this.size(t)) || (this.ammo <= 0 && !fire)) {
+      if (this.reloading <= 0) { this.reloading = 0; this.ammo = this.size(t); this.deal(t.magazine); events.push('reloaded') }
+    } else if ((reload && this.ammo < this.size(t)) || (this.ammo <= 0 && !fire && !this.busy)) {
       this.left = 0
       this.startReload(t, events)
     }
@@ -71,9 +119,8 @@ export class Weapon {
     if (firing && this.reloading <= 0 && this.cooldown <= 1e-9) {
       if (this.ammo > 0) {
         shot = true
-        if (!endless) this.ammo = Math.max(0, this.ammo - this.cost)
         this.pressed = 0
-        this.second = this.guns === 2 && !this.second
+        this.spend(endless)
         const every = 1 / (t.fireRate * this.rate * this.guns)
         if (this.burst) {
           if (this.left <= 0) this.left = this.burst
@@ -91,11 +138,11 @@ export class Weapon {
   }
 
   private startReload(t: Tuning, events: EventQueue): void {
-    this.reloading = t.reloadTime
-    events.push('reload', 0, 0, 0, 0, 0, 0, t.reloadTime)
+    this.reloading = this.reloadFull = t.reloadTime * this.haste
+    events.push('reload', 0, 0, 0, 0, 0, 0, this.reloading)
   }
 
-  spreadDegrees(t: Tuning): number { return t.spread + this.bloom }
+  spreadDegrees(t: Tuning): number { return t.spread + this.bloom + this.loose }
 
   /** Called after the shot has been traced, so the first bullet goes exactly where you aimed. */
   kick(t: Tuning): void {

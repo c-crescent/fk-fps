@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { KITS } from '../src/content/kits'
+import { DEADEYE_TREES, REVOLVER } from '../src/content/upgrades'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { Build } from '../src/sim/build'
 import { newCommand, type Command } from '../src/sim/command'
 import { DT, initPhysics } from '../src/sim/physics'
 import { PLAYER } from '../src/sim/player'
+import { Revolver } from '../src/sim/revolver'
 import { Rng } from '../src/sim/rng'
 import { World, type WorldOptions } from '../src/sim/world'
 
@@ -41,6 +43,146 @@ describe('Revolver', () => {
   })
 })
 
+/** A fight with nobody in it, except who you put there. */
+const arena = (weapon: string[], tuning = {}, seed = 4) => { const w = make({ fight: true, room: 3, weapon, seed }, { health: 1e6, ...tuning }); w.fight!.nextIn(1e9); w.player.teleport(0, 0.05, 20); run(w, 0.2); return w }
+type Kind = 'scrappers' | 'stompers'
+/** Stands still where you put it. `ahead` metres in front of you, `aside` to the right. */
+const put = (w: World, i: number, ahead: number, aside = 0, kind: Kind = 'scrappers', hp = 1e6) => {
+  const m = w.fight![kind][i]!; m.spawn(aside, 0.05, w.player.z - ahead, w.tuning); m.hp = m.maxHp = hp
+  const at = { x: m.x, y: m.y, z: m.z }; m.step = (() => { m.px = m.x = at.x; m.py = m.y = at.y; m.pz = m.z = at.z }) as typeof m.step
+  w.physics.step(); return m
+}
+const aimAt = (w: World, m: { x: number; z: number }, y: number): Partial<Command> => ({ yaw: Math.atan2(w.player.x - m.x, w.player.z - m.z), pitch: Math.atan2(y - w.player.y - PLAYER.eye, Math.hypot(m.x - w.player.x, m.z - w.player.z)) })
+const lost = (m: { hp: number; maxHp: number }) => m.maxHp - m.hp
+const gun = (w: World) => w.rifle as Revolver
+const count = (w: World, seconds: number, cmd: Partial<Command>, type: string, each?: (c: Command, i: number) => void) => { let n = 0; for (let i = 0; i < Math.round(seconds / DT); i++) { const c = { ...newCommand(), ...cmd }; each?.(c, i); w.events.clear(); w.step(c); for (let k = 0; k < w.events.count; k++) if (w.events.items[k]!.type === type) n++ } return n }
+
+describe('Sniper', () => {
+  it('hits exactly through the scope and wide without it; Combat Rifle narrows that', () => {
+    const off = (nodes: string[], alt: boolean) => { const w = arena(nodes, { magazine: 6 }); let most = 0
+      for (let i = 0; i < 25 / DT; i++) { const c = { ...newCommand(), altHeld: alt, pitch: 0.1 }; if (i > 60) c.fire = i % 10 < 5; w.events.clear(); const punchX = w.weapon.punchYaw, punchY = w.weapon.punchPitch; w.step(c)
+        for (let k = 0; k < w.events.count; k++) { const e = w.events.items[k]!; if (e.type === 'shot') most = Math.max(most, Math.hypot(Math.asin(e.ny) - 0.1 - punchY, Math.atan2(-e.nx, -e.nz) - punchX) * 180 / Math.PI) } }
+      return most }
+    expect(off(['sniper'], true)).toBeLessThan(0.7); expect(off(['sniper'], false)).toBeGreaterThan(3); const hip = off(['sniper', 'sniperHip'], false); expect(hip).toBeLessThan(1.6)
+  })
+  it('more damage per shot, fewer shots, more in the end', () => {
+    const w = arena(['sniper']), m = put(w, 0, 10), at = aimAt(w, m, m.centerY); run(w, 0.4, { ...at, altHeld: true }); expect(gun(w).scope).toBe(1)
+    run(w, 0.3, { ...at, altHeld: true, fire: true }); expect(lost(m)).toBeCloseTo(70 * REVOLVER.sniperDamage); run(w, 0.4, at); expect(gun(w).scope).toBe(0)
+  })
+  it('Charged Shot: grows while zoomed, up to its limit, and starts over after a shot or without the scope', () => {
+    const w = arena(['sniper', 'sniperCharge']), m = put(w, 0, 10), at = { ...aimAt(w, m, m.centerY), altHeld: true }
+    run(w, 5, at); expect(gun(w).charge).toBe(1); run(w, DT, { ...at, fire: true }); expect(lost(m)).toBeCloseTo(70 * REVOLVER.sniperDamage * REVOLVER.chargeDamage); expect(gun(w).charge).toBe(0)
+    run(w, 1, at); expect(gun(w).charge).toBeGreaterThan(0.5); run(w, DT); expect(gun(w).charge).toBe(0)
+  })
+  it('Quick Scope: zooms in faster, and reloads faster only after a zoomed shot', () => {
+    const zoom = (nodes: string[]) => { const w = arena(nodes); let i = 0; while (gun(w).scope < 1) { run(w, DT, { altHeld: true }); i++ } return i * DT }
+    expect(zoom(['sniper', 'sniperQuick'])).toBeLessThan(zoom(['sniper']) / 2)
+    const reload = (altHeld: boolean) => { const w = arena(['sniper', 'sniperQuick']); run(w, 0.5, { altHeld }); run(w, 0.1, { altHeld, fire: true }); run(w, DT, { altHeld, reload: true }); return w.weapon.reloading }
+    expect(reload(false)).toBeCloseTo(1.2); expect(reload(true)).toBeCloseTo(1.2 * REVOLVER.quickReload)
+  })
+  it('dual wielding doubles the damage instead of adding a gun, then ends', () => {
+    const w = arena(['sniper']), m = put(w, 0, 10), at = { ...aimAt(w, m, m.centerY), altHeld: true }; run(w, 0.4, at); w.weapon.ammo = 1
+    run(w, DT, { ...at, special: true }); expect(w.weapon.guns).toBe(1); expect(w.weapon.ammo).toBe(6); run(w, 0.3, { ...at, fire: true }); expect(lost(m)).toBeCloseTo(140 * REVOLVER.sniperDamage); expect(w.stats.shots).toBe(1)
+    run(w, 5, at); expect(w.weapon.power).toBe(1)
+  })
+  it('chosen in the middle of dual wielding, the second gun goes away at once', () => {
+    const w = arena([]); run(w, DT, { special: true }); expect(w.weapon.guns).toBe(2); w.offer = [{ type: 'tree', category: 'weapon', id: 'sniper', title: '', text: '' }]; w.choose(0); expect(w.weapon.guns).toBe(1); expect(w.weapon.power).toBe(2); expect(w.weapon.ammo).toBe(6)
+  })
+})
+
+describe('Fanning', () => {
+  it('fires everything left at once, then reloads; not during a reload', () => {
+    const w = arena(['fanning']); run(w, DT, { fire: true }); run(w, 0.4); run(w, DT, { alt: true }); expect(w.stats.shots).toBe(6); expect(w.weapon.ammo).toBe(0)
+    run(w, 0.5); expect(w.weapon.reloading).toBeGreaterThan(0); run(w, DT, { alt: true }); run(w, 1); expect(w.stats.shots).toBe(6); expect(w.weapon.ammo).toBe(6)
+  })
+  it('all of it hits a big machine up close, and only part of it far away; Tight Cone reaches farther', () => {
+    const hits = (nodes: string[], ahead: number) => { let n = 0; for (let seed = 1; seed <= 12; seed++) { const w = arena(nodes, {}, seed), m = put(w, 0, ahead); run(w, DT, { ...aimAt(w, m, m.centerY), alt: true }); n += w.stats.hits } return n / 72 }
+    expect(hits(['fanning'], 2)).toBeGreaterThan(0.95); expect(hits(['fanning'], 14)).toBeLessThan(0.4); expect(hits(['fanning', 'fanTight'], 14)).toBeGreaterThan(0.75)
+  })
+  it('Tight Cone cannot hit weak points, plain fanning can', () => {
+    const weak = (nodes: string[]) => { const w = arena(nodes), m = put(w, 0, 1.5), h = m.head.translation(); run(w, DT, { ...aimAt(w, h, h.y), alt: true }); return { weak: w.stats.weakHits, lost: lost(m), hits: w.stats.hits } }
+    expect(weak(['fanning']).weak).toBeGreaterThan(0); const t = weak(['fanning', 'fanTight']); expect(t.weak).toBe(0); expect(t.hits).toBe(6); expect(t.lost).toBeCloseTo(420)
+  })
+  it('Steady Hand: climbs in a straight vertical line, the same every time, and pulling down holds it on one spot', () => {
+    const fan = (pull: number, seed: number) => { const w = arena(['fanning', 'fanSteady'], {}, seed), at: [number, number][] = []; let start = 0
+      for (let i = 0; i < 0.5 / DT; i++) { const c = { ...newCommand(), alt: i === 0, pitch: -pull * w.weapon.punchPitch }; w.events.clear(); w.step(c); for (let k = 0; k < w.events.count; k++) { const e = w.events.items[k]!; if (e.type === 'shot') { at.push([Math.atan2(-e.nx, -e.nz), Math.asin(e.ny)]); start ||= i } } }
+      return at }
+    const a = fan(0, 1); expect(a.length).toBe(6); fan(0, 2).forEach(([, y], i) => expect(y).toBeCloseTo(a[i]![1], 6)); for (const [x] of a) expect(Math.abs(x)).toBeLessThan(1e-6)
+    a.forEach(([, y], i) => expect(y * 180 / Math.PI).toBeCloseTo(i * REVOLVER.fanClimb, 3)); for (const [, y] of fan(1, 1)) expect(Math.abs(y)).toBeLessThan(1e-3)
+  })
+  it('Steady Hand: a trigger or reload press cannot interrupt it, and it reloads after', () => {
+    const w = arena(['fanning', 'fanSteady']); run(w, DT, { alt: true }); run(w, 0.5, { reload: true }, click); expect(w.stats.shots).toBe(6); run(w, 1.5); expect(w.weapon.ammo).toBe(6); expect(w.weapon.busy).toBe(false); expect(w.weapon.punchPitch).toBeLessThan(0.01)
+  })
+  it('Ricochet: bounces once to another machine', () => {
+    const second = (nodes: string[]) => { const w = arena(nodes), a = put(w, 0, 3), b = put(w, 1, 4, 5); run(w, DT, { ...aimAt(w, a, a.centerY), alt: true }); return { a: lost(a), b: lost(b) } }
+    expect(second(['fanning']).b).toBe(0); const r = second(['fanning', 'fanRicochet']); expect(r.a).toBeGreaterThan(0); expect(r.b).toBeGreaterThan(70); expect(r.b).toBeLessThanOrEqual(6 * 70 * REVOLVER.ricochetDamage * 2.5)
+  })
+  it('with two guns, fans all twelve, and Steady Hand climbs no higher than with one', () => {
+    for (const nodes of [['fanning'], ['fanning', 'fanSteady']]) { const w = arena(nodes); run(w, DT, { special: true }); run(w, DT, { alt: true }); let top = 0; run(w, 0.45, {}, () => { top = Math.max(top, w.weapon.punchPitch) }); expect(w.stats.shots).toBe(12); if (nodes[1]) expect(top * 180 / Math.PI).toBeLessThanOrEqual(6 * REVOLVER.fanClimb) }
+  })
+})
+
+describe('Golden Bullet', () => {
+  /** Damage of every shot, one cylinder per row, as multiples of the revolver's. */
+  const cylinders = (nodes: string[], rows: number, seed = 4) => {
+    const w = arena(nodes, {}, seed), m = put(w, 0, 10, 0, 'scrappers', 1e9), at = aimAt(w, m, m.centerY), all: number[][] = []
+    for (let r = 0; r < rows; r++) { const row: number[] = []; for (let s = 0; s < 6; s++) { const before = m.hp; while (m.hp === before) { run(w, DT, { ...at, fire: true }); run(w, DT, at) } row.push(Math.round((before - m.hp) / 7) / 10) } all.push(row); run(w, 1.6, at) }
+    return all
+  }
+  it('exactly one in every cylinder, in any place', () => {
+    const rows = cylinders(['golden'], 60), places = new Set<number>(); for (const r of rows) { expect(r.filter((d) => d === REVOLVER.gold).length).toBe(1); expect(r.filter((d) => d === 1).length).toBe(5); places.add(r.indexOf(REVOLVER.gold)) }
+    expect(places.size).toBe(6)
+  })
+  it('Silver Bullet: right after the golden one, which is never the last', () => {
+    const rows = cylinders(['golden', 'goldSilver'], 50), places = new Set<number>(); for (const r of rows) { const g = r.indexOf(REVOLVER.gold); places.add(g); expect(r[g + 1]).toBe(REVOLVER.silver); expect(r.filter((d) => d === 1).length).toBe(4) }
+    expect([...places].sort()).toEqual([0, 1, 2, 3, 4])
+  })
+  it('two guns hold one golden bullet each, and silver follows from the same gun', () => {
+    for (let seed = 1; seed < 25; seed++) {
+      const w = arena(['golden', 'goldSilver'], {}, seed); run(w, DT, { special: true }); const all: { kind: string; left: boolean }[] = []
+      for (let i = 0; i < 3 / DT && all.length < 12; i++) { const n = w.stats.shots; run(w, DT, { fire: true }); if (w.stats.shots > n) all.push({ kind: w.weapon.bullet, left: w.weapon.second }) }
+      for (const left of [true, false]) { const one = all.filter((s) => s.left === left).map((s) => s.kind); expect(one.length).toBe(6); expect(one.filter((k) => k === 'gold').length).toBe(1); expect(one.indexOf('silver')).toBe(one.indexOf('gold') + 1) }
+    }
+  })
+  it('only silver is announced', () => {
+    const w = arena(['golden', 'goldSilver']); let gold = 0
+    for (let i = 0; i < 20 / DT; i++) { const n = w.stats.shots, said = w.weapon.known; run(w, DT, { fire: i % 10 < 5 }); expect(said).not.toBe('gold'); if (w.stats.shots > n) { expect(said === 'silver').toBe(w.weapon.bullet === 'silver'); if (w.weapon.bullet === 'gold') gold++ } }
+    expect(gold).toBeGreaterThan(5)
+  })
+  it('an early reload hides a new one, and reloading right after gold is not worth it', () => {
+    const w = arena(['golden']); run(w, 0.2, { fire: true }); run(w, DT, { reload: true }); run(w, 1.4); expect(count(w, 1.6, {}, 'gold', click)).toBe(1)
+    const over = (early: boolean) => { const s = arena(['golden'], {}, 9), m = put(s, 0, 10, 0, 'scrappers', 1e9), at = aimAt(s, m, m.centerY); let after = -1; run(s, 240, at, (c, i) => { click(c, i); if (early && s.weapon.bullet === 'gold' && s.weapon.reloading <= 0) { if (after < 0) after = 0; if (++after * DT > 0.2) { c.reload = true; c.fire = false } } else after = -1 }); return lost(m) / 240 }
+    const all = over(false), early = over(true); process.stdout.write(`golden bullet: ${all.toFixed(0)} per second, ${early.toFixed(0)} when reloading right after gold\n`); expect(early).toBeLessThan(all)
+  })
+  it('Golden Weak Point: twice as much again, only there', () => {
+    const best = (nodes: string[], head: boolean) => { const w = arena(nodes), m = put(w, 0, 5, 0, 'scrappers', 1e9), h = m.head.translation(), at = aimAt(w, head ? h : m, head ? h.y : m.centerY - 0.1); run(w, 30, at, (c, i) => { c.fire = i % 120 < 5 }); return lost(m) }
+    const bonus = best(['golden', 'goldWeak'], true) / best(['golden'], true); expect(bonus).toBeGreaterThan(1.25); expect(best(['golden', 'goldWeak'], false)).toBeCloseTo(best(['golden'], false))
+  })
+  it('Chain: the golden bullet, and only that one, reaches a second machine', () => {
+    const w = arena(['golden', 'goldChain']), a = put(w, 0, 8, 0, 'stompers', 1e9), b = put(w, 0, 9, 6); expect(count(w, 30, aimAt(w, a, a.centerY), 'leg', click)).toBeGreaterThan(5)
+    expect((lost(b) / (70 * REVOLVER.gold * REVOLVER.chainDamage)) % 1).toBeCloseTo(0)
+  })
+  it('chosen in the middle of a cylinder, it is among the rounds left', () => {
+    for (let seed = 0; seed < 20; seed++) { const w = arena([], {}, seed); run(w, DT, { fire: true }); run(w, 0.4); w.offer = [{ type: 'tree', category: 'weapon', id: 'golden', title: '', text: '' }]; w.choose(0); expect(count(w, 1.8, {}, 'gold', (c, i) => { c.fire = w.weapon.ammo > 0 && w.stats.shots < 6 && i % 10 < 5 })).toBe(1) }
+  })
+})
+
+describe('Revolver tree', () => {
+  const paths = DEADEYE_TREES.weapon.flatMap((v) => [[v.id], ...v.next!.map((n) => [v.id, n.id])])
+  it.each(paths.map((p) => [p.join(' ')]))('%s: survives a real fight and replays identically', (path) => {
+    const go = () => { const w = make({ fight: true, wave: 9, room: 2, weapon: path.split(' '), seed: 6 }, { health: 1e6 })
+      run(w, 20, {}, (c, i) => { const p = w.player, m = w.fight!.machines.find((x) => x.alive && w.physics.sees(p.x, p.y + PLAYER.eye, p.z, x.x, x.centerY, x.z)); if (m) Object.assign(c, aimAt(w, m, m.centerY)); click(c, i); c.alt = i % 50 === 0; c.altHeld = i % 300 < 200; c.right = i % 200 < 100 ? 1 : -1; c.special = i % 100 === 0; c.movement = i % 170 === 0 })
+      const r = { hash: w.hash(), kills: w.stats.kills }; w.dispose(); return r }
+    const a = go(); expect(a.kills).toBeGreaterThan(4); expect(go()).toEqual(a)
+  }, 60000)
+  it('every path is stronger than the plain revolver at what it is for', () => {
+    const over = (path: string[], how: 'click' | 'fan' | 'scope') => { const w = arena(path, {}, 3), m = put(w, 1, 5, 0, 'scrappers', 1e9), other = put(w, 0, 6, 5, 'scrappers', 1e9), at = aimAt(w, m, m.centerY); run(w, 60, at, (c, i) => { if (how === 'fan') { c.alt = i % 5 === 0; c.pitch -= w.weapon.punchPitch } else click(c, i); c.altHeld = how === 'scope' }); return (lost(m) + lost(other)) / 60 }
+    const plain = over([], 'click'); const all: number[] = []; let text = `sustained: plain ${plain.toFixed(0)}`
+    for (const p of paths) { const d = over(p, p[0] === 'fanning' ? 'fan' : p[0] === 'sniper' ? 'scope' : 'click'); text += `, ${p.at(-1)} ${d.toFixed(0)}`; all.push(d / plain) }
+    process.stdout.write(text + '\n'); for (const r of all) { expect(r).toBeGreaterThan(1.2); expect(r).toBeLessThan(4) }
+  }, 60000)
+})
+
 describe('Dodge roll', () => {
   const roll = (cmd: Partial<Command>) => { const w = make({ fight: true, room: 3 }); w.fight!.nextIn(1e9); w.player.teleport(0, 0.05, 0); run(w, 0.3); const x = w.player.x, z = w.player.z; run(w, DT, { ...cmd, movement: true }); run(w, 0.36, cmd); return { w, x: w.player.x - x, z: w.player.z - z } }
   it('goes about six metres the way you are moving, or forwards', () => {
@@ -68,11 +210,11 @@ describe('Dual wielding', () => {
 })
 
 describe('Deadeye in a run', () => {
-  it('offers no Vector upgrades, and every card changes a number the class uses', () => {
+  it('offers only its own upgrades, and every other card changes a number the class uses', () => {
     for (let seed = 1; seed < 80; seed++) {
       const b = new Build(new Rng(seed), KITS.deadeye)
       for (let n = 0; n < 9; n++) for (const c of [b.offer()].flatMap((o) => (b.take(o[n % 3]!), o))) {
-        expect(c.type).not.toBe('tree'); if (c.type === 'stat') { expect(['blastDamage', 'blastRadius']).not.toContain(c.up); expect(c.title).not.toMatch(/Rifle|Grenade/) }
+        if (c.type === 'tree') { expect(c.category).toBe('weapon'); expect(JSON.stringify(DEADEYE_TREES.weapon)).toContain(`"id":"${c.id}"`) } if (c.type === 'stat') { expect(['blastDamage', 'blastRadius']).not.toContain(c.up); expect(c.title).not.toMatch(/Rifle|Grenade/) }
       }
     }
   })

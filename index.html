@@ -10,6 +10,7 @@
 <canvas id="game"></canvas>
 
 <div id="hud" hidden>
+  <div id="scope"><i></i><i></i><div hidden><b></b></div></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hitmark"><i></i><i></i><i></i><i></i></div>
   <div id="reloadbar"><b></b><s id="reloadzone" hidden></s></div>
@@ -52,7 +53,7 @@
     <button id="play" class="big" disabled>Fight</button>
     <div class="row"><button id="restart" hidden>Restart run</button><button id="range" disabled>Target range</button></div>
     <button id="open-tuning">Tune feel</button>
-    <label for="s-weapon">Try a rifle <select id="s-weapon"><option value="">None</option></select></label>
+    <label for="s-weapon"><span id="weapon-name">Try a rifle</span> <select id="s-weapon"><option value="">None</option></select></label>
     <label for="s-movement">Try a movement <select id="s-movement"><option value="">None</option></select></label>
     <label for="s-special">Try a grenade <select id="s-special"><option value="">None</option></select></label>
     <label for="s-room">Start in <select id="s-room"><option value="">Room 1</option><option value="4">Room 2, wave 4</option><option value="7">Room 3, wave 7</option><option value="10">Boss: the Kestrel</option></select></label>

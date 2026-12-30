@@ -1,5 +1,6 @@
 import type { Tuning } from '../content/tuning'
 import { BOSS_ROOM, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
+import { Revolver } from '../sim/revolver'
 import type { World } from '../sim/world'
 import { $ } from './dom'
 
@@ -16,6 +17,7 @@ export class Hud {
   private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
   private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), room: $('room'), wave: $('wave'), fade: $('fade'), deadTitle: $('dead-title'), left: $('left'), dead: $('dead'), deadText: $('dead-text') }
+  private readonly scopeBox = $('scope'); private readonly chargeBar = this.scopeBox.querySelector('div')!; private scope = 0; private charge = -1
   private readonly bossBox = $('boss'); private readonly bossFill = this.bossBox.querySelector('b')!; private boss = -2
   private readonly arrows = Array.from({ length: 10 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
   private nextArrow = 0
@@ -120,6 +122,17 @@ export class Hud {
       this.cross[0]!.style.transform = `translateX(${-gap}px)`; this.cross[1]!.style.transform = `translateX(${gap}px)`
       this.cross[2]!.style.transform = `translateY(${-gap}px)`; this.cross[3]!.style.transform = `translateY(${gap}px)`
     }
+    e.ammo.classList.toggle('silver', w.known === 'silver')
+
+    const r = world.rifle instanceof Revolver ? world.rifle : null, scope = r && world.deadFor < 0 ? Math.round(r.scope * 20) / 20 : 0
+    if (scope !== this.scope) {
+      this.scope = scope; this.scopeBox.style.opacity = String(scope ** 2); $('cross').style.opacity = String(1 - scope)
+    }
+    const charge = scope && r!.altName === 'Charge' ? Math.round(r!.charge * 60) / 60 : -1
+    if (charge !== this.charge) {
+      this.charge = charge; this.chargeBar.hidden = charge < 0; this.chargeBar.className = charge >= 1 ? 'full' : ''
+      ;(this.chargeBar.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.max(0, charge)})`
+    }
     this.markTime = Math.max(0, this.markTime - dt)
     const shown = Math.min(1, Math.round(this.markTime * 100) / 8)
     if (shown !== this.markShown) { this.markShown = shown; this.mark.style.opacity = String(shown) }
@@ -141,7 +154,7 @@ export class Hud {
       this.altBox.classList.toggle('waiting', !world.rifle.altUsable)
       this.altBox.classList.toggle('rail', alt === 'Railgun')
     }
-    const reload = w.reloading > 0 ? Math.max(0.01, Math.round((1 - w.reloading / t.reloadTime) * 60) / 60) : 0
+    const reload = w.reloading > 0 ? Math.max(0.01, Math.round(w.reloaded * 60) / 60) : 0
     if (reload !== this.reload) {
       this.reload = reload
       this.reloadBar.style.visibility = reload ? 'visible' : 'hidden'

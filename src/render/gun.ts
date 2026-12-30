@@ -13,6 +13,8 @@ export class GunView {
   private readonly rifle: THREE.Mesh
   /** Each revolver's frame and its cylinder, which turns with every shot. */
   private readonly revolvers: { frame: THREE.Group; drum: THREE.Mesh; turn: number }[]
+  /** The Sniper's longer barrel and scope. */
+  private readonly long: THREE.Mesh
   /** How far the second gun is raised, 0 to 1. */
   private both = 0; private wantBoth = false; private revolver = false
   private swayX = 0; private swayY = 0
@@ -70,6 +72,17 @@ export class GunView {
       d.position.set(0, 0.012, -0.04); g.add(new THREE.Mesh(frame, paint), d); g.visible = false; g.scale.setScalar(0.88); h.group.add(g)
       return { frame: g, drum: d, turn: 0 }
     })
+    const tube = (r: number, d: number, z: number, color: number) => {
+      const g = new THREE.CylinderGeometry(r, r, d, 12).rotateX(Math.PI / 2).translate(0, 0.108, z), c = new THREE.Color(color)
+      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3))
+      return g
+    }
+    this.long = new THREE.Mesh(mergeGeometries([
+      part(0.03, 0.036, 0.26, 0, 0.022, -0.52, 0x3a3f44), part(0.044, 0.054, 0.05, 0, 0.022, -0.66, 0x202326),
+      part(0.016, 0.03, 0.022, 0, 0.076, -0.12, 0x2b2f33), part(0.016, 0.03, 0.022, 0, 0.076, 0, 0x2b2f33),
+      tube(0.02, 0.2, -0.06, 0x202326), tube(0.029, 0.05, -0.18, 0x202326), tube(0.026, 0.04, 0.05, 0x202326), tube(0.0295, 0.012, -0.17, 0xff4a1c),
+    ])!, paint)
+    this.long.visible = false; this.revolvers[0]!.frame.add(this.long)
     this.left.group.visible = false
     const pod = new THREE.Mesh(mergeGeometries([
       part(0.1, 0.09, 0.16, 0, 0, 0, 0xe8e9e7), part(0.03, 0.03, 0.16, -0.022, 0.005, -0.15, 0x202326), part(0.03, 0.03, 0.16, 0.022, 0.005, -0.15, 0x202326),
@@ -85,8 +98,8 @@ export class GunView {
     this.revolvers[left ? 1 : 0]!.turn += Math.PI / 3
   }
   /** Which gun to show, and whether there is one in each hand. */
-  hold(revolver: boolean, both: boolean): void {
-    this.wantBoth = both
+  hold(revolver: boolean, both: boolean, long = false): void {
+    this.wantBoth = both; this.long.visible = long
     if (revolver === this.revolver) return
     this.revolver = revolver; this.rifle.visible = !revolver; this.both = 0
     for (const r of this.revolvers) r.frame.visible = revolver
@@ -129,7 +142,7 @@ export class GunView {
       g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - this.dip * 0.55, m * 0.035 + this.swayX * 1.5, m * this.dip * 0.5 - this.swayX * 2)
       g.position.x -= blow * 0.2; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
       g.rotation.y += blow * 1.15; g.rotation.z += blow * 0.5
-      h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.revolver ? -0.41 : -0.55)
+      h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.long.visible ? -0.62 : this.revolver ? -0.41 : -0.55)
       h.flashTime -= dt; h.flash.visible = h.flashTime > 0
     }
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-30 * dt))
