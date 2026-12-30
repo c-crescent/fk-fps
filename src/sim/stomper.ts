@@ -4,25 +4,38 @@ import type { Physics } from './physics'
 import type { Rng } from './rng'
 
 const SHAPE: Shape = { radius: 0.95, height: 2.5, headY: 1.5, headRadius: 0.38, headForward: 0.9 }
-/** Where the raised foot comes down, relative to the middle. */
-export const FOOT = { side: 0.75, forward: 1.15 }
+/** Where the two front feet come down, ahead of the middle. */
+export const FOOT = 0.9
+/** How far it leans back when fully reared up, in radians. */
+export const REAR = 0.6
+/** The hind hips: the body turns around this point when it rears up. */
+const HIP = { y: 1, z: -0.75 }
+
+/** Where a point of the resting body ends up at a given tilt. Drawing and hitbox both use it, so they always agree. */
+export function tilted(y: number, z: number, tilt: number): { y: number; z: number } {
+  const c = Math.cos(tilt), s = Math.sin(tilt), u = y - HIP.y, f = z - HIP.z
+  return { y: HIP.y + u * c + f * s, z: HIP.z + f * c - u * s }
+}
 export const RECOVER = 0.8
 export type StomperState = 'spawn' | 'walk' | 'raise' | 'recover'
 
-/** Big, slow machine: raises a leg, then slams it down to send a ring along the floor. */
+/** Big, slow machine: rears up on its hind legs, then slams both front legs down to send a ring along the floor. */
 export class Stomper extends Machine {
   readonly kind = 'stomper'
   state: StomperState = 'spawn'
   private rest = 0
+  /** Radians the body leans back; negative while the front is dipped after a slam. */
+  tilt = 0; ptilt = 0
 
   constructor(physics: Physics, rng: Rng, index: number) { super(physics, rng, index, SHAPE) }
   get attacking(): boolean { return this.alive && this.state === 'raise' }
-  protected begin(t: Tuning): void { this.hp = t.stomperHealth; this.rest = 0.5; this.enter('spawn') }
+  protected begin(t: Tuning): void { this.hp = t.stomperHealth; this.rest = 0.5; this.tilt = this.ptilt = 0; this.enter('spawn') }
   private enter(s: StomperState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
     const { t, player: p, events } = ctx
     this.tickTimers(dt)
+    this.ptilt = this.tilt
     this.rest = Math.max(0, this.rest - dt)
     const dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     let wx = 0, wz = 0, turn = 3
@@ -44,10 +57,9 @@ export class Stomper extends Machine {
         break
       }
       case 'raise':
-        turn = 1.2
+        turn = 0
         if (this.time >= t.stomperWindup) {
-          const s = Math.sin(this.yaw), c = Math.cos(this.yaw)
-          const x = this.x + s * FOOT.forward - c * FOOT.side, z = this.z + c * FOOT.forward + s * FOOT.side
+          const x = this.x + Math.sin(this.yaw) * FOOT, z = this.z + Math.cos(this.yaw) * FOOT
           ctx.stomp(x, this.y, z)
           events.push('stomp', x, this.y, z)
           this.rest = t.stomperRest * this.rng.range(0.9, 1.2)
@@ -59,7 +71,21 @@ export class Stomper extends Machine {
         if (this.time > RECOVER) this.enter('walk')
         break
     }
+    // Up on two legs it cannot step or turn: rooted until it has recovered
+    this.planted = this.state === 'raise' || this.state === 'recover'
     this.move(wx, wz, 7, dt, ctx, false)
+    this.lean(t.stomperWindup, dt)
     this.face(Math.hypot(wx, wz) > 0.1 && dist > 14 ? Math.atan2(wx, wz) : Math.atan2(dx, dz), dt, turn)
+  }
+
+  /** Up fast, hang in the air, then down in the last instant. */
+  private lean(windup: number, dt: number): void {
+    if (this.state === 'raise') {
+      const k = Math.min(1, this.time / (windup * 0.55))
+      this.tilt = REAR * (1 - (1 - k) ** 2) * Math.max(0, Math.min(1, (windup - this.time) / 0.07))
+    } else this.tilt = this.state === 'recover' ? -0.12 * Math.max(0, 1 - this.time / RECOVER) : 0
+    if (this.tilt === this.ptilt && this.time > dt) return
+    const core = tilted(SHAPE.headY, SHAPE.headForward!, this.tilt)
+    this.head.setTranslationWrtParent({ x: 0, y: core.y - SHAPE.height / 2, z: core.z })
   }
 }

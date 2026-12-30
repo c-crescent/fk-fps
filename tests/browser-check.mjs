@@ -93,7 +93,7 @@ try {
     await wait(() => __game.world.fight.gunners.some((g) => g.state === 'windup')); await wait(() => __game.world.fight.bolts.items.some((b) => b.on))
     await get(() => { __game.tuning.health = 100; __game.world.player.hp = 100 })
   })
-  await step('stomper raises a leg and sends a ring', async () => {
+  await step('stomper rears up and sends a ring', async () => {
     await get(() => { const f = __game.world.fight; __game.tuning.health = __game.world.player.hp = 5000; f.stompers[0].spawn(0, 0, 8, __game.tuning); __game.world.player.teleport(0, 0, 20) })
     await wait(() => __game.world.fight.stompers[0].state === 'raise'); await wait(() => __game.world.fight.shocks.items.some((s) => s.on))
     await get(() => { __game.tuning.health = 100; __game.world.player.hp = 100; __game.world.fight.stompers[0].damage(1e6) })

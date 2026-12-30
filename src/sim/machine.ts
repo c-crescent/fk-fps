@@ -50,6 +50,8 @@ export abstract class Machine {
   protected side = 1
   protected detour = 0
   private grounded = false
+  /** Rooted to the spot: only gravity moves it. */
+  protected planted = false
   /** Seconds spent pushing against something without getting anywhere. */
   protected blockedFor = 0
   private checkX = 0; private checkZ = 0; private checkTime = 0
@@ -79,7 +81,7 @@ export abstract class Machine {
     this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z
     this.vx = this.vy = this.vz = this.flash = this.detour = this.checkTime = this.time = 0
     this.side = this.rng.next() < 0.5 ? -1 : 1
-    this.alive = true; this.grounded = false; this.blockedFor = 0
+    this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
     this.begin(t)
     this.solid(true); this.sync(true)
   }
@@ -147,6 +149,7 @@ export abstract class Machine {
       const push = (touch - dist) * 40
       wx = -(dx / dist) * push; wz = -(dz / dist) * push; grip = 60
     }
+    if (this.planted) wx = wz = this.vx = this.vz = 0
     const e = 1 - Math.exp(-grip * dt)
     this.vx += (wx - this.vx) * e; this.vz += (wz - this.vz) * e
     this.vy -= GRAVITY * dt

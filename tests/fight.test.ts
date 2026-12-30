@@ -5,6 +5,7 @@ import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
 import { Nav } from '../src/sim/nav'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
+import { tilted } from '../src/sim/stomper'
 import { World } from '../src/sim/world'
 
 beforeAll(() => initPhysics())
@@ -192,7 +193,7 @@ describe('stomper', () => {
       run(w, 4, {}, (c) => {
         const r = w.fight!.shocks.items[0]!
         // Close up, the jump has to start before the foot lands
-        const until = r.on ? (Math.hypot(r.x, 20 - r.z) - r.r) / 14 : s.state === 'raise' ? 0.9 - s.time + (far - 1.75) / 14 : 9
+        const until = r.on ? (Math.hypot(r.x, 20 - r.z) - r.r) / 14 : s.state === 'raise' ? 0.9 - s.time + (far - 1.5) / 14 : 9
         if (!jumped && until < lead) { jumped = true; c.jump = true }
       })
       if (jumped && w.player.hp === 100) safe++
@@ -215,6 +216,22 @@ describe('stomper', () => {
       const hp = s.hp; run(w, 1 / STEP_HZ, { fire: true, yaw: behind ? Math.PI : 0, pitch: Math.atan2(1.5 - 1.62, 5) }); return hp - s.hp
     }
     expect(aim(false)).toBe(50); expect(aim(true)).toBe(20)
+  })
+  it('is rooted while it rears up, even with the player pushing and circling', () => {
+    const { w, s } = giant(0, 0, 12, 0, 0, 20, { shockDamage: 0 }); let steps = 0, sx = 0, sz = 0, yaw = 0
+    run(w, 8, { forward: 1, right: 0.5 }, (c) => {
+      c.yaw = Math.atan2(w.player.x - s.x, w.player.z - s.z)     // keep running at it
+      if (s.state !== 'raise') { steps = 0; return }
+      if (steps++ === 0) { sx = s.x; sz = s.z; yaw = s.yaw }
+      expect(Math.hypot(s.x - sx, s.z - sz)).toBeLessThan(0.002); expect(s.yaw).toBe(yaw)
+    })
+    expect(count(w, 'raise')).toBeGreaterThan(1)
+  })
+  it('carries its weak point up with it', () => {
+    const { w, s } = giant(0, 0, 14, 0, 0, 20, { stomperSpeed: 0.01, shockDamage: 0 })
+    run(w, 5, {}, () => s.state === 'raise' && s.time > 0.6)
+    const core = tilted(1.5, 0.9, s.tilt); expect(core.y).toBeGreaterThan(2.2)
+    const hp = s.hp; run(w, 1 / STEP_HZ, { fire: true, pitch: Math.atan2(core.y - 1.62, 6 - core.z) }); expect(hp - s.hp).toBe(50)
   })
   it('is solid to the player', () => {
     const { w, s } = giant(0, 0, 14, 0, 0, 20, { stomperSpeed: 0.01, shockDamage: 0 }); run(w, 0.3); run(w, 1.5, { forward: 1 })

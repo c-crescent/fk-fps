@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { RECOVER, type Stomper } from '../sim/stomper'
+import { REAR, tilted, type Stomper } from '../sim/stomper'
 import { box, CrowdView, flat, HEAD, HOT, lerp, WHITE } from './rig'
 
 export const STOMPER_COLOR = 0x6b2fb8
 const HULL = new THREE.Color(STOMPER_COLOR)
 
-/** Wide, purple, four pillar legs. The raised front leg is the warning. */
+/** Wide, purple, four pillar legs. Rearing up on the hind legs is the warning. */
 export class StomperView extends CrowdView {
   private readonly body = new THREE.Object3D()
   private readonly core = new THREE.Object3D()
@@ -40,25 +40,27 @@ export class StomperView extends CrowdView {
     for (const s of all) {
       if (!s.alive) continue
       const rig = this.rig
-      let grow = 1, lift = 0, heat = 0, slam = 0
+      let grow = 1, heat = 0
       if (s.state === 'spawn') { const k = Math.min(1, s.time / 0.5); grow = k * (2 - k) }
-      else if (s.state === 'raise') {
-        // Up fast, hang in the air, then down in the last instant
-        const left = windup - s.time, k = Math.min(1, s.time / (windup * 0.55))
-        lift = (1 - (1 - k) ** 2) * Math.min(1, left / 0.07); heat = 0.3 + 0.7 * Math.min(1, s.time / windup)
-      } else if (s.state === 'recover') slam = Math.max(0, 1 - s.time / RECOVER)
+      else if (s.state === 'raise') heat = 0.3 + 0.7 * Math.min(1, s.time / windup)
+      const tilt = lerp(s.ptilt, s.tilt, alpha), up = Math.max(0, tilt / REAR), middle = tilted(1.65, 0, tilt)
       const turn = Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw))
       rig.position.set(lerp(s.px, s.x, alpha), lerp(s.py, s.y, alpha), lerp(s.pz, s.z, alpha))
       rig.rotation.y = s.pyaw + turn * alpha
       rig.scale.setScalar(grow * (1 + s.flash * 0.02))
       const step = s.stride * 2.1, moving = s.state === 'walk' ? 1 : 0
-      this.body.position.y = 1.65 + lift * 0.18 - slam * 0.25 + Math.sin(step * 2) * 0.03 * moving
-      this.body.rotation.x = -lift * 0.22 + slam * 0.16; this.body.rotation.z = lift * 0.1
+      this.body.position.set(0, middle.y + Math.sin(step * 2) * 0.03 * moving, middle.z)
+      this.body.rotation.x = -tilt
       this.legs.forEach((leg, i) => {
         const swing = Math.sin(step + leg.phase)
         leg.joint.position.set(leg.x, Math.max(0, swing) * 0.22 * moving, leg.z + Math.cos(step + leg.phase) * -0.22 * moving)
         leg.joint.rotation.x = 0
-        if (i === 0) { leg.joint.position.y += lift * 1.15; leg.joint.position.z += lift * 0.4; leg.joint.rotation.x = -lift * 0.35 }
+        if (i < 2 && up > 0) {
+          // Both front legs hang from the raised body, feet kicked forward
+          const hip = tilted(1.3, leg.z, tilt), kick = 0.5 * up
+          leg.joint.position.set(leg.x, hip.y - 1.3 * Math.cos(kick), hip.z + 1.3 * Math.sin(kick))
+          leg.joint.rotation.x = -kick
+        }
       })
       this.core.scale.setScalar(1 + heat * 0.25)
       this.place(n)
