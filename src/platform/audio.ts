@@ -78,7 +78,7 @@ export class Sound {
   private master?: GainNode
   private readonly buffers = new Map<SoundName, AudioBuffer>()
   private volume = 0.6
-  private gunId = 'original'
+  private gunId = 'heavy'
   private readonly guns = new Map<string, AudioBuffer[]>()
   private take = 0
 

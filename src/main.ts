@@ -37,7 +37,7 @@ async function start(): Promise<void> {
     return
   }
   const input = new Input(canvas, settings), sound = new Sound(), hud = new Hud()
-  sound.setVolume(settings.volume); sound.setGun(settings.gun)
+  sound.setVolume(settings.volume); sound.setGun(settings.rifleSound)
   const recent = new FrameLog(480), overlay = new PerfOverlay(recent, hz)
   const cmd = newCommand()
 
@@ -156,8 +156,8 @@ async function start(): Promise<void> {
   const showSettings = () => { shows.forEach((s) => s()); shadow.checked = settings.shadows === 'live'; fx.checked = settings.effects === 'full'; showPreset() }
   const gun = $<HTMLSelectElement>('s-gun')
   for (const g of GUN_SOUNDS) gun.add(new Option(g.label, g.id))
-  gun.value = settings.gun
-  gun.addEventListener('change', () => { settings.gun = gun.value; sound.setGun(gun.value); void sound.sample(); persist() })
+  gun.value = settings.rifleSound
+  gun.addEventListener('change', () => { settings.rifleSound = gun.value; sound.setGun(gun.value); void sound.sample(); persist() })
   shadow.addEventListener('change', () => { settings.shadows = shadow.checked ? 'live' : 'baked'; applyView(); persist(); showPreset() })
   fx.addEventListener('change', () => { settings.effects = fx.checked ? 'full' : 'reduced'; applyView(); persist(); showPreset() })
   for (const b of presetButtons) b.addEventListener('click', () => {

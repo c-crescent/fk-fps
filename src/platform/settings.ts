@@ -5,7 +5,7 @@ export interface Settings {
   sensitivity: number
   volume: number
   /** Rifle sound, see guns.ts. */
-  gun: string
+  rifleSound: string
   resolution: number              // fraction of the screen's native resolution
   shadows: 'live' | 'baked'
   effects: 'full' | 'reduced'
@@ -16,7 +16,7 @@ export const PRESETS = {
 } as const satisfies Record<string, Partial<Settings>>
 
 const isMac = /Mac/i.test(navigator.userAgent)
-export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, gun: 'original', ...PRESETS[isMac ? 'balanced' : 'high'] })
+export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, rifleSound: 'heavy', ...PRESETS[isMac ? 'balanced' : 'high'] })
 
 const KEY = 'gray-room:v1'
 interface Saved { settings: Settings; tuning: Tuning }
@@ -31,7 +31,7 @@ export function load(): Saved {
     settings.sensitivity = num(s.sensitivity, 0.1, 12, settings.sensitivity)
     settings.volume = num(s.volume, 0, 1, settings.volume)
     settings.resolution = num(s.resolution, 0.4, 1, settings.resolution)
-    if (isGunSound(s.gun)) settings.gun = s.gun
+    if (isGunSound(s.rifleSound)) settings.rifleSound = s.rifleSound
     if (s.shadows === 'live' || s.shadows === 'baked') settings.shadows = s.shadows
     if (s.effects === 'full' || s.effects === 'reduced') settings.effects = s.effects
     for (const g of TUNING_GROUPS) for (const f of g.fields) tuning[f.key] = num(raw.tuning?.[f.key], f.min, f.max, tuning[f.key])
