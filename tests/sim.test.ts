@@ -13,6 +13,7 @@ function run(w: World, seconds: number, cmd: Partial<Command> = {}, each?: () =>
     w.step(c); c.jump = c.movement = c.reload = false; each?.()
   }
 }
+const LEAP = { movement: ['dashJump'] }
 const count = (w: World, type: string) => w.events.items.slice(0, w.events.count).filter((e) => e.type === type).length
 
 describe('movement', () => {
@@ -42,36 +43,34 @@ describe('movement', () => {
       if (airJumps) expect(top).toBeGreaterThan(2.4); else { expect(top).toBeGreaterThan(1.4); expect(top).toBeLessThan(1.6) }
     }
   })
-  it('dash lasts a full second on the ground and does not jump by itself', () => {
-    const w = make(); w.player.teleport(-3, 0.05, 27); run(w, 0.3); const z = w.player.z, floor = w.player.y; let t = 0
+  it('dash with Dash Jump lasts a full second on the ground and does not jump by itself', () => {
+    const w = make(LEAP); w.player.teleport(-3, 0.05, 27); run(w, 0.3); const z = w.player.z, floor = w.player.y; let t = 0
     run(w, 1.2, { movement: true, forward: 1 }, () => { if (w.player.dashTimer > 0) { t++; expect(-w.player.vz).toBeCloseTo(DEFAULT_TUNING.dashJumpSpeed, 0) } expect(Math.abs(w.player.y - floor)).toBeLessThan(0.03) })
     process.stdout.write(`dash: ${(t / STEP_HZ).toFixed(2)} s, ${(z - w.player.z).toFixed(1)} m after 1.2 s\n`)
     expect(t / STEP_HZ).toBeCloseTo(1, 1); expect(count(w, 'leap')).toBe(0)
   })
   it.each([0.05, 0.5, 0.9])('jump cancels the dash %s s in and keeps its speed', (at) => {
-    const w = make(); w.player.teleport(-3, 0.05, 27); run(w, 0.3)
+    const w = make(LEAP); w.player.teleport(-3, 0.05, 27); run(w, 0.3)
     run(w, at, { movement: true }); run(w, 0.1, { jump: true })
     expect(count(w, 'leap')).toBe(1); expect(w.player.dashTimer).toBe(0); expect(w.player.grounded).toBe(false)
     expect(-w.player.vz).toBeGreaterThan(DEFAULT_TUNING.dashJumpSpeed - 0.5); run(w, 0.05, { jump: true }); expect(count(w, 'airjump')).toBe(0)
   })
   it('dash cooldown starts when the dash is over', () => {
-    const w = make({}, { dashJumpSpeed: 10 }); run(w, 0.3); run(w, 1.05, { movement: true })
+    const w = make(LEAP, { dashJumpSpeed: 10 }); run(w, 0.3); run(w, 1.05, { movement: true })
     expect(w.player.dashJumpCooldown).toBeGreaterThan(1.4); run(w, 1, { movement: true }); expect(count(w, 'dash')).toBe(1)
     run(w, 0.6); run(w, 0.1, { movement: true }); expect(count(w, 'dash')).toBe(2)
   })
-  it('dash can be steered, falls off ledges and ends against a wall', () => {
-    const w = make(); w.player.teleport(-10, 0.05, 24); run(w, 0.3); run(w, 0.1, { movement: true, forward: 1 }); run(w, 0.7, { right: 1 })
-    expect(w.player.vx).toBeGreaterThan(DEFAULT_TUNING.dashJumpSpeed - 1); expect(Math.abs(w.player.vz)).toBeLessThan(2)
+  it('dash falls off ledges and ends against a wall', () => {
     const ledge = make(); ledge.player.teleport(-15, 3.05, -10); run(ledge, 0.3); run(ledge, 0.9, { movement: true, right: 1 }); expect(ledge.player.y).toBeLessThan(0.2)
     const wall = make(); wall.player.teleport(20, 0.05, 20); run(wall, 0.3); run(wall, 0.5, { movement: true, right: 1 }); expect(wall.player.dashTimer).toBe(0)
   })
   it('reports how high each jump gets you', () => {
-    const top = (cmd: () => Partial<Command>[]) => { const w = make({}, { airJumps: 1 }); w.player.teleport(-3, 0.05, 26); run(w, 0.3); const f = w.player.y; let m = 0
+    const top = (cmd: () => Partial<Command>[]) => { const w = make(LEAP, { airJumps: 1 }); w.player.teleport(-3, 0.05, 26); run(w, 0.3); const f = w.player.y; let m = 0
       for (const c of cmd()) run(w, c.movement ? 0.2 : w.player.vy > 9 ? 0.48 : 0.335, c, () => { m = Math.max(m, w.player.y - f) }); return m }
     const one = top(() => [{ jump: true }, {}]), two = top(() => [{ jump: true }, { jump: true }, {}]), dash = top(() => [{ movement: true }, { jump: true }, {}]), dashTwo = top(() => [{ movement: true }, { jump: true }, { jump: true }, {}])
     process.stdout.write(`heights: jump ${one.toFixed(2)}, double ${two.toFixed(2)}, dash jump ${dash.toFixed(2)}, dash jump + second ${dashTwo.toFixed(2)} m\n`)
     let i = 0, land = 0
-    const early = make(); early.player.teleport(-3, 0.05, 27); run(early, 0.3); const z2 = early.player.z; run(early, 0.1, { movement: true })
+    const early = make(LEAP); early.player.teleport(-3, 0.05, 27); run(early, 0.3); const z2 = early.player.z; run(early, 0.1, { movement: true })
     run(early, 1.3, { jump: true }, () => { if (!land && ++i > 30 && early.player.grounded) land = z2 - early.player.z })
     process.stdout.write(`leap distance after a 0.1 s dash: ${land.toFixed(1)} m\n`)
     expect(two).toBeGreaterThan(2.9); expect(two).toBeLessThan(3.1)
@@ -100,7 +99,7 @@ describe('movement', () => {
   })
   it('cannot leave the room, even leaping into walls and corners', () => {
     for (const yaw of [0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6]) {
-      const w = make({}, { dashJumpCooldown: 0, dashJumpSpeed: 45, runSpeed: 18 }); const c = newCommand()
+      const w = make(LEAP, { dashJumpCooldown: 0, dashJumpSpeed: 45, runSpeed: 18 }); const c = newCommand()
       Object.assign(c, { yaw, forward: 1 })
       for (let i = 0; i < 6 * STEP_HZ; i++) { c.movement = true; c.jump = i % 100 === 0; w.step(c) }
       expect(Math.abs(w.player.x)).toBeLessThan(24); expect(Math.abs(w.player.z)).toBeLessThan(28)

@@ -111,7 +111,7 @@ export class Build {
     const node = this.treeCard(category)
     if (node) return node
     const list = IMPROVEMENTS[category], free = list.filter((id) => this.canRaise(id))
-    return { type: 'stat', category, title: { weapon: 'Rifle', special: 'Grenade', movement: 'Dash' }[category], up: this.pick(free.length ? free : list) }
+    return { type: 'stat', category, title: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }[category], up: this.pick(free.length ? free : list) }
   }
 
   private pick<T>(list: readonly T[]): T { return list[Math.floor(this.rng.next() * list.length)]! }

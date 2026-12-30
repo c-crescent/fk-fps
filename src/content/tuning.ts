@@ -8,10 +8,18 @@ export const DEFAULT_TUNING = {
   jumpHeight: 1.5,
   airJumps: 0,                     // a second jump comes from an upgrade
   dashJumpSpeed: 15,
+  dashTime: 0.5,                   // the plain dash
   dashJumpTime: 1,
-  dashJumpSteer: 150,
+  dashJumpSteer: 240,              // only Steered Dash turns
   dashJumpHeight: 3,               // twice a normal jump
   dashJumpCooldown: 1.5,
+  farSpeed: 22,
+  farTime: 1,
+  jetFuel: 2,
+  jetRefill: 3,
+  jetClimb: 7,
+  jetSpeed: 11,
+  jetCooldown: 5,
 
   fireRate: 10,
   damage: 20,
@@ -113,10 +121,18 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'jumpHeight', label: 'Jump height', min: 0.5, max: 4, step: 0.1, unit: 'm' },
     { key: 'airJumps', label: 'Extra jumps (upgrade)', min: 0, max: 3, step: 1 },
     { key: 'dashJumpSpeed', label: 'Dash speed', min: 8, max: 45, step: 1, unit: 'm/s' },
-    { key: 'dashJumpTime', label: 'Dash duration', min: 0.1, max: 3, step: 0.05, unit: 's' },
-    { key: 'dashJumpSteer', label: 'Dash steering', min: 0, max: 720, step: 10, unit: '°/s' },
+    { key: 'dashTime', label: 'Dash duration', min: 0.1, max: 3, step: 0.05, unit: 's' },
+    { key: 'dashJumpTime', label: 'Dash Jump: dash duration', min: 0.1, max: 3, step: 0.05, unit: 's' },
+    { key: 'dashJumpSteer', label: 'Steered Dash turning', min: 0, max: 720, step: 10, unit: '°/s' },
     { key: 'dashJumpHeight', label: 'Dash Jump height', min: 0.2, max: 6, step: 0.1, unit: 'm' },
     { key: 'dashJumpCooldown', label: 'Dash cooldown', min: 0, max: 5, step: 0.1, unit: 's' },
+    { key: 'farSpeed', label: 'Farther Dash speed', min: 8, max: 45, step: 1, unit: 'm/s' },
+    { key: 'farTime', label: 'Farther Dash duration', min: 0.1, max: 3, step: 0.05, unit: 's' },
+    { key: 'jetFuel', label: 'Jet Pack flight time', min: 0.5, max: 10, step: 0.25, unit: 's' },
+    { key: 'jetRefill', label: 'Jet Pack refill time', min: 0.5, max: 10, step: 0.25, unit: 's' },
+    { key: 'jetClimb', label: 'Jet Pack climb', min: 2, max: 15, step: 0.5, unit: 'm/s' },
+    { key: 'jetSpeed', label: 'Jet Pack speed', min: 4, max: 25, step: 0.5, unit: 'm/s' },
+    { key: 'jetCooldown', label: 'Jet Pack cooldown (No Fuel)', min: 0, max: 15, step: 0.5, unit: 's' },
   ] },
   { title: 'Gun', fields: [
     { key: 'fireRate', label: 'Fire rate', min: 2, max: 20, step: 0.5, unit: '/s' },

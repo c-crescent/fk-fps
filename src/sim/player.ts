@@ -3,10 +3,13 @@ import { RANGE } from '../content/range'
 import type { Tuning } from '../content/tuning'
 import type { Command } from './command'
 import type { EventQueue } from './events'
+import { Moves } from './moves'
 import { GROUP, type Physics } from './physics'
 
 export const PLAYER = { radius: 0.4, height: 1.8, eye: 1.62 }
-const COYOTE = 0.09, JUMP_BUFFER = 0.12, DASH_BUFFER = 0.2
+/** For this long after leaving the ground, it still counts as standing on it. */
+export const COYOTE = 0.09
+const JUMP_BUFFER = 0.12
 
 /** An upright box the player cannot walk into. */
 export interface Obstacle {
@@ -22,7 +25,7 @@ export class Player {
   px = 0; py = 0; pz = 0            // previous step, for smoothing between steps
   vx = 0; vy = 0; vz = 0
   grounded = false
-  /** Seconds until the Dash Jump is ready again. */
+  /** Seconds until the next dash is ready. */
   dashJumpCooldown = 0
   /** Time left in the dash. */
   dashTimer = 0
@@ -37,11 +40,11 @@ export class Player {
   /** Hides the sudden height change of stairs from the camera; decays to zero. */
   stepOffset = 0; prevStepOffset = 0
 
-  private airJumpsLeft = 0
-  private dashX = 0; private dashZ = 0
-  private sinceGround = 0
-  private jumpBuffer = 0
-  private dashBuffer = 0
+  /** The movement skill. */
+  readonly moves: Moves
+  airJumpsLeft = 0
+  sinceGround = 0
+  jumpBuffer = 0
   private readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
   private readonly want = { x: 0, y: 0, z: 0 }
@@ -51,6 +54,7 @@ export class Player {
     const made = physics.addCapsule(PLAYER.radius, PLAYER.height, GROUP.player)
     this.body = made.body; this.collider = made.collider
     this.hp = t.health
+    this.moves = new Moves(this, physics)
     this.teleport(spawn[0], spawn[1], spawn[2])
   }
 
@@ -58,9 +62,16 @@ export class Player {
 
   teleport(x: number, y: number, z: number): void {
     this.x = this.px = x; this.y = this.py = y; this.z = this.pz = z
-    this.vx = this.vy = this.vz = this.dashJumpCooldown = this.dashTimer = this.stepOffset = this.prevStepOffset = 0
+    this.vx = this.vy = this.vz = this.stepOffset = this.prevStepOffset = 0
+    this.moves.reset()
     this.want.x = x; this.want.y = y + PLAYER.height / 2; this.want.z = z
     this.body.setTranslation(this.want, true)
+    this.body.setNextKinematicTranslation(this.want)
+  }
+  /** Puts the player somewhere on the next step, without ordinary movement. */
+  place(x: number, y: number, z: number): void {
+    this.x = x; this.y = y; this.z = z; this.grounded = false
+    this.want.x = x; this.want.y = y + PLAYER.height / 2; this.want.z = z
     this.body.setNextKinematicTranslation(this.want)
   }
 
@@ -75,42 +86,15 @@ export class Player {
     const wl = Math.hypot(wx, wz)
     if (wl > 1) { wx /= wl; wz /= wl }
 
-    if (this.dashTimer <= 0) this.dashJumpCooldown = Math.max(0, this.dashJumpCooldown - dt)
     this.jumpBuffer = cmd.jump ? JUMP_BUFFER : Math.max(0, this.jumpBuffer - dt)
-
-    // Starts from the ground only; a press just before landing still counts
-    this.dashBuffer = cmd.movement ? DASH_BUFFER : Math.max(0, this.dashBuffer - dt)
-    if (this.dashBuffer > 0 && this.dashJumpCooldown <= 0 && this.dashTimer <= 0 && (this.grounded || this.sinceGround < COYOTE)) {
-      this.dashBuffer = 0
-      // Towards the keys you hold, or straight ahead
-      const l = Math.hypot(wx, wz)
-      this.dashX = l > 0.01 ? wx / l : -sin
-      this.dashZ = l > 0.01 ? wz / l : -cos
-      this.dashTimer = t.dashJumpTime
-      this.dashJumpCooldown = t.dashJumpCooldown     // starts counting once the dash is over
-      events.push('dash')
-    }
-    if (this.dashTimer > 0) {
-      this.dashTimer -= dt
-      if (this.dashTimer < 1e-9) this.dashTimer = 0
-      this.steerDash(wx, wz, t.dashJumpSteer * (Math.PI / 180) * dt)
-      this.vx = this.dashX * t.dashJumpSpeed; this.vz = this.dashZ * t.dashJumpSpeed
-      this.vy -= t.gravity * dt
-      if (this.jumpBuffer > 0) {
-        // Jump cancels the dash at any point and keeps its speed.
-        this.dashTimer = this.jumpBuffer = 0
-        this.vy = Math.sqrt(2 * t.gravity * t.dashJumpHeight)
-        this.sinceGround = COYOTE
-        this.grounded = false
-        events.push('leap')
-      }
-    } else {
+    if (!this.moves.step(cmd, wx, wz, t, dt, events)) {
       if (this.grounded) this.applyFriction(t, dt)
       this.accelerate(wx, wz, t.runSpeed * (this.crowded ? t.crowdDrag : 1), this.grounded ? t.groundAccel : t.airAccel, dt)
       this.vy -= t.gravity * dt
     }
+    if (this.moves.goBack(dt)) return
 
-    if (this.jumpBuffer > 0) {
+    if (this.jumpBuffer > 0 && this.dashTimer <= 0) {
       const fromGround = this.grounded || this.sinceGround < COYOTE
       if (fromGround || this.airJumpsLeft > 0) {
         if (!fromGround) this.airJumpsLeft--
@@ -125,14 +109,6 @@ export class Player {
     this.move(t, dt, events)
   }
 
-  /** Turns the dash towards the held keys, a limited amount per step. */
-  private steerDash(wx: number, wz: number, most: number): void {
-    if (Math.hypot(wx, wz) < 0.01) return
-    const turn = Math.atan2(this.dashX * wz - this.dashZ * wx, this.dashX * wx + this.dashZ * wz)
-    const a = Math.max(-most, Math.min(most, turn)), c = Math.cos(a), s = Math.sin(a), x = this.dashX
-    this.dashX = x * c - this.dashZ * s; this.dashZ = x * s + this.dashZ * c
-  }
-
   private applyFriction(t: Tuning, dt: number): void {
     const speed = Math.hypot(this.vx, this.vz)
     if (speed < 0.01) { this.vx = this.vz = 0; return }
@@ -141,7 +117,7 @@ export class Player {
   }
 
   /** Pushes towards the wished direction but never slows existing momentum, so leaps carry. */
-  private accelerate(wx: number, wz: number, maxSpeed: number, accel: number, dt: number): void {
+  accelerate(wx: number, wz: number, maxSpeed: number, accel: number, dt: number): void {
     const l = Math.hypot(wx, wz)
     if (l < 0.01) return
     const target = maxSpeed * l, dx = wx / l, dz = wz / l
@@ -206,8 +182,7 @@ export class Player {
     if (this.vy > 0 && moved.y < want.y * 0.5) this.vy = 0
 
     this.x += moved.x; this.y += moved.y; this.z += moved.z
-    // Running flat into a wall ends the dash instead of pinning you there
-    if (this.dashTimer > 0 && Math.hypot(moved.x, moved.z) < 0.25 * t.dashJumpSpeed * dt) this.dashTimer = 0
+    if (this.dashTimer > 0 && Math.hypot(moved.x, moved.z) < 0.25 * t.dashJumpSpeed * dt) this.moves.blocked()
     // The room has no roof: an invisible limit above the walls keeps long leaps inside
     const mx = RANGE.walls.x - PLAYER.radius, mz = RANGE.walls.z - PLAYER.radius
     if (Math.abs(this.x) > mx) { this.x = Math.sign(this.x) * mx; this.vx = 0 }

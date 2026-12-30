@@ -15,7 +15,7 @@ import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean; /** Weapon tree nodes to begin with, for trying them out. */ weapon?: readonly string[] }
+export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[] }
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
@@ -72,7 +72,8 @@ export class World {
     }
     this.rifle = new Rifle({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats,
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
-    for (const id of options.weapon ?? []) this.build.take({ type: 'tree', category: 'weapon', id, title: '', text: '' })
+    for (const category of ['weapon', 'movement'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
+    this.player.moves.learn(this.build.path('movement'))
     this.rifle.configure(this.build)
     this.special = new Grenade(this.physics, (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null })
     this.special.machines = this.fight?.machines ?? []
@@ -100,9 +101,9 @@ export class World {
       weapon.step(false, false, tuning, DT, this.events, true)
       return
     }
-    const dashing = player.dashTimer > 0
     player.step(cmd, tuning, DT, this.events)
-    this.perks(cmd, !dashing && player.dashTimer > 0)
+    this.perks(cmd, player.moves.used)
+    player.moves.used = false
     if (player.y < -20) player.teleport(...RANGE.spawn)
     for (const t of this.targets) {
       if (t.step(DT, player.x, player.z)) this.events.push('respawn', t.x, t.y + 1, t.z)
@@ -136,6 +137,7 @@ export class World {
     p.hp = Math.min(this.tuning.health, p.hp + Math.max(0, this.tuning.health - before))
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
     this.rifle.configure(this.build)
+    if (card.type === 'tree' && card.category === 'movement') p.moves.learn(this.build.path('movement'))
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
@@ -203,7 +205,7 @@ export class World {
     const p = this.player, before = p.hp
     if (!this.fight) return
     p.hp = Math.min(this.tuning.health, p.hp + this.tuning.healPerKill * (finished ? UTILITY.finisherHeal : 1))
-    if (m && this.build.has('momentum')) p.dashJumpCooldown = Math.max(0, p.dashJumpCooldown - UTILITY.momentumPerPoint * THREAT[m.kind])
+    if (m && this.build.has('momentum')) p.moves.refund(UTILITY.momentumPerPoint * THREAT[m.kind], this.tuning)
     if (p.hp > before) this.events.push('heal', 0, 0, 0, 0, 0, 0, p.hp - before)
   }
 

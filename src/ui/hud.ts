@@ -9,6 +9,7 @@ export class Hud {
   private readonly mark = $('hitmark')
   private readonly reloadBar = $('reloadbar'); private readonly reloadFill = this.reloadBar.firstElementChild as HTMLElement
   private readonly dashFill = $('dash').querySelector('b')!
+  private readonly dashName = $('dash').querySelector('span')!
   private readonly specialBox = $('special'); private readonly specialFill = this.specialBox.querySelector('b')!; private special = -1
   private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
@@ -109,8 +110,9 @@ export class Hud {
     const shown = Math.min(1, Math.round(this.markTime * 100) / 8)
     if (shown !== this.markShown) { this.markShown = shown; this.mark.style.opacity = String(shown) }
 
-    // Drains while you dash, then refills with the cooldown
-    const left = p.dashTimer > 0 ? p.dashTimer / t.dashJumpTime : 1 - Math.min(1, p.dashJumpCooldown / (t.dashJumpCooldown || 1))
+    // Drains while in use, then refills
+    this.text(this.dashName, p.moves.label)
+    const left = p.moves.ready(t)
     const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
     const special = Math.round(world.special.ready(t) * 60) / 60
@@ -120,7 +122,8 @@ export class Hud {
     if (alt) {
       const full = Math.round(world.rifle.altReady * 60) / 60
       if (full !== this.alt) { this.alt = full; this.altFill.style.transform = `scaleX(${full})` }
-      this.altBox.classList.toggle('waiting', full < 1 && world.rifle.active <= 0)
+      this.altBox.classList.toggle('waiting', !world.rifle.altUsable)
+      this.altBox.classList.toggle('rail', alt === 'Railgun')
     }
     const reload = w.reloading > 0 ? Math.max(0.01, Math.round((1 - w.reloading / t.reloadTime) * 60) / 60) : 0
     if (reload !== this.reload) {

@@ -31,6 +31,8 @@ const RANGE = 120
 export class Rifle {
   /** Railgun charge, 0 to 1. */
   charge = 0
+  /** Charge the last railgun shot was fired with. */
+  power = 1
   /** Seconds the lock or the turret has left. */
   active = 0
   cooldown = 0
@@ -61,6 +63,10 @@ export class Rifle {
     const time = this.turret ? RIFLE.turretTime : RIFLE.lockTime, wait = this.turret ? RIFLE.turretCooldown : RIFLE.lockCooldown
     return this.active > 0 ? this.active / time : 1 - this.cooldown / wait
   }
+  /** The railgun fires from a part charge, for the same part of its damage. */
+  get canRail(): boolean { return this.charge >= RIFLE.railLeast }
+  /** False while the right mouse button would do nothing. */
+  get altUsable(): boolean { return this.nodes.has('railgun') ? this.canRail : this.active > 0 || this.cooldown <= 0 }
   get turretOn(): boolean { return this.turret && this.active > 0 }
   get turretTarget(): Foe | null { return this.turretOn && this.turretAt?.alive ? this.turretAt : null }
 
@@ -68,7 +74,7 @@ export class Rifle {
     const { events } = this.f
     this.tick++
     this.flyRounds(dt, t)
-    if (this.nodes.has('railgun')) { if (cmd.alt && this.charge >= 1) { this.charge = 0; this.rail(cmd, t) } return }
+    if (this.nodes.has('railgun')) { if (cmd.alt && this.canRail) { this.power = this.charge; this.charge = 0; this.rail(cmd, t) } return }
     if (!this.nodes.has('lockOn')) return
     if (this.active > 0) {
       this.active -= dt
@@ -112,8 +118,9 @@ export class Rifle {
       stats.hits++
       if (weak) stats.weakHits++
       if (n.has('railgun') && this.charge < 1) {
+        const could = this.canRail
         this.charge = Math.min(1, this.charge + (weak ? 2 : 1) / RIFLE.railHits + 1e-9)
-        if (this.charge >= 1) events.push('altReady')
+        if (this.charge >= 1 || (!could && this.canRail)) events.push('altReady')
       }
       this.f.wound(h.foe, base * (weak ? t.weakPointMultiplier : 1), h.x, h.y, h.z, h.nx, h.ny, h.nz, dx, dy, dz, weak)
     }
@@ -138,7 +145,7 @@ export class Rifle {
   private rail(cmd: Command, t: Tuning): void {
     const { player: p } = this.f, cp = Math.cos(cmd.pitch), n = this.nodes
     const dx = -Math.sin(cmd.yaw) * cp, dy = Math.sin(cmd.pitch), dz = -Math.cos(cmd.yaw) * cp
-    const ox = p.x, oy = p.y + PLAYER.eye, oz = p.z, damage = t.damage * RIFLE.railDamage
+    const ox = p.x, oy = p.y + PLAYER.eye, oz = p.z, damage = t.damage * RIFLE.railDamage * this.power
     const hurt = (h: Hit, ax: number, ay: number, az: number, k = 1) =>
       this.f.wound(h.foe!, damage * k * (h.weak ? t.weakPointMultiplier : 1), h.x, h.y, h.z, h.nx, h.ny, h.nz, ax, ay, az, h.weak)
     if (n.has('railPierce')) {

@@ -17,13 +17,13 @@ export const STATS = {
   health: { label: 'max health', keys: ['health'], how: 'more', up: 0.06, down: 0.04, whole: true, least: -0.5 },
   heal: { label: 'health per kill', keys: ['healPerKill'], how: 'more', up: 0.12, down: 0.08 },
   runSpeed: { label: 'run speed', keys: ['runSpeed'], how: 'more', up: 0.03, down: 0.02 },
-  movementCooldown: { label: 'movement cooldown', keys: ['dashJumpCooldown'], how: 'shorter', up: 0.06, down: 0.04 },
+  movementCooldown: { label: 'movement cooldown', keys: ['dashJumpCooldown', 'jetCooldown', 'jetRefill'], how: 'shorter', up: 0.06, down: 0.04 },
   specialCooldown: { label: 'special cooldown', keys: ['grenadeCooldown'], how: 'shorter', up: 0.06, down: 0.04 },
   melee: { label: 'melee damage and reach', keys: ['meleeDamage', 'meleeReach'], how: 'more', up: 0.12, down: 0.08 },
   // Only from finished trees, never traded
   blastDamage: { label: 'grenade damage', keys: ['grenadeDamage'], how: 'more', up: 0.08, down: 0 },
   blastRadius: { label: 'grenade blast radius', keys: ['grenadeRadius'], how: 'more', up: 0.06, down: 0 },
-  dashTime: { label: 'dash duration', keys: ['dashJumpTime'], how: 'more', up: 0.08, down: 0 },
+  dashTime: { label: 'movement duration', keys: ['dashTime', 'dashJumpTime', 'farTime', 'jetFuel'], how: 'more', up: 0.08, down: 0 },
 } satisfies Record<string, Stat>
 export type StatId = keyof typeof STATS
 export const statOf = (id: StatId): Stat => STATS[id]
@@ -62,7 +62,7 @@ export const UTILITY = {
 export interface TreeNode { id: string; title: string; text: string; next?: TreeNode[] }
 export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
   weapon: [
-    { id: 'railgun', title: 'Railgun', text: 'Rifle hits charge a railgun. Fire it with the right mouse button.', next: [
+    { id: 'railgun', title: 'Railgun', text: 'Rifle hits charge a railgun. Right mouse fires it from 20% charge; more charge, more damage.', next: [
       { id: 'railFork', title: 'Fork', text: 'The railgun shot splits towards up to 3 machines behind the one it hits.' },
       { id: 'railPierce', title: 'Pierce', text: 'The railgun shot goes through every machine in its path.' },
       { id: 'railBounce', title: 'Bounce', text: 'The railgun shot bounces once, off machines and walls, towards another machine.' },
@@ -78,13 +78,35 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
       { id: 'lockTurret', title: 'Shoulder Turret', text: 'Instead of locking on, summons a turret that aims by itself for 6 seconds.' },
     ] },
   ],
-  special: [], movement: [],
+  special: [],
+  movement: [
+    { id: 'dashJump', title: 'Dash Jump', text: 'A longer dash that Space cancels into a high leap at full speed.', next: [
+      { id: 'leapCharge', title: 'Second Charge', text: 'Holds two dashes.' },
+      { id: 'leapAir', title: 'Air Dash', text: 'Dash once more while you are in the air.' },
+      { id: 'leapJump', title: 'Jump After Dash', text: 'Jump once more after the leap.' },
+    ] },
+    { id: 'farDash', title: 'Farther Dash', text: 'A much faster, longer dash that runs up walls and over the top.', next: [
+      { id: 'farSteer', title: 'Steered Dash', text: 'Change direction while dashing.' },
+      { id: 'farReturn', title: 'Backwards Dash', text: 'Press again within 2 seconds to go back to where the dash started.' },
+      { id: 'farCharge', title: 'Second Charge', text: 'Holds two dashes.' },
+    ] },
+    { id: 'jetPack', title: 'Jet Pack', text: 'Hold Shift to fly. Fuel refills on the ground.', next: [
+      { id: 'jetBurst', title: 'Burst Start', text: 'Starting the jet pack launches you up and forward.' },
+      { id: 'jetTimed', title: 'No Fuel', text: 'One press gives 3 seconds of free flight, then a cooldown.' },
+      { id: 'jetHover', title: 'Hover', text: 'Slower, but stays up more than twice as long.' },
+    ] },
+  ],
 }
 /** Damage values are multiples of the rifle's damage, so weapon damage upgrades keep counting. */
 export const RIFLE = {
-  railHits: 20, railDamage: 10, forks: 3, forkReach: 16, forkDamage: 0.6, bounceReach: 30,
+  railHits: 20, railDamage: 10, railLeast: 0.2, forks: 3, forkReach: 16, forkDamage: 0.6, bounceReach: 30,
   burstDamage: 1.3, burstRate: 0.95, burstGap: 0.045, areaRate: 0.7, areaRadius: 2.2, thirdRadius: 2.4, thirdDamage: 2.5,
   launcherRate: 0.25, launcherCost: 3, launcherDamage: 4.2, launcherRadius: 2.6, launcherSpeed: 40, launcherDrop: 14,
   lockTime: 3, lockCooldown: 7, lockAngle: 22, lockReach: 50, headAngle: 4.5, wallDamage: 0.5,
   turretTime: 6, turretCooldown: 8, turretRate: 8, turretDamage: 0.6, turretReach: 35,
+}
+export const MOVES = {
+  airDashTime: 0.35, climbSpeed: 14, climbMost: 5.6, wallJump: 7, returnTime: 2, returnSpeed: 45,
+  thrust: 60, jetGrip: 6, ceiling: 7, burstUp: 14, burstSide: 16, burstFuel: 0.12, burstGap: 0.7, timedFlight: 1.5,
+  hoverFuel: 2.4, hoverSpeed: 0.6, hoverHeight: 3,
 }

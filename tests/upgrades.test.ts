@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULT_TUNING } from '../src/content/tuning'
-import { RIFLE, STATS, TRADED, TREES, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
+import { MOVES, RIFLE, STATS, TRADED, TREES, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
 import { Build, statText } from '../src/sim/build'
 import { newCommand, type Command } from '../src/sim/command'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
@@ -197,6 +197,13 @@ describe('rifle tree', () => {
     run(w, 0.1, { alt: true, pitch: LOW }); expect(lost(m) - before).toBeCloseTo(200); expect(w.rifle.charge).toBe(0); run(w, 0.1, { alt: true, pitch: LOW }); expect(lost(m) - before).toBeCloseTo(200)
     const h = armed(['railgun'], still); dummy(h, 0, 0, 14); const up = Math.atan2(2.42 - 1.62, 10); run(h, 5, { fire: true, pitch: up }, () => h.rifle.charge >= 1); expect(h.stats.weakHits).toBe(10)
   })
+  it('Railgun: fires from 20% charge, with that share of its damage', () => {
+    for (const [charge, dealt] of [[0.15, 0], [0.2, 40], [0.5, 100]] as const) {
+      const w = armed(['railgun'], still), m = dummy(w, 0, 0, 14); run(w, 0.1); w.rifle.charge = charge
+      expect(w.rifle.altUsable).toBe(dealt > 0); run(w, 0.1, { alt: true, pitch: LOW }); expect(lost(m)).toBeCloseTo(dealt); expect(w.rifle.charge).toBe(dealt ? 0 : charge)
+    }
+    const w = armed(['railgun'], still); dummy(w, 0, 0, 14); run(w, 5, { fire: true, pitch: LOW }, () => w.rifle.altUsable); expect(w.stats.hits).toBe(4)
+  })
   it('Fork: also hits up to three machines behind the first, never those in front of it', () => {
     let all: ReturnType<typeof dummy>[] = []
     rail(['railgun', 'railFork'], (w) => { all = [dummy(w, 0, 0, 16), dummy(w, 1, -3, 11), dummy(w, 2, 3, 11), dummy(w, 3, 5, 20)] })
@@ -279,4 +286,83 @@ describe('rifle tree', () => {
     }
   }, 60000)
   it('keeps its numbers sane', () => { expect(RIFLE.turretRate * RIFLE.turretDamage).toBeLessThan(DEFAULT_TUNING.fireRate) })
+})
+
+describe('dash tree', () => {
+  const mover = (path: string[], tuning = {}) => { const w = new World({ ...DEFAULT_TUNING, ...tuning }, { seed: 7, movement: path }); w.player.teleport(-3, 0.05, 26); run(w, 0.3); return w }
+  const top = (w: World, seconds: number, cmd: Partial<Command>, high = { y: 0 }) => { run(w, seconds, cmd, () => { high.y = Math.max(high.y, w.player.y) }); return high.y }
+
+  it('plain dash: straight, about half as far, and a jump out of it loses the speed', () => {
+    const w = mover([]), z = w.player.z; run(w, 0.1, { movement: true, forward: 1 }); run(w, 0.37, { right: 1 }); expect(Math.abs(w.player.vx)).toBeLessThan(0.1); expect(w.player.dashTimer).toBeGreaterThan(0)
+    run(w, 0.05); const far = z - w.player.z; expect(far).toBeGreaterThan(6.5); expect(far).toBeLessThan(8.5)
+    const j = mover([]); run(j, 0.2, { movement: true }); run(j, 0.05, { jump: true }); expect(count(j, 'leap')).toBe(0); expect(count(j, 'jump')).toBe(1); expect(-j.player.vz).toBeLessThanOrEqual(DEFAULT_TUNING.runSpeed + 0.1); expect(j.player.dashTimer).toBe(0)
+  })
+  it.each(['leapCharge', 'farCharge'])('%s: two dashes, each of which comes back', (id) => {
+    const dashes = (path: string[]) => { const w = mover(path, { dashJumpSpeed: 3, farSpeed: 3 }); run(w, 1.1, { movement: true }); run(w, 0.2, { movement: true }); return w }
+    const first = id === 'leapCharge' ? 'dashJump' : 'farDash'; expect(count(dashes([first]), 'dash')).toBe(1)
+    const w = dashes([first, id]); expect(count(w, 'dash')).toBe(2); expect(w.player.moves.stock).toBe(0); run(w, 2.5); expect(w.player.moves.stock).toBe(1); run(w, 1.6); expect(w.player.moves.stock).toBe(2)
+  })
+  it('Air Dash: one level dash per time in the air', () => {
+    const w = mover(['dashJump', 'leapAir']); run(w, 0.15, { movement: true }); run(w, 0.25, { jump: true }); const y = w.player.y
+    run(w, 0.2, { movement: true, right: 1 }); expect(count(w, 'dash')).toBe(2); expect(w.player.vx).toBeGreaterThan(14); expect(Math.abs(w.player.y - y)).toBeLessThan(0.05)
+    run(w, 0.25); run(w, 0.05, { movement: true }); expect(count(w, 'dash')).toBe(2)
+    const plain = mover(['dashJump']); run(plain, 0.15, { movement: true }); run(plain, 0.25, { jump: true }); run(plain, 0.1, { movement: true }); expect(count(plain, 'dash')).toBe(1)
+  })
+  it('Jump After Dash: three jumps with Double Jump, two without, and only after a leap', () => {
+    const jumps = (path: string[], airJumps: number, dash: boolean) => { const w = mover(path, { airJumps }); if (dash) run(w, 0.15, { movement: true }); for (let i = 0; i < 5; i++) run(w, 0.15, { jump: true }); return count(w, 'leap') + count(w, 'jump') + count(w, 'airjump') }
+    expect(jumps(['dashJump', 'leapJump'], 1, true)).toBe(3); expect(jumps(['dashJump', 'leapJump'], 0, true)).toBe(2); expect(jumps(['dashJump'], 0, true)).toBe(1); expect(jumps(['dashJump', 'leapJump'], 1, false)).toBe(2)
+  })
+  it('Farther Dash: much farther on the flat', () => {
+    const w = mover(['farDash']), z = w.player.z; run(w, 1, { movement: true }); expect(z - w.player.z).toBeGreaterThan(18); expect(count(w, 'leap')).toBe(0)
+  })
+  it('Farther Dash: goes up a wall and over the top; the plain dash does not', () => {
+    // The block in the middle is 4.8 m high, its near side at z = -15.5
+    const go = (path: string[]) => { const w = mover(path); w.player.teleport(3, 0.05, -11); run(w, 0.2); run(w, 1.2, { movement: true }); return w.player }
+    const up = go(['farDash']); expect(up.y).toBeCloseTo(4.8, 1); expect(up.z).toBeLessThan(-15.3); expect(go([]).y).toBeLessThan(0.1)
+  })
+  it('Farther Dash: cannot climb out of the room, and Space pushes off the wall', () => {
+    const w = mover(['farDash']); w.player.teleport(19, 0.05, 20); run(w, 0.2); expect(top(w, 2, { movement: true, right: 1 })).toBeLessThan(7); expect(w.player.x).toBeLessThan(24)
+    const j = mover(['farDash']); j.player.teleport(21, 0.05, 20); run(j, 0.2); run(j, 1, { movement: true, right: 1 }, () => j.player.moves.climbing && j.player.y > 1); run(j, 0.1, { jump: true }); expect(j.player.vx).toBeLessThan(-5); expect(j.player.dashTimer).toBe(0)
+  })
+  it('Steered Dash: turns with the keys', () => {
+    const turn = (path: string[]) => { const w = mover(path); w.player.teleport(-10, 0.05, 24); run(w, 0.2); run(w, 0.1, { movement: true, forward: 1 }); run(w, 0.45, { right: 1 }); return w.player.vx }
+    expect(turn(['farDash', 'farSteer'])).toBeGreaterThan(20); expect(turn(['farDash'])).toBeLessThan(1)
+  })
+  it('Backwards Dash: a second press goes back to the start, for two seconds, from anywhere', () => {
+    const w = mover(['farDash', 'farReturn']), { x, z } = w.player; run(w, 1.05, { movement: true }); run(w, 0.8, { right: 1 }); expect(z - w.player.z).toBeGreaterThan(15); expect(w.player.moves.label).toBe('Return')
+    run(w, 1.2, { movement: true }); expect(count(w, 'return')).toBe(1); expect(Math.hypot(w.player.x - x, w.player.z - z)).toBeLessThan(0.2); expect(w.player.grounded).toBe(true)
+    const late = mover(['farDash', 'farReturn']); run(late, 1.05, { movement: true }); run(late, 2.1); run(late, 0.2, { movement: true }); expect(count(late, 'return')).toBe(0)
+    const wall = mover(['farDash', 'farReturn']); wall.player.teleport(3, 0.05, -11); run(wall, 0.2); run(wall, 1, { movement: true }); expect(wall.player.y).toBeGreaterThan(4); run(wall, 1, { movement: true }); expect(wall.player.y).toBeLessThan(0.1); expect(wall.player.z).toBeCloseTo(-11, 0)
+  })
+  it('Jet Pack: flies while held, burns fuel, refills on the ground only', () => {
+    const w = mover(['jetPack']); let up = 0; const hold = { movement: true, movementHeld: true }
+    run(w, 3, { ...hold, forward: 1 }, () => { if (w.player.moves.thrusting) up++ }); expect(up / STEP_HZ).toBeCloseTo(DEFAULT_TUNING.jetFuel, 1)
+    const f = mover(['jetPack']); const high = top(f, 1.5, hold); expect(high).toBeGreaterThan(5); expect(high).toBeLessThan(8); const left = f.player.moves.fuel; run(f, 0.3); expect(f.player.moves.fuel).toBe(left); run(f, 4.5); expect(f.player.moves.fuel).toBe(1); expect(count(f, 'dash')).toBe(0)
+  })
+  it('Burst Start: a much faster start', () => {
+    const early = (path: string[]) => { const w = mover(path); run(w, 0.3, { movement: true, movementHeld: true, forward: 1 }); return { y: w.player.y, v: -w.player.vz } }
+    const a = early(['jetPack']), b = early(['jetPack', 'jetBurst']); expect(b.y).toBeGreaterThan(a.y * 1.3); expect(b.v).toBeGreaterThan(a.v + 1)
+  })
+  it('No Fuel: three seconds of flight, then a cooldown', () => {
+    const w = mover(['jetPack', 'jetTimed']); let up = 0; const see = () => { if (w.player.moves.thrusting) up++ }
+    run(w, 4, { movement: true, movementHeld: true }, see); expect(up / STEP_HZ).toBeCloseTo(DEFAULT_TUNING.jetFuel * MOVES.timedFlight, 1); up = 0
+    run(w, 1, { movement: true, movementHeld: true }, see); expect(up).toBe(0); run(w, 4); run(w, 0.5, { movement: true, movementHeld: true }, see); expect(up).toBeGreaterThan(50)
+  })
+  it('Hover: slower, lasts longer, stays a few metres up', () => {
+    const w = mover(['jetPack', 'jetHover']); let up = 0, high = 0
+    run(w, 6, { movement: true, movementHeld: true, forward: 1 }, () => { if (w.player.moves.thrusting) { up++; high = Math.max(high, w.player.y); if (up > 120) expect(Math.hypot(w.player.vx, w.player.vz)).toBeLessThan(8) } })
+    expect(up / STEP_HZ).toBeCloseTo(DEFAULT_TUNING.jetFuel * MOVES.hoverFuel, 1); expect(high).toBeGreaterThan(2.5); expect(high).toBeLessThan(8)
+  })
+  it('Momentum also gives fuel back', () => {
+    const w = mover(['jetPack']); w.player.moves.fuel = 0.2; w.player.moves.refund(1.5, w.tuning); expect(w.player.moves.fuel).toBeCloseTo(0.2 + 1.5 / DEFAULT_TUNING.jetRefill)
+  })
+  it.each(TREES.movement.flatMap((v) => [[v.id], ...v.next!.map((n) => [v.id, n.id])]).map((p) => [p.join(' ')]))('%s: a wild fight never leaves the room', (path) => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e6, startWave: 9, dashJumpCooldown: 0.3, jetCooldown: 0.5, jetRefill: 0.5 }, { seed: 5, fight: true, movement: path.split(' ') }), rng = new Rng(4); let k = 0, yaw = 0
+    run(w, 25, { fire: true }, (c) => {
+      if (k % 60 === 0) { yaw = rng.next() * 6.3; c.forward = rng.next() < 0.7 ? 1 : 0; c.right = Math.floor(rng.next() * 3) - 1; c.movementHeld = rng.next() < 0.6 }
+      c.yaw = yaw; c.jump = rng.next() < 0.015; c.movement = rng.next() < 0.02; k++
+      const p = w.player; if (!(p.y > -0.1 && p.y < 11 && Math.abs(p.x) < 24 && Math.abs(p.z) < 28)) throw new Error(`outside: ${p.x} ${p.y} ${p.z}`)
+    })
+    expect(w.fight!.machines.some((m) => m.alive)).toBe(true)
+  }, 30000)
 })

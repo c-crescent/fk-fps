@@ -23,7 +23,7 @@ A Weapon card shows one variant. If you do not take it, the next Weapon card is 
 ### Rifle
 | Level 1 | What it does | Level 2: one of |
 |---|---|---|
-| **Railgun** | Rifle hits charge a railgun, fired with right click | **Fork**: the shot forks to enemies behind the target |
+| **Railgun** | Rifle hits charge a railgun, fired with right click from 20% charge. Damage follows the charge | **Fork**: the shot forks to enemies behind the target |
 | | | **Pierce**: the shot goes through enemies |
 | | | **Bounce**: the shot bounces once, even off surfaces |
 | **Burst** | Higher damage per second, uses less ammo | **Area damage**: slower, and cannot hit weak points |
@@ -79,9 +79,11 @@ The basic Dash only dashes. The Dash Jump becomes an upgrade.
 | | | **Hover**: slower, but stays up longer |
 
 Notes
-- The game today steers the dash with the movement keys. That becomes Steered Dash, so the basic Dash goes straight.
-- Today's dash lasts 1 second and covers 15 m. The basic Dash has to be shorter for Farther Dash to matter.
-- The playable build keeps the Dash Jump until upgrades exist.
+- Built. The basic Dash goes straight for 0.5 s, about 7.5 m. A jump gets you out of it, at running speed.
+- Dash Jump: 1 s at 15 m/s, leap 3 m high.
+- Farther Dash: 1 s at 22 m/s, up walls to about 5.6 m. Space pushes off the wall.
+- Backwards Dash: 2 s after the dash ends to press again; you slide back along the way you came.
+- Jet Pack: hold Shift, 2 s of fuel, 3 s to refill. No Fuel: 3 s of flight, 5 s cooldown. Hover: 60% speed, 4.8 s, about 3 m up.
 - Reading: Weapon's card rules (one variant shown, a different one next time, statistics after level 2) apply here too.
 - Reading: jet pack fuel refills on the ground.
 - Reading: dashing into a wall carries on up it for the distance left in the dash, and over the top if it reaches it.
