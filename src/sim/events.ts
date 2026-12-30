@@ -6,6 +6,7 @@ export type EventType =
   | 'rail' | 'altReady' | 'lock' | 'lockEnd' | 'turret' | 'launch' | 'pop'
   | 'scope' | 'gold' | 'leg' | 'crit' | 'execute' | 'element'
   | 'blink' | 'rift' | 'reap' | 'reapEnd'
+  | 'flash' | 'slam'
   | 'block' | 'revive' | 'shieldUp' | 'shieldDown'
   | 'spin' | 'dive' | 'bomb' | 'track' | 'beam' | 'surge'
   | 'load' | 'lob' | 'whistle' | 'shellLand'

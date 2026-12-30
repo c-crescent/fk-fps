@@ -2,7 +2,7 @@ import { GUN_SOUNDS, RATE, render, REVOLVER, SHOTGUN } from './guns'
 
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam'
+  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam' | 'flash' | 'slam'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -68,6 +68,10 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   // Rises while the line follows you, then holds one steady high note once it has stopped
   track: [1.4, () => { let ph = 0; return (t) => { const k = Math.min(1, t / 1), held = t > 1; ph += (held ? 1560 : 330 + 750 * k * k) / 44100; return (Math.sin(ph * TAU) + 0.4 * Math.sin(ph * 2 * TAU)) * 0.35 * (held ? ((t * 18) % 1 < 0.6 ? 1 : 0.15) : 0.3 + 0.5 * k) } }],
   beam: [1.8, () => { let a = 0, lp = 0; return (t, p) => { a += (92 + 5 * Math.sin(t * 60)) / 44100; lp += (noise() - lp) * 0.5; return Math.tanh((((a % 1) * 2 - 1) + ((a * 3.02) % 1 - 0.5) + lp * 0.9) * 1.8) * 0.6 * Math.min(1, t * 40, (1 - p) * 8) } }],
+  // A crack and a short ring, well above every warning
+  flash: [0.45, () => (t, p) => (noise() * Math.exp(-t * 60) + (Math.sin(TAU * 2350 * t) + Math.sin(TAU * 3530 * t) * 0.5) * 0.28 * Math.exp(-t * 9)) * 0.7 * (1 - p)],
+  // Shorter and drier than the Stomper's, so the two are never confused
+  slam: [0.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.45 * (1 - p) ** 3 + 0.02); ph += (46 + 150 * Math.exp(-t * 32)) / 44100; return Math.tanh((lp * 1.8 * Math.exp(-t * 14) + Math.sin(ph * TAU) * 1.5 * Math.exp(-t * 12)) * 1.6) * 0.85 * (1 - p) } }],
   jet: [0.2, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * 0.16; return lp * 1.3 * Math.sin(p * Math.PI) } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],

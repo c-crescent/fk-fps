@@ -140,7 +140,8 @@ export class Fight {
     for (const m of this.machines) {
       if (!m.alive) continue
       const role = ROLES[m.kind], was = m.attacking
-      m.step(DT, ctx, m.stunFor > 0 ? false : role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
+      if (m.helpless) m.hold(DT, ctx)
+      else m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
       if (!was && m.attacking) {
         if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst }[m.kind as 'ram'] / m.tempo + 0.9 }

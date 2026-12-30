@@ -84,7 +84,7 @@ export class Blink extends Moves {
       if (Math.hypot(m.x - x - ax * k, m.z - z - az * k) > (m.shape.halfWidth ?? m.shape.radius) + 0.5 || py > m.y + m.shape.height || py + PLAYER.height < m.y) continue
       if (this.path.has('cutLoad')) weapon.load(BLINK.shells, t)
       this.r.cut(m, BLINK.cut, ax / d, az / d)
-      if (m.alive && this.path.has('cutStagger')) m.stunFor = BLINK.stagger
+      if (m.alive && this.path.has('cutStagger')) m.stun(BLINK.stagger)
       if (!m.alive && this.path.has('cutChain')) { this.stock = this.most; p.dashJumpCooldown = 0 }
     }
   }

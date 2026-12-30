@@ -1,5 +1,5 @@
 import type { Tuning } from '../content/tuning'
-import { MOVES } from '../content/upgrades'
+import { MOVES, ROLL } from '../content/upgrades'
 import type { Command } from './command'
 import type { EventQueue } from './events'
 import type { Physics } from './physics'
@@ -21,6 +21,11 @@ export class Moves {
   used = false
   /** Deadeye's basic skill: works like the dash, but shorter, quicker and low to the ground. */
   roll = false
+  /** On the way down in a Slam, and the height it began at. */
+  slamming = false
+  private slamFrom = 0
+  /** Rebound: seconds left to jump back up, and how high. */
+  private reboundFor = 0; private reboundHeight = 0
   private nodes: ReadonlySet<string> = new Set()
   private buffer = 0
   private dirX = 0; private dirZ = 0
@@ -42,16 +47,18 @@ export class Moves {
   /** Call whenever the build changes. */
   learn(path: readonly string[]): void { this.nodes = new Set(path); this.reset() }
   reset(): void {
-    this.stock = this.most; this.fuel = 1; this.buffer = this.returnFor = this.flight = 0
+    this.stock = this.most; this.fuel = 1; this.buffer = this.returnFor = this.flight = this.reboundFor = 0
     this.p.dashTimer = this.p.dashJumpCooldown = 0
-    this.thrusting = this.climbing = this.returning = this.inAir = this.airDashed = false
+    this.thrusting = this.climbing = this.returning = this.inAir = this.airDashed = this.slamming = false
     this.trail.length = 0
   }
 
   /** Ends whatever is going on, without giving anything back. */
-  halt(): void { this.p.dashTimer = this.returnFor = this.flight = 0; this.climbing = this.returning = this.thrusting = false; this.trail.length = 0 }
+  halt(): void { this.p.dashTimer = this.returnFor = this.flight = this.reboundFor = 0; this.climbing = this.returning = this.thrusting = this.slamming = false; this.trail.length = 0 }
   private has(id: string): boolean { return this.nodes.has(id) }
-  get most(): number { return this.has('leapCharge') || this.has('farCharge') ? 2 : 1 }
+  get most(): number { return this.has('rollThree') ? 3 : this.has('rollTwo') || this.has('leapCharge') || this.has('farCharge') ? 2 : 1 }
+  /** In the middle of a roll that nothing can hurt. */
+  get safe(): boolean { return this.p.dashTimer > 0 && this.has('rollSafe') }
   private get jet(): boolean { return this.has('jetPack') }
   private get timed(): boolean { return this.has('jetTimed') }
   private dashTime(t: Tuning): number { return this.inAir ? MOVES.airDashTime : this.has('farDash') ? t.farTime : this.has('dashJump') ? t.dashJumpTime : t.dashTime }
@@ -59,7 +66,7 @@ export class Moves {
 
   /** For the HUD. */
   get label(): string {
-    const name = this.jet ? 'Jet Pack' : this.returnFor > 0 && this.p.dashTimer <= 0 ? 'Return' : this.has('farDash') ? 'Far Dash' : this.has('dashJump') ? 'Dash Jump' : this.roll ? 'Roll' : 'Dash'
+    const name = this.jet ? 'Jet Pack' : this.returnFor > 0 && this.p.dashTimer <= 0 ? 'Return' : this.has('farDash') ? 'Far Dash' : this.has('dashJump') ? 'Dash Jump' : this.reboundFor > 0 ? 'Rebound' : this.roll ? 'Roll' : 'Dash'
     return this.most > 1 ? `${name} ${this.stock}` : name
   }
   /** 1 when ready; drains while in use, then fills up again. */
@@ -67,8 +74,9 @@ export class Moves {
     const p = this.p
     if (this.jet && !this.timed) return this.fuel
     if (this.flight > 0) return this.flight / this.flightTime(t)
-    if (p.dashTimer > 0) return p.dashTimer / this.dashTime(t)
+    if (p.dashTimer > 0) return Math.min(1, p.dashTimer / this.dashTime(t))
     if (this.returnFor > 0) return this.returnFor / MOVES.returnTime
+    if (this.reboundFor > 0) return this.reboundFor / ROLL.reboundTime
     if (this.stock >= this.most) return 1
     const part = 1 - Math.min(1, p.dashJumpCooldown / (this.wait(t) || 1))
     return (this.stock + part) / this.most
@@ -88,7 +96,7 @@ export class Moves {
     const p = this.p, onGround = p.grounded || p.sinceGround < COYOTE
     this.sinceUse += dt
     if (p.grounded) this.airDashed = false
-    if (p.dashTimer <= 0 && this.flight <= 0 && this.stock < this.most) {
+    if (p.dashTimer <= 0 && this.flight <= 0 && !this.slamming && this.stock < this.most) {
       p.dashJumpCooldown -= dt
       if (p.dashJumpCooldown <= 0) { this.stock++; p.dashJumpCooldown = this.stock < this.most ? this.wait(t) : 0 }
     }
@@ -102,6 +110,18 @@ export class Moves {
     }
 
     this.buffer = cmd.movement ? DASH_BUFFER : Math.max(0, this.buffer - dt)
+    if (this.slamming) { p.vy = -ROLL.slamSpeed; return true }
+    if (this.reboundFor > 0) {
+      // A press just before the slam landed counts too
+      if (this.buffer > 0) {
+        this.reboundFor = this.buffer = p.jumpBuffer = 0
+        p.vy = Math.sqrt(2 * t.gravity * this.reboundHeight); p.grounded = false; p.sinceGround = COYOTE
+        events.push('leap')
+        return false
+      }
+      this.reboundFor = Math.max(0, this.reboundFor - dt)
+    }
+    if (this.buffer > 0 && p.dashTimer <= 0 && !onGround && this.stock > 0 && this.has('slam')) { this.drop(t, events); return true }
     if (this.buffer > 0 && p.dashTimer <= 0) {
       // From the ground only; a press just before landing still counts. Air Dash adds a free one per time in the air.
       const air = !onGround && this.has('leapAir') && !this.airDashed
@@ -148,6 +168,28 @@ export class Moves {
     events.push(this.roll ? 'roll' : 'dash')
   }
 
+  // --- Slam ---
+
+  /** Straight down from wherever you are, keeping a little of your speed. */
+  private drop(t: Tuning, events: EventQueue): void {
+    const p = this.p
+    if (this.stock === this.most) p.dashJumpCooldown = this.wait(t)
+    this.stock--; this.buffer = 0
+    this.slamming = this.used = true; this.slamFrom = p.y
+    p.vx *= 0.3; p.vz *= 0.3; p.vy = -ROLL.slamSpeed
+    events.push('roll')
+  }
+  /** Call after the player has moved. Returns how far a Slam fell once it hits the floor, or -1. */
+  landed(): number {
+    const p = this.p
+    // Not falling any further also counts, so an odd corner cannot hold the player in it
+    if (!this.slamming || (!p.grounded && p.y < p.py - 0.01)) return -1
+    const height = Math.max(0, this.slamFrom - p.y)
+    this.slamming = false
+    if (this.has('slamRebound')) { this.reboundFor = ROLL.reboundTime; this.reboundHeight = height }
+    return height
+  }
+
   /** Turns the dash towards the held keys, a limited amount per step. */
   private steer(wx: number, wz: number, most: number): void {
     if (Math.hypot(wx, wz) < 0.01) return
@@ -165,7 +207,11 @@ export class Moves {
   /** The dash ran into something: go up it, or stop instead of pinning the player there. */
   blocked(): void {
     if (this.climbing) return
-    if (this.has('farDash') && this.wallAhead()) this.climbing = true
+    if ((this.has('farDash') || this.has('rollClimb')) && this.wallAhead()) {
+      this.climbing = true
+      // A roll is too short to share its time with a climb
+      if (this.has('rollClimb')) this.p.dashTimer = Math.max(this.p.dashTimer, ROLL.climbTime)
+    }
     else this.p.dashTimer = 0
   }
   private climb(t: Tuning, events: EventQueue): boolean {
@@ -180,7 +226,7 @@ export class Moves {
       end(); p.vx = this.dirX * 8; p.vz = this.dirZ * 8; p.vy = 3.5
     } else {
       p.vx = this.dirX * 3; p.vz = this.dirZ * 3; p.vy = MOVES.climbSpeed; p.grounded = false; p.sinceGround = COYOTE
-      if (p.dashTimer <= 0 || p.y > this.startY + MOVES.climbMost) { end(); p.vy = 2 }
+      if (p.dashTimer <= 0 || p.y > this.startY + (this.roll ? ROLL.climbMost : MOVES.climbMost)) { end(); p.vy = 2 }
     }
     return true
   }

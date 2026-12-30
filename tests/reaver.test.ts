@@ -185,8 +185,8 @@ describe('Blink tree', () => {
     const w = off(['cut']), a = put(w, 0, 2), b = put(w, 1, 4, 0.4, 'gunners'), c = put(w, 2, 3, 4); tap(w, { movement: true }); expect([lost(a), lost(b), lost(c)].map(Math.round)).toEqual([BLINK.cut, BLINK.cut, 0])
   })
   it('Chain Cut: a kill makes it ready at once', () => { const w = off(['cut', 'cutChain']); put(w, 0, 2, 0, 'scrappers', 36); tap(w, { movement: true }); expect(w.player.moves.stock).toBe(1); run(w, 0.3); tap(w, { movement: true }); expect(w.player.moves.stock).toBe(0) })
-  it('Stagger: they stop for a second, then go on', () => {
-    const w = off(['cut', 'cutStagger']), m = put(w, 0, 2, 0, 'scrappers', 1e6, true); tap(w, { movement: true }); run(w, 0.3); const { x, z } = m; run(w, 0.5); expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.2); expect(m.attacking).toBe(false); run(w, 1); expect(Math.hypot(m.x - x, m.z - z)).toBeGreaterThan(1)
+  it('Stagger: they stop for a second, then go on and cannot be stopped again at once', () => {
+    const w = off(['cut', 'cutStagger']), m = put(w, 0, 2, 0, 'scrappers', 1e6, true); tap(w, { movement: true }); run(w, 0.3); const { x, z } = m; run(w, 0.5); expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.2); expect(m.attacking).toBe(false); run(w, 1); m.stun(1); expect(m.stunFor).toBe(0); expect(Math.hypot(m.x - x, m.z - z)).toBeGreaterThan(1)
   })
   it('Quick Load: two shells for each', () => { const w = off(['cut', 'cutLoad']); w.weapon.ammo = 1; put(w, 0, 2); put(w, 1, 4); tap(w, { movement: true }); expect(w.weapon.ammo).toBe(5) })
   it('Long Blink: nine metres where you look, up onto ledges; two with Second Charge', () => {

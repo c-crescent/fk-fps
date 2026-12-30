@@ -304,6 +304,12 @@ export class View {
           break
         case 'fell': this.shake = 1; break
         case 'spread': this.shots.explode(e.x, e.y, e.z, e.value * 0.5, world.special.color); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 30, 9, 0.07, world.special.color); break
+        case 'flash': this.shots.explode(e.x, e.y, e.z, e.value * 0.5, 0xffffff); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 40, 12, 0.06, 0xffffff); this.blast.position.set(e.x, e.y + 0.6, e.z); this.blast.intensity = 200; break
+        case 'slam':
+          this.shots.explode(e.x, e.y + 0.2, e.z, e.value * 0.6, 0xd9b98a)
+          fx.burst(e.x, e.y + 0.1, e.z, 0, 0.5, 0, 50, 9, 0.11, 0x8a8f94); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.7, 0, 20, 7, 0.07, 0xffc24a)
+          this.shake = Math.min(1, this.shake + 0.35 + 0.4 * e.nx)
+          break
         case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break

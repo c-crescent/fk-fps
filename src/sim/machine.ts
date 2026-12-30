@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { MachineKind } from '../content/machines'
 import type { Tuning } from '../content/tuning'
-import { DUAL, GRENADE } from '../content/upgrades'
+import { DUAL, GRENADE, ROLL } from '../content/upgrades'
 import type { EventQueue } from './events'
 import type { Nav } from './nav'
 import { GROUP, type Physics } from './physics'
@@ -54,13 +54,16 @@ export abstract class Machine {
   slowTo = GRENADE.slow
   /** And of Deadeye's Adaptive Bullets: frost hits so far, seconds shocked, and the fire with the damage it still has to do. */
   chill = 0; shockFor = 0
-  /** Seconds it holds still, once any attack under way is over. */
-  stunFor = 0
   fireFor = 0; fireLeft = 0; fireTick = 0; fireSource = 0; fireSpreads = false
   markTime = 0; markWeak = false; markKeep = false; markGhost = false
   /** Speed of its attacks and whether they go for the ghost. Both are fixed when an attack starts, so a warning never changes partway. */
   tempo = 1
   fooled = false
+  /** Seconds left stunned, and how long it then cannot be stunned again. */
+  stunFor = 0
+  private steady = 0
+  /** Thrown into the air by a Slam and not back on the floor yet. */
+  private tossed = false
   private shoved = 0; private shoveX = 0; private shoveZ = 0
   /** 1 right after a hit, fades to 0. */
   flash = 0
@@ -119,13 +122,39 @@ export abstract class Machine {
     this.side = this.rng.next() < 0.5 ? -1 : 1
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
     this.begin(t)
-    this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.stunFor = this.chill = 0; this.tempo = 1; this.fooled = false
-    this.maxHp = this.hp; this.ripe = false; this.shoved = 0
+    this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = false
+    this.maxHp = this.hp; this.ripe = false; this.shoved = this.stunFor = this.steady = 0; this.tossed = false
     this.solid(true); this.sync(true)
   }
 
   /** Thrown back for a moment, whatever it was doing. */
   shove(vx: number, vz: number, seconds: number): void { this.shoveX = vx; this.shoveZ = vz; this.shoved = seconds }
+
+  /** Breaks off an attack that is still only a warning. One already under way goes on to its end. */
+  protected interrupt(): void {}
+  /** Holds it still for a moment, once an attack already under way is over. */
+  stun(seconds: number): void {
+    if (!this.alive || this.stunFor > 0 || this.steady > 0) return
+    this.interrupt(); this.stunFor = seconds
+  }
+  /** Throws it up; it can do nothing until it lands. */
+  toss(up: number): void {
+    if (!this.alive) return
+    this.interrupt(); this.vy = up; this.grounded = false; this.tossed = true
+  }
+  get helpless(): boolean { return (this.stunFor > 0 || this.tossed) && !this.attacking }
+  /** Takes the place of step() while helpless. Weak points and damage work as always. */
+  hold(dt: number, ctx: FightContext): void {
+    this.tickTimers(dt)
+    if (this.stunFor > 0 && (this.stunFor -= dt) <= 0) { this.stunFor = 0; this.steady = ROLL.flashRest }
+    this.move(0, 0, 10, dt, ctx, !this.shape.halfWidth)
+    if (this.grounded) this.tossed = false
+  }
+  /** Slows its walking, never undoing something stronger. */
+  slow(to: number, seconds: number): void {
+    this.slowTo = this.slowFor > 0 ? Math.min(this.slowTo, to) : to
+    this.slowFor = Math.max(this.slowFor, seconds)
+  }
 
   /** Returns true if this hit destroyed it. */
   damage(amount: number, weak = false): boolean {
@@ -146,10 +175,9 @@ export abstract class Machine {
     this.px = this.x; this.py = this.y; this.pz = this.z; this.pyaw = this.yaw
     this.flash = Math.max(0, this.flash - dt * 8)
     if (this.ripe) { this.pulse += dt * 14; this.flash = Math.max(this.flash, 0.4 + 0.4 * Math.sin(this.pulse)) }
-    this.shoved = Math.max(0, this.shoved - dt)
+    this.shoved = Math.max(0, this.shoved - dt); this.steady = Math.max(0, this.steady - dt)
     this.slowFor = Math.max(0, this.slowFor - dt); this.frostFor = Math.max(0, this.frostFor - dt); this.markFor = Math.max(0, this.markFor - dt); this.shockFor = Math.max(0, this.shockFor - dt)
     if (this.slowFor <= 0) this.chill = 0
-    if (!this.attacking) this.stunFor = Math.max(0, this.stunFor - dt)
     if (!this.attacking) { this.tempo = this.frostFor > 0 ? GRENADE.frostPace : 1; this.fooled = this.markFor > 0 && this.markGhost }
     this.time += dt * this.tempo
   }
@@ -191,7 +219,6 @@ export abstract class Machine {
   protected move(wx: number, wz: number, grip: number, dt: number, ctx: FightContext, crowd = true): void {
     const p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     if (this.slowFor > 0 && !this.attacking) { wx *= this.slowTo; wz *= this.slowTo }
-    if (this.stunFor > 0 && !this.attacking) wx = wz = 0
     // Big machines ignore small ones but never stand inside each other
     if (!this.planted && this.loose) {
       for (const o of ctx.machines) {

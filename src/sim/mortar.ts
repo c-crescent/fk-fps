@@ -39,6 +39,8 @@ export class Mortar extends Machine {
 
   get attacking(): boolean { return this.alive && (this.state === 'load' || this.state === 'fire') }
   protected begin(t: Tuning): void { this.hp = t.mortarHealth; this.rest = 0.8; this.kick = 0; this.backing = false; this.enter('spawn') }
+  /** Shells it has already fired still come down. */
+  protected override interrupt(): void { if (this.attacking) { this.enter('walk'); this.planted = false } }
   private enter(s: MortarState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {

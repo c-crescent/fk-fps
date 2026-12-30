@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Deadeye is playable. Deadeye's Revolver and Dual Wield trees are built too. Reaver is built from a proposal that the owner has not confirmed. Not built yet: Deadeye's Dodge Roll tree. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, all Utility upgrades, the Stats cards and the three trees of every class: Vector, Deadeye and Reaver. Reaver is built from a proposal that the owner has not confirmed. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A cycle is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before each boss.
@@ -10,7 +10,7 @@ Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility
 ## Classes
 Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
 - **Vector**: starts with the Rifle, Dash and Grenade.
-- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Until the Dodge Roll tree is built, its Movement cards offer plain improvements.
+- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield.
 - **Reaver**: the Shotgun class. Starts with the Shotgun, Blink and Reap.
 
 ## Weapon upgrades
@@ -155,7 +155,7 @@ Notes
 - Frost: 65% speed for 3 s. Deep Freeze: 12 points slower with each hit, down to 17%. Lightning: 25% more damage from everything for 3 s. Overload: 30% chance, 80% of a bullet's damage, 4 m.
 - The level 2 upgrades of Adaptive Bullets make 60% of the bullets their element instead of a third.
 
-### Deadeye: Dodge Roll (not built)
+### Deadeye: Dodge Roll
 | Level 1 | What it does | Level 2: one of |
 |---|---|---|
 | **Double Roll** | 2 charges | **Triple Roll**: 3 charges |
@@ -178,6 +178,16 @@ Notes
 - Free Reload with Golden Bullet places a new Golden Bullet on every roll. This strong combo is intended.
 - Slam damage grows with the height of the fall. Reading: up to a limit.
 - Rebound does not refresh the roll, so the cooldown normally prevents a second slam from the top. If something else resets the cooldown (such as Momentum), slamming again is allowed and does full height damage.
+- Built. Numbers are first guesses in `ROLL` in `src/content/upgrades.ts`.
+- Climbing Roll: up walls to 3.6 m, enough for every platform and terrace. The climb has its own time, since a roll is too short to share. Space pushes off the wall, like Farther Dash.
+- Flash Roll: goes off where the roll starts, 6 m, in plain sight. 1.5 s for small machines, 0.8 s for big ones. Reading: a machine cannot be stunned again for 3 s, so nothing is held still for good. The Kestrel is immune.
+- Reading: a stun or a Launch breaks off an attack that is still a warning; the next one starts with its full warning. An attack already under way ends first, except that a Mortar stops firing the rest of its salvo.
+- Protected: covers the whole roll and everything that hurts, and you pass through a charging Ram.
+- Combat Roll: 2.4 m around you all along the roll, once per machine. Afterguard: half damage for 1.5 s.
+- Reading: Free Reload counts as a reload, so it ends a Killing Spree if the gun was not full.
+- Slam: straight down at 32 m/s, 4 m around you, half the damage at the edge. 40 damage plus 20 for every metre fallen, up to 5 m. Reading: weapon damage upgrades do not change it. It uses the roll, and the cooldown starts on landing.
+- Launch: about 3 m up. Machines can do nothing until they land. Slow: half speed for 3 s, big machines too.
+- Rebound: 1 s after the slam to press again. A press just before landing counts.
 
 ## Reaver
 Everything here is a proposal: only the shotgun, a short Blink, and a special with damage resistance and life steal were decided. All names are placeholders. Numbers are first guesses in `src/content/reaver.ts` and the Reaver group of the tuning panel.
@@ -227,7 +237,7 @@ Everything here is a proposal: only the shotgun, a short Blink, and a special wi
 
 Notes
 - Long Blink follows the keys when you hold sideways or back, so it can still get you out.
-- An attack already under way finishes as warned, whether a machine is staggered or near a rift.
+- Stagger works like Deadeye's Flash Roll: it breaks off an attack that is still being announced, one already under way finishes, the Kestrel is immune, and a machine cannot be stopped again for 3 s. A rift never breaks off an attack.
 - Harpoon: a jump, a Blink or a wall ends the pull.
 - Overfill and the Overhealth card share one bar: the larger amount counts.
 - Against the Kestrel, simulated players need about as long as Vector with the plain gun (35 s) if they stay under it, and almost twice as long (63 s) from 12 m. Slug went from 110 to 130 damage after that check.

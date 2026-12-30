@@ -151,6 +151,12 @@ export class Weapon {
     return shot
   }
 
+  /** Loads everything at once, whatever it was doing. Each fresh cylinder hides a new Golden Bullet. */
+  refill(t: Tuning, events: EventQueue): void {
+    if (this.reloading > 0 || this.ammo < this.size(t)) events.push('reloaded')
+    this.reloading = 0; this.ammo = this.size(t); this.deal(t.magazine)
+  }
+
   private startReload(t: Tuning, events: EventQueue): void {
     this.reloading = this.reloadFull = t.reloadTime * this.haste
     events.push('reload', 0, 0, 0, 0, 0, 0, this.reloading)
