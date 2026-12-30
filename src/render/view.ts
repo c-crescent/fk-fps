@@ -7,7 +7,9 @@ import type { World } from '../sim/world'
 import { PLAYER } from '../sim/player'
 import { Effects } from './effects'
 import { GunView } from './gun'
+import { GunnerView } from './gunners'
 import { ScrapperView } from './scrappers'
+import { ShotView } from './shots'
 
 const SKY = 0xdfe5e6, ACCENT = 0xff4a1c
 const RAD = Math.PI / 180
@@ -23,7 +25,9 @@ export class View {
   private readonly sun = new THREE.DirectionalLight(0xfff6ea, 2.7)
   private readonly blast = new THREE.PointLight(0xffa765, 0, 14, 1.6)
   private torsos!: THREE.InstancedMesh; private heads!: THREE.InstancedMesh; private blobs!: THREE.InstancedMesh
-  private scrappers: ScrapperView | null = null
+  private crowd: { scrappers: ScrapperView; gunners: GunnerView } | null = null
+  private readonly shots = new ShotView()
+  private zoom = 0
   private fall = 0
   private readonly o = new THREE.Object3D()
   private readonly color = new THREE.Color()
@@ -51,7 +55,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.buildRoom(), this.buildSign())
+    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -114,8 +118,9 @@ export class View {
     for (const old of [this.torsos, this.heads, this.blobs]) {
       if (old) { this.scene.remove(old); old.geometry.dispose(); (old.material as THREE.Material).dispose(); old.dispose() }
     }
-    if (this.scrappers) { this.scene.remove(this.scrappers.group); this.scrappers.dispose(); this.scrappers = null }
-    if (world.fight) { this.scrappers = new ScrapperView(world.fight.scrappers.length); this.scene.add(this.scrappers.group) }
+    for (const c of this.crowd ? [this.crowd.scrappers, this.crowd.gunners] : []) { this.scene.remove(c.group); c.dispose() }
+    this.crowd = world.fight && { scrappers: new ScrapperView(world.fight.scrappers.length), gunners: new GunnerView(world.fight.gunners.length) }
+    if (this.crowd) this.scene.add(this.crowd.scrappers.group, this.crowd.gunners.group)
     this.fall = 0
     const n = Math.max(1, world.targets.length)
     const shell = new THREE.CylinderGeometry(0.42, 0.24, 1.05, 7).translate(0, 0.85, 0)
@@ -139,7 +144,7 @@ export class View {
     this.renderer.shadowMap.autoUpdate = live
     this.renderer.shadowMap.needsUpdate = true
     if (this.torsos) { this.torsos.castShadow = this.heads.castShadow = live; this.blobs.visible = !live }
-    this.scrappers?.setShadows(live)
+    this.crowd?.scrappers.setShadows(live); this.crowd?.gunners.setShadows(live)
     this.effects.scale = this.settings.effects === 'full' ? 1 : 0.35
     this.width = 0
   }
@@ -172,7 +177,7 @@ export class View {
         case 'hitWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 7, 3.2, 0.035, 0x4c5358); fx.mark(e.x, e.y, e.z, e.nx, e.ny, e.nz); break
         case 'hitTarget': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.weak ? 12 : 6, 4.2, 0.045, e.weak ? 0xffffff : ACCENT); break
         case 'kill':
-          fx.burst(e.x, e.y, e.z, e.nx * 0.8, 0.5, e.nz * 0.8, 46, 6.5, 0.12, ACCENT)
+          fx.burst(e.x, e.y, e.z, e.nx * 0.8, 0.5, e.nz * 0.8, 46, 6.5, 0.12, e.value === 1 ? 0x2b55d4 : ACCENT)
           fx.burst(e.x, e.y + 0.5, e.z, 0, 0.6, 0, 14, 5, 0.09, 0xffffff)
           this.shake = Math.min(1, this.shake + 0.3)
           break
@@ -181,7 +186,18 @@ export class View {
         case 'spawn': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 10, 3, 0.07, 0x34383c); break
         case 'hurt': this.shake = 1; break
         case 'land': this.dip = Math.min(0.16, e.value * 0.011); break
-        case 'dash': this.shake = Math.min(1, this.shake + 0.15); break
+        case 'dash': this.shake = Math.min(1, this.shake + 0.15); this.zoom = Math.max(this.zoom, 0.6); break
+        case 'leap': this.zoom = 1; break
+        case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
+        case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
+        case 'explode': {
+          this.shots.explode(e.x, e.y, e.z, e.value)
+          fx.burst(e.x, e.y + 0.1, e.z, 0, 0.6, 0, 50, 9, 0.1, 0xff8a2a); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 26, 6, 0.13, 0x4c5358)
+          this.blast.position.set(e.x, e.y + 0.6, e.z); this.blast.intensity = 160
+          const d = Math.hypot(e.x - world.player.x, e.z - world.player.z)
+          this.shake = Math.min(1, this.shake + Math.max(0, 1 - d / 22))
+          break
+        }
       }
     }
   }
@@ -218,12 +234,18 @@ export class View {
       cam.lookAt(-3, 1.6, -8)
     }
     // The slider is horizontal FOV on a 16:9 screen, the usual convention in shooters
-    const fov = 2 * Math.atan(Math.tan((t.fov * RAD) / 2) * (9 / 16)) / RAD
+    this.zoom *= Math.exp(-5 * dt)
+    if (this.zoom < 0.01) this.zoom = 0
+    const fov = 2 * Math.atan(Math.tan(((t.fov + this.zoom * t.speedFov) * RAD) / 2) * (9 / 16)) / RAD
     if (cam.fov !== fov || cam.userData.aspect !== cam.aspect) { cam.fov = fov; cam.userData.aspect = cam.aspect; cam.updateProjectionMatrix() }
 
     this.blast.intensity *= Math.exp(-32 * dt)
     this.updateTargets(world, alpha)
-    if (world.fight) this.scrappers?.update(world.fight, t.scrapperWindup, alpha)
+    if (world.fight && this.crowd) {
+      this.crowd.scrappers.update(world.fight.scrappers, t.scrapperWindup, alpha)
+      this.crowd.gunners.update(world.fight.gunners, t.gunnerWindup, alpha, x, y, z)
+    }
+    this.shots.update(world, alpha, dt)
     this.effects.update(dt)
 
     const r = this.renderer

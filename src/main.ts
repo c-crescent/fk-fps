@@ -169,6 +169,13 @@ async function start(): Promise<void> {
         case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
         case 'jump': case 'airjump': sound.play('jump', 0.5 * quiet, 0, 0.15); break
         case 'windup': sound.play('windup', 0.25 + near * 0.45, pan, 0.03); hud.point(e.x, e.z, false); break
+        case 'charge': sound.play('charge', 0.2 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'bolt': sound.play('bolt', 0.2 + near * 0.4, pan); break
+        case 'boltWall': sound.play('wall', 0.7 * near, pan); break
+        case 'whiz': sound.play('whiz', 0.7, pan); break
+        case 'explode': sound.play('explode', 0.4 + near * 0.5, pan * 0.6); break
+        case 'throw': case 'bounce': case 'leap': sound.play(e.type, 0.6, e.type === 'bounce' ? pan : 0); break
+        case 'specialReady': sound.play('specialReady', 0.4, 0, 0); break
         case 'lunge': sound.play('lunge', 0.5 * near, pan); break
         case 'melee': sound.play('melee', 0.6); break
         case 'meleeHit': sound.play('smack', 0.8); if (mode === 'play') hud.hit('hit'); break

@@ -5,7 +5,7 @@ import type { EventQueue } from './events'
 import { GROUP, type Physics } from './physics'
 
 export const PLAYER = { radius: 0.4, height: 1.8, eye: 1.62 }
-const COYOTE = 0.09, JUMP_BUFFER = 0.12
+const COYOTE = 0.09, JUMP_BUFFER = 0.12, LEAP_GRACE = 0.1
 
 /** `x,y,z` is the feet position. */
 export class Player {
@@ -24,6 +24,7 @@ export class Player {
   private airJumpsLeft = 0
   private sinceGround = 0
   private jumpBuffer = 0
+  private sinceDash = 9
   private dashX = 0; private dashZ = 0
   private readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
@@ -70,6 +71,7 @@ export class Player {
       events.push('dash')
     }
 
+    this.sinceDash = this.dashTimer > 0 ? 0 : this.sinceDash + dt
     if (this.dashTimer > 0) {
       this.dashTimer -= dt
       const ending = this.dashTimer <= 0
@@ -85,12 +87,15 @@ export class Player {
       const fromGround = this.grounded || this.sinceGround < COYOTE
       if (fromGround || this.airJumpsLeft > 0) {
         if (!fromGround) this.airJumpsLeft--
-        this.vy = Math.sqrt(2 * t.gravity * t.jumpHeight)
+        // Dash Jump: jumping during a dash, or a moment after, turns it into a long leap
+        const leap = this.sinceDash < LEAP_GRACE
+        this.vy = Math.sqrt(2 * t.gravity * (leap ? t.leapHeight : t.jumpHeight))
+        if (leap) { this.vx = this.dashX * t.leapSpeed; this.vz = this.dashZ * t.leapSpeed; this.sinceDash = 9 }
         this.jumpBuffer = 0
         this.sinceGround = COYOTE
         this.grounded = false
         this.dashTimer = 0
-        events.push(fromGround ? 'jump' : 'airjump')
+        events.push(leap ? 'leap' : fromGround ? 'jump' : 'airjump')
       }
     }
 

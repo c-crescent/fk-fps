@@ -82,6 +82,17 @@ try {
     }
     assert.ok(await get(() => __game.world.stats.kills > 0))
   })
+  await step('Shift then Space leaps, Q throws a grenade', async () => {
+    await get(() => { const w = __game.world; w.tuning.health = w.player.hp = 5000; w.player.teleport(0, 0, 24); __game.input.yaw = 0; __game.input.pitch = 0 })
+    await page.keyboard.press('ShiftLeft'); await page.keyboard.press('Space'); await wait(() => __game.world.player.y > 0.8 && __game.world.player.z < 21)
+    await page.keyboard.press('KeyQ'); await wait(() => __game.world.special.live.on || __game.world.special.ready(__game.tuning) < 1)
+    await wait(() => !__game.world.special.live.on); await shot('8-grenade')
+  })
+  await step('gunner charges and shoots', async () => {
+    await get(() => { const f = __game.world.fight; if (!f.gunners.some((g) => g.alive)) f.gunners[0].spawn(0, 0, 8, __game.tuning) })
+    await wait(() => __game.world.fight.gunners.some((g) => g.state === 'windup')); await wait(() => __game.world.fight.bolts.items.some((b) => b.on))
+    await get(() => { __game.tuning.health = 100; __game.world.player.hp = 100 })
+  })
   await step('Esc pauses the fight', async () => {
     await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu'); await shot('6-paused')
     const a = await get(() => __game.world.tick); await page.waitForTimeout(400); assert.equal(await get(() => __game.world.tick), a)

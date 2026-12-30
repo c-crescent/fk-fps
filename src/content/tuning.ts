@@ -10,6 +10,8 @@ export const DEFAULT_TUNING = {
   dashSpeed: 25,
   dashTime: 0.15,
   dashCooldown: 0.9,
+  leapSpeed: 25,
+  leapHeight: 1.5,
 
   fireRate: 10,
   damage: 20,
@@ -38,11 +40,27 @@ export const DEFAULT_TUNING = {
   scrapperDamage: 12,
   scrapperTurns: 3,
 
+  gunnerHealth: 80,
+  gunnerSpeed: 4.5,
+  gunnerRange: 16,
+  gunnerWindup: 0.6,
+  gunnerRest: 1.6,
+  gunnerTurns: 2,
+  gunnerGap: 0.4,
+  boltSpeed: 28,
+  boltDamage: 14,
+
+  grenadeDamage: 120,
+  grenadeRadius: 4.5,
+  grenadeCooldown: 6,
+  grenadeSpeed: 21,
+
   fov: 100,
   headBob: 0.5,
   strafeTilt: 1.2,
   gunKick: 1,
   screenShake: 0.6,
+  speedFov: 7,
 }
 export type Tuning = typeof DEFAULT_TUNING
 export type TuningKey = keyof Tuning
@@ -61,6 +79,8 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'dashSpeed', label: 'Dash speed', min: 10, max: 45, step: 1, unit: 'm/s' },
     { key: 'dashTime', label: 'Dash length', min: 0.05, max: 0.4, step: 0.01, unit: 's' },
     { key: 'dashCooldown', label: 'Dash cooldown', min: 0, max: 3, step: 0.1, unit: 's' },
+    { key: 'leapSpeed', label: 'Dash Jump speed', min: 8, max: 45, step: 1, unit: 'm/s' },
+    { key: 'leapHeight', label: 'Dash Jump height', min: 0.5, max: 4, step: 0.1, unit: 'm' },
   ] },
   { title: 'Gun', fields: [
     { key: 'fireRate', label: 'Fire rate', min: 2, max: 20, step: 0.5, unit: '/s' },
@@ -92,11 +112,29 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'scrapperDamage', label: 'Damage', min: 0, max: 60, step: 1 },
     { key: 'scrapperTurns', label: 'Attacking at once', min: 1, max: 12, step: 1 },
   ] },
+  { title: 'Gunner', fields: [
+    { key: 'gunnerHealth', label: 'Health', min: 10, max: 300, step: 5 },
+    { key: 'gunnerSpeed', label: 'Run speed', min: 1, max: 12, step: 0.25, unit: 'm/s' },
+    { key: 'gunnerRange', label: 'Preferred distance', min: 6, max: 30, step: 1, unit: 'm' },
+    { key: 'gunnerWindup', label: 'Wind-up', min: 0.1, max: 2, step: 0.05, unit: 's' },
+    { key: 'gunnerRest', label: 'Rest between shots', min: 0, max: 5, step: 0.1, unit: 's' },
+    { key: 'gunnerTurns', label: 'Charging at once', min: 1, max: 8, step: 1 },
+    { key: 'gunnerGap', label: 'Gap between shots', min: 0, max: 2, step: 0.05, unit: 's' },
+    { key: 'boltSpeed', label: 'Shot speed', min: 8, max: 80, step: 1, unit: 'm/s' },
+    { key: 'boltDamage', label: 'Damage', min: 0, max: 60, step: 1 },
+  ] },
+  { title: 'Grenade', fields: [
+    { key: 'grenadeDamage', label: 'Damage', min: 10, max: 400, step: 10 },
+    { key: 'grenadeRadius', label: 'Blast radius', min: 1, max: 10, step: 0.25, unit: 'm' },
+    { key: 'grenadeCooldown', label: 'Cooldown', min: 0, max: 20, step: 0.5, unit: 's' },
+    { key: 'grenadeSpeed', label: 'Throw speed', min: 8, max: 45, step: 1, unit: 'm/s' },
+  ] },
   { title: 'Camera', fields: [
     { key: 'fov', label: 'Field of view', min: 70, max: 125, step: 1, unit: '°' },
     { key: 'headBob', label: 'Head bob', min: 0, max: 2, step: 0.1 },
     { key: 'strafeTilt', label: 'Strafe tilt', min: 0, max: 5, step: 0.1, unit: '°' },
     { key: 'gunKick', label: 'Gun kick', min: 0, max: 3, step: 0.1 },
     { key: 'screenShake', label: 'Screen shake', min: 0, max: 2, step: 0.1 },
+    { key: 'speedFov', label: 'Dash zoom', min: 0, max: 20, step: 1, unit: '°' },
   ] },
 ]

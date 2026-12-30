@@ -10,6 +10,8 @@ export const GROUP = {
   enemy: (4 << 16) | 0xffff,
   playerMoves: (2 << 16) | (0xffff & ~4),        // small machines slow you down but never trap you
   enemyMoves: (4 << 16) | (0xffff & ~(4 | 2)),
+  wallsOnly: (0xffff << 16) | (0xffff & ~(4 | 2)),
+  notPlayer: (0xffff << 16) | (0xffff & ~2),
 }
 
 let ready: Promise<void> | undefined
@@ -56,6 +58,23 @@ export class Physics {
     const { origin: o, dir: d } = this.ray
     o.x = ox; o.y = oy; o.z = oz; d.x = dx; d.y = dy; d.z = dz
     return this.world.castRayAndGetNormal(this.ray, max, true, undefined, undefined, ignore)
+  }
+
+  /** Ray that ignores the player. */
+  castPast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): RAPIER.RayColliderIntersection | null {
+    const { origin: o, dir: d } = this.ray
+    o.x = ox; o.y = oy; o.z = oz; d.x = dx; d.y = dy; d.z = dz
+    return this.world.castRayAndGetNormal(this.ray, max, true, undefined, GROUP.notPlayer)
+  }
+  /** How far a ray gets before the room stops it; ignores the player and machines. */
+  wallDistance(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
+    const { origin: o, dir: d } = this.ray
+    o.x = ox; o.y = oy; o.z = oz; d.x = dx; d.y = dy; d.z = dz
+    return this.world.castRay(this.ray, max, true, undefined, GROUP.wallsOnly)?.timeOfImpact ?? max
+  }
+  sees(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz) || 1
+    return this.wallDistance(ax, ay, az, dx / l, dy / l, dz / l, l) >= l - 0.01
   }
 
   step(): void { this.world.step() }

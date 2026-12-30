@@ -9,6 +9,7 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 - Enemies can always be hurt. Weak points never open or close, and there is no bonus damage for timing.
 - Every attack has a warning you can see and hear, and every kit can dodge it.
 - Attacks take turns: a few small machines at once, one major attack from a big machine at a time.
+- Every room and wave has at least one melee machine and one ranged machine that fires straight shots. They need not be the Scrapper and the Gunner, but this push and pull is the foundation that every other machine builds on.
 - Every kill restores health, however you get it.
 - Guns have magazines and reloads. Reserve ammo is infinite and there are no ammo pickups.
 - Everyone has a double jump and a quick melee attack.
@@ -27,20 +28,20 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 
 | Kit | Weapon | Movement | Special |
 |---|---|---|---|
-| 1 | Rifle | Dash Jump | Grenade |
+| 1 | Rifle | Dash Jump: jump during a dash to leap | Grenade |
 | 2 | Revolver | Dodge Roll | Brief dual wielding |
 | 3 | Shotgun | Short Blink | Damage resistance and life steal |
 
 Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack.
 
 ## Machines
-| Machine | Job | Attack | Weak point |
-|---|---|---|---|
-| Scrapper | Buffer and pressure | Small wind-up, then a short melee lunge. Easy to kite | Head |
-| Gunner | Makes you strafe | Winds up, then fires a fast but dodgeable projectile | Head |
-| Stomper | Makes you jump | Ground shockwaves | Core on the front |
-| Ram | Makes you sidestep | Straight charge | Engine on the back |
-| Mortar | Makes you relocate | Shells marked floor | Ammo drum on top |
+| Machine | Role | Job | Attack | Weak point |
+|---|---|---|---|---|
+| Scrapper | Melee | Buffer and pressure | Small wind-up, then a short melee lunge. Easy to kite | Head |
+| Gunner | Ranged | Makes you strafe | Winds up, then fires a fast but dodgeable projectile | Head |
+| Stomper | Heavy | Makes you jump | Ground shockwaves | Core on the front |
+| Ram | Heavy | Makes you sidestep | Straight charge | Engine on the back |
+| Mortar | Heavy | Makes you relocate | Shells marked floor | Ammo drum on top |
 
 ## Stages
 | Stage | Contents | Move on when |

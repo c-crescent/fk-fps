@@ -12,7 +12,7 @@ export function autopilot(tick: number, cmd: Command, x: number, z: number): voi
   cmd.forward = Math.hypot(x, z) > 19 ? 0.6 : -0.6
   cmd.right = Math.sin(t * 0.37) > 0 ? 1 : -1
   cmd.fire = true
-  cmd.reload = cmd.melee = false
+  cmd.reload = cmd.melee = cmd.special = false
   cmd.jump = tick % (STEP_HZ * 2) === 0
   cmd.dash = tick % (STEP_HZ * 3) === 40
 }

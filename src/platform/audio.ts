@@ -1,5 +1,6 @@
 type SoundName = 'shot' | 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
+  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -32,6 +33,15 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   death: [1.1, () => { let ph = 0; return (_t, p) => { ph += (220 * (1 - p) ** 2 + 30) / 44100; return Math.tanh(Math.sin(ph * TAU) * 2) * 0.5 * (1 - p) } }],
   wave: [0.7, () => (t, p) => (Math.sin(TAU * 196 * t) + Math.sin(TAU * 294 * t) * 0.7 + (t > 0.14 ? Math.sin(TAU * 392 * t) * 0.6 : 0)) * 0.26 * (1 - p)],
   clear: [0.6, () => (t, p) => (Math.sin(TAU * 523 * t) + (t > 0.1 ? Math.sin(TAU * 659 * t) : 0) + (t > 0.2 ? Math.sin(TAU * 784 * t) : 0)) * 0.2 * (1 - p)],
+  // A smooth rising hum, unlike the Scrapper's rattling chirp
+  charge: [0.62, () => { let a = 0, b = 0; return (_t, p) => { const f = 130 + 520 * p * p; a += f / 44100; b += (f * 1.505) / 44100; return (Math.sin(a * TAU) + Math.sin(b * TAU) * 0.6) * 0.38 * (0.2 + 0.8 * p) } }],
+  bolt: [0.24, () => { let ph = 0, lp = 0; return (t, p) => { ph += (900 * Math.exp(-t * 16) + 120) / 44100; lp += (noise() - lp) * 0.3; return Math.tanh((Math.sin(ph * TAU) + lp) * 1.6) * 0.5 * (1 - p) ** 1.6 } }],
+  whiz: [0.2, () => { let lp = 0; return (t, p) => { lp += (noise() - lp) * (0.45 - 0.3 * p); return (lp * 0.8 + Math.sin(TAU * (900 * t - 1500 * t * t)) * 0.2) * Math.sin(p * Math.PI) } }],
+  throw: [0.16, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * 0.15; return lp * Math.sin(p * Math.PI) } }],
+  bounce: [0.09, () => (t) => (Math.sin(TAU * 640 * t) * 0.5 + noise() * 0.2) * Math.exp(-t * 60)],
+  explode: [0.9, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.5 * (1 - p) ** 4 + 0.02); ph += (34 + 90 * Math.exp(-t * 14)) / 44100; return Math.tanh((lp * 2.6 * Math.exp(-t * 5) + Math.sin(ph * TAU) * 1.4 * Math.exp(-t * 5)) * 1.6) * 0.85 * (1 - p) } }],
+  specialReady: [0.2, () => (t) => (Math.sin(TAU * 740 * t) + (t > 0.07 ? Math.sin(TAU * 1110 * t) : 0)) * 0.22 * Math.exp(-t * 16)],
+  leap: [0.45, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * (0.06 + 0.3 * Math.sin(p * Math.PI)); return lp * Math.sin(Math.PI * p ** 0.6) * 0.95 } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],
 }

@@ -43,11 +43,11 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 #hitmark i:nth-child(3) { transform: rotate(225deg) translateX(15px); } #hitmark i:nth-child(4) { transform: rotate(315deg) translateX(15px); }
 #hitmark { opacity: 0; } #hitmark.weak i { background: #ffd23d; } #hitmark.kill i { background: var(--hot); }
 #reloadbar { position: absolute; left: calc(50% - 40px); top: calc(50% + 34px); width: 80px; height: 5px; background: rgba(28,32,35,.45); visibility: hidden; }
-#reloadbar b, #dash b { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
-#score, #ammo, #dash, #keys, #perf { background: rgba(243,244,243,.86); }
+#reloadbar b, #dash b, #special b { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
+#score, #ammo, #dash, #keys, #perf, #special { background: rgba(243,244,243,.86); }
 #score { position: absolute; left: 20px; top: 20px; padding: 8px 14px; display: flex; gap: 18px; } #score b { font-size: 22px; font-variant-numeric: tabular-nums; }
 #ammo { position: absolute; right: 20px; bottom: 20px; padding: 2px 16px; font-variant-numeric: tabular-nums; } #ammo b { font-size: 60px; line-height: 1; } #ammo span { color: var(--soft); font-size: 22px; margin-left: 6px; } #ammo.low b { color: var(--hot-ink); }
-#dash { position: absolute; right: 20px; bottom: 98px; padding: 6px 12px; width: 150px; display: flex; gap: 10px; align-items: center; font-weight: 700; } #dash div { flex: 1; height: 8px; background: var(--line); } #dash b { background: var(--hot); }
+#dash, #special { position: absolute; right: 20px; bottom: 98px; padding: 6px 12px; width: 150px; display: flex; gap: 10px; align-items: center; font-weight: 700; } #dash div, #special div { flex: 1; height: 8px; background: var(--line); } #special { bottom: 142px; width: 180px; } #special.waiting { color: var(--soft); } #special.waiting b { background: var(--soft); } #dash b, #special b { background: var(--hot); }
 #keys { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 6px 12px; } kbd { font: inherit; font-weight: 700; margin-left: 10px; } kbd:first-child { margin-left: 0; }
 
 #health { position: absolute; left: 20px; bottom: 20px; width: 270px; padding: 2px 16px 12px; background: rgba(243,244,243,.86); } #health > b { font-size: 60px; line-height: 1; font-variant-numeric: tabular-nums; }

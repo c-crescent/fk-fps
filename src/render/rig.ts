@@ -1,0 +1,45 @@
+import * as THREE from 'three'
+
+/** A jointed figure drawn many times: one draw call per body part, however many machines there are. */
+export abstract class CrowdView {
+  readonly group = new THREE.Group()
+  protected readonly rig = new THREE.Object3D()
+  private readonly parts: { mesh: THREE.InstancedMesh; joint: THREE.Object3D }[] = []
+  private readonly blob: THREE.InstancedMesh
+
+  constructor(private count: number, shadowSize: number) {
+    const joint = new THREE.Object3D(); joint.position.y = 0.03
+    this.rig.add(joint)
+    this.blob = this.add(new THREE.CircleGeometry(shadowSize, 12).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x1b2226, transparent: true, opacity: 0.3, depthWrite: false }), joint)
+  }
+
+  protected add(g: THREE.BufferGeometry, m: THREE.Material, joint: THREE.Object3D): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(g, m, this.count)
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false
+    this.group.add(mesh); this.parts.push({ mesh, joint })
+    return mesh
+  }
+  protected place(n: number): void {
+    this.rig.updateMatrixWorld(true)
+    for (const p of this.parts) p.mesh.setMatrixAt(n, p.joint.matrixWorld)
+  }
+  protected finish(n: number): void {
+    for (const p of this.parts) {
+      p.mesh.count = n; p.mesh.instanceMatrix.needsUpdate = true
+      if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true
+    }
+  }
+  setShadows(live: boolean): void {
+    for (const p of this.parts) p.mesh.castShadow = live && p.mesh !== this.blob
+    this.blob.visible = !live
+  }
+  dispose(): void { for (const { mesh } of this.parts) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); mesh.dispose() } }
+}
+
+export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
+export const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0, tilt = 0): THREE.BufferGeometry =>
+  new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z)
+export const flat = (color = 0xffffff): THREE.Material => new THREE.MeshLambertMaterial({ color, flatShading: true })
+/** Shared colour language: pale head is the weak point, glowing head means an attack is coming. */
+export const HEAD = new THREE.Color(0xfff3d6), HOT = new THREE.Color(5, 3.6, 0.7), WHITE = new THREE.Color(1, 1, 1)

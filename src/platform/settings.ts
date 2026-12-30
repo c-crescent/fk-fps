@@ -20,7 +20,7 @@ interface Saved { settings: Settings; tuning: Tuning }
 
 export function load(): Saved {
   const settings = defaultSettings(), tuning: Tuning = { ...DEFAULT_TUNING }
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) tuning.headBob = tuning.screenShake = tuning.strafeTilt = 0
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) tuning.headBob = tuning.screenShake = tuning.strafeTilt = tuning.speedFov = 0
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { settings?: Partial<Settings>; tuning?: Partial<Tuning> }
     const s = raw.settings ?? {}

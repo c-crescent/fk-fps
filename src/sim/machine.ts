@@ -1,0 +1,167 @@
+import type RAPIER from '@dimforge/rapier3d-compat'
+import type { MachineKind } from '../content/machines'
+import type { Tuning } from '../content/tuning'
+import type { EventQueue } from './events'
+import type { Nav } from './nav'
+import { GROUP, type Physics } from './physics'
+import { PLAYER, type Player } from './player'
+import type { Rng } from './rng'
+
+const GRAVITY = 27
+export const THINK_EVERY = 10
+
+export interface Shape { radius: number; height: number; headY: number; headRadius: number }
+
+/** What a machine can see and use during a fight. */
+export interface FightContext {
+  tick: number
+  t: Tuning
+  nav: Nav
+  physics: Physics
+  player: Player
+  machines: readonly Machine[]
+  events: EventQueue
+  hurt(amount: number, x: number, z: number): void
+  fire(x: number, y: number, z: number): void
+}
+
+/** Everything machines share: body, health, path following, keeping apart. Subclasses decide what to do. */
+export abstract class Machine {
+  abstract readonly kind: MachineKind
+  x = 0; y = -50; z = 0; px = 0; py = -50; pz = 0
+  yaw = 0; pyaw = 0
+  hp = 0
+  /** 1 right after a hit, fades to 0. */
+  flash = 0
+  alive = false
+  /** Seconds spent in the current state. */
+  time = 0
+  /** Distance walked, for leg animation. */
+  stride = 0
+  readonly body: RAPIER.RigidBody
+  readonly torso: RAPIER.Collider
+  readonly head: RAPIER.Collider
+  protected vx = 0; protected vy = 0; protected vz = 0
+  /** Direction the path suggests; not normalised. */
+  protected goX = 0; protected goZ = 0
+  protected side = 1
+  protected detour = 0
+  private checkX = 0; private checkZ = 0; private checkTime = 0
+  private readonly want = { x: 0, y: 0, z: 0 }
+  private readonly moved = { x: 0, y: 0, z: 0 }
+
+  constructor(protected physics: Physics, protected rng: Rng, protected index: number, readonly shape: Shape) {
+    const made = physics.addCapsule(shape.radius, shape.height, GROUP.enemy)
+    this.body = made.body; this.torso = made.collider
+    this.head = physics.addBall(made.body, shape.headRadius, shape.headY - shape.height / 2, GROUP.enemy)
+    this.solid(false)
+  }
+
+  /** In the middle of an attack the player must answer. */
+  abstract get attacking(): boolean
+  protected abstract begin(t: Tuning): void
+  /** `mayAttack` is the director's permission to start an attack now. */
+  abstract step(dt: number, ctx: FightContext, mayAttack: boolean): void
+
+  /** Height of the body's centre, where aimed attacks should go. */
+  get centerY(): number { return this.y + this.shape.height * 0.58 }
+  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on) }
+
+  spawn(x: number, y: number, z: number, t: Tuning): void {
+    this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z
+    this.vx = this.vy = this.vz = this.flash = this.detour = this.checkTime = this.time = 0
+    this.side = this.rng.next() < 0.5 ? -1 : 1
+    this.alive = true
+    this.begin(t)
+    this.solid(true); this.sync(true)
+  }
+
+  /** Returns true if this hit destroyed it. */
+  damage(amount: number): boolean {
+    if (!this.alive) return false
+    this.hp -= amount; this.flash = 1
+    if (this.hp > 0) return false
+    this.alive = false
+    this.solid(false)
+    return true
+  }
+
+  protected tickTimers(dt: number): void {
+    this.px = this.x; this.py = this.y; this.pz = this.z; this.pyaw = this.yaw
+    this.flash = Math.max(0, this.flash - dt * 8)
+    this.time += dt
+  }
+
+  protected shouldThink(tick: number): boolean { return (tick + this.index) % THINK_EVERY === 0 }
+
+  /** Updates goX/goZ to lead towards the player. Call when shouldThink() says so. */
+  protected followPath(nav: Nav, p: Player): void {
+    const dt = THINK_EVERY / 120, dx = p.x - this.x, dz = p.z - this.z, dist = Math.hypot(dx, dz)
+    this.checkTime += dt; this.detour -= dt
+    if (this.checkTime > 0.8) {
+      // Hardly moved while trying to reach the player: step sideways for a moment
+      if (dist > 4 && Math.hypot(this.x - this.checkX, this.z - this.checkZ) < 0.5) {
+        this.detour = 0.4; this.side = -this.side
+        const a = this.rng.next() * Math.PI * 2
+        this.goX = Math.sin(a); this.goZ = Math.cos(a)
+      }
+      this.checkX = this.x; this.checkZ = this.z; this.checkTime = 0
+    }
+    if (this.detour > 0) return
+    if (dist < 14 && Math.abs(p.y - this.y) < 1.5 && nav.clear(this.x, this.y, this.z, p.x, p.z)) { this.goX = dx; this.goZ = dz; return }
+    const here = nav.nodeAt(this.x, this.y, this.z)
+    if (here < 0) { this.goX = -this.x; this.goZ = -this.z; return }
+    let to = nav.next[here]!
+    if (to < 0) { this.goX = dx; this.goZ = dz; return }
+    // Look a little further ahead when the way is straight, which rounds off the grid's corners
+    for (let i = 0; i < 3; i++) {
+      const further = nav.next[to]!
+      if (further < 0 || !nav.clear(this.x, this.y, this.z, nav.x[further]!, nav.z[further]!)) break
+      to = further
+    }
+    this.goX = nav.x[to]! - this.x; this.goZ = nav.z[to]! - this.z
+  }
+
+  /** Moves towards the wished velocity, keeping apart from other machines and out of the player's body. */
+  protected move(wx: number, wz: number, grip: number, dt: number, ctx: FightContext, crowd = true): void {
+    const p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
+    if (crowd) {
+      for (const o of ctx.machines) {
+        if (o === this || !o.alive) continue
+        const ox = this.x - o.x, oz = this.z - o.z, d2 = ox * ox + oz * oz, room = this.shape.radius + o.shape.radius + 0.3
+        if (d2 > room * room || d2 < 1e-6 || Math.abs(this.y - o.y) > 1) continue
+        const d = Math.sqrt(d2), push = (room - d) * 9
+        wx += (ox / d) * push; wz += (oz / d) * push
+      }
+    }
+    const touch = PLAYER.radius + this.shape.radius + 0.06
+    if (dist < touch && dy > -1.7 && dy < this.shape.height) {
+      const push = (touch - dist) * 40
+      wx = -(dx / dist) * push; wz = -(dz / dist) * push; grip = 60
+    }
+    const e = 1 - Math.exp(-grip * dt)
+    this.vx += (wx - this.vx) * e; this.vz += (wz - this.vz) * e
+    this.vy -= GRAVITY * dt
+    const { want, moved } = this
+    want.x = this.vx * dt; want.y = this.vy * dt; want.z = this.vz * dt
+    const kcc = this.physics.botController
+    kcc.computeColliderMovement(this.torso, want, undefined, GROUP.enemyMoves)
+    kcc.computedMovement(moved)
+    if (this.vy <= 0 && kcc.computedGrounded()) this.vy = 0
+    else if (this.vy > 0 && moved.y < want.y * 0.5) this.vy = 0
+    this.x += moved.x; this.y += moved.y; this.z += moved.z
+    this.stride += Math.hypot(moved.x, moved.z)
+    this.sync(false)
+  }
+
+  protected face(angle: number, dt: number): void {
+    const turn = angle - this.yaw
+    this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 12)
+  }
+
+  private sync(jump: boolean): void {
+    this.want.x = this.x; this.want.y = this.y + this.shape.height / 2; this.want.z = this.z
+    if (jump) this.body.setTranslation(this.want, true)
+    this.body.setNextKinematicTranslation(this.want)
+  }
+}

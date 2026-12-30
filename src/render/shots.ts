@@ -1,0 +1,68 @@
+import * as THREE from 'three'
+import type { World } from '../sim/world'
+import { SHOT_COLOR } from './gunners'
+import { lerp } from './rig'
+
+const BLASTS = 3
+
+/** Gunner shots, the grenade in flight and explosion flashes. */
+export class ShotView {
+  readonly group = new THREE.Group()
+  private readonly shell: THREE.InstancedMesh
+  private readonly core: THREE.InstancedMesh
+  private readonly grenade: THREE.Mesh
+  private readonly blasts: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; size: number }[] = []
+  private nextBlast = 0
+  private readonly o = new THREE.Object3D()
+  private readonly look = new THREE.Vector3()
+
+  constructor() {
+    const make = (g: THREE.BufferGeometry, color: number) => {
+      const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color, fog: false }), 32)
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0
+      return m
+    }
+    this.shell = make(new THREE.OctahedronGeometry(0.2, 1).scale(1, 1, 3.4).translate(0, 0, -0.35), SHOT_COLOR)
+    this.core = make(new THREE.OctahedronGeometry(0.13, 1).scale(1, 1, 1.5).translate(0, 0, 0.32), 0xffffff)
+    this.grenade = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), new THREE.MeshLambertMaterial({ color: 0x23272a, emissive: 0xff4a1c, emissiveIntensity: 0.6, flatShading: true }))
+    this.grenade.visible = false
+    this.group.add(this.shell, this.core, this.grenade)
+    for (let i = 0; i < BLASTS; i++) {
+      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: 0xffa24a, transparent: true, depthWrite: false }))
+      mesh.visible = false
+      this.blasts.push({ mesh, life: 0, size: 1 }); this.group.add(mesh)
+    }
+  }
+
+  explode(x: number, y: number, z: number, radius: number): void {
+    const b = this.blasts[this.nextBlast++ % BLASTS]!
+    b.mesh.position.set(x, y, z); b.life = 1; b.size = radius; b.mesh.visible = true
+  }
+
+  update(world: World, alpha: number, dt: number): void {
+    const o = this.o
+    let n = 0
+    for (const b of world.fight?.bolts.items ?? []) {
+      if (!b.on) continue
+      o.position.set(lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha), lerp(b.pz, b.z, alpha))
+      o.lookAt(this.look.set(o.position.x + b.vx, o.position.y + b.vy, o.position.z + b.vz)); o.updateMatrix()
+      this.shell.setMatrixAt(n, o.matrix); this.core.setMatrixAt(n, o.matrix); n++
+    }
+    for (const m of [this.shell, this.core]) { m.count = n; m.instanceMatrix.needsUpdate = true }
+    const g = world.special.live
+    this.grenade.visible = g.on
+    if (g.on) {
+      this.grenade.position.set(lerp(g.px, g.x, alpha), lerp(g.py, g.y, alpha), lerp(g.pz, g.z, alpha))
+      this.grenade.rotation.x += dt * 13; this.grenade.rotation.y += dt * 7
+      ;(this.grenade.material as THREE.MeshLambertMaterial).emissiveIntensity = Math.sin(g.fuse * 40) > 0 ? 1.6 : 0.2
+    }
+    for (const b of this.blasts) {
+      if (b.life <= 0) continue
+      b.life -= dt * 4.5
+      b.mesh.visible = b.life > 0
+      const k = 1 - Math.max(0, b.life)
+      b.mesh.scale.setScalar(b.size * (0.25 + 0.75 * (1 - (1 - k) ** 3)))
+      b.mesh.material.opacity = 0.75 * (1 - k) ** 1.5
+    }
+  }
+}

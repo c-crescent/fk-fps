@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { hasFoundation, waveGroup } from '../src/content/machines'
 import { RANGE } from '../src/content/range'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
@@ -12,7 +13,7 @@ function run(w: World, seconds: number, cmd: Partial<Command> = {}, each?: (c: C
   const c = { ...newCommand(), ...cmd }
   for (let i = 0; i < Math.round(seconds * STEP_HZ); i++) {
     if (each?.(c)) return i / STEP_HZ
-    w.step(c); c.jump = c.dash = c.reload = c.melee = false
+    w.step(c); c.jump = c.dash = c.reload = c.melee = c.special = false
   }
   return seconds
 }
@@ -118,13 +119,86 @@ describe('player', () => {
   })
 })
 
+/** One gunner that is ready to shoot, and no waves. */
+function shootout(gx: number, gy: number, gz: number, px: number, py: number, pz: number, tuning = {}) {
+  const w = make(tuning)
+  ;(w.fight as unknown as { pause: number }).pause = 1e9
+  w.player.teleport(px, py, pz)
+  const g = w.fight!.gunners[0]!
+  g.spawn(gx, gy, gz, w.tuning)
+  return { w, g }
+}
+describe('gunner', () => {
+  it('hits a player who stands still, after a full wind-up', () => {
+    const { w } = shootout(0, 0, 6, 0, 0, 20); let charged = -1, fired = -1, i = 0
+    run(w, 6, {}, () => { i++; if (charged < 0 && count(w, 'charge')) charged = i; if (fired < 0 && count(w, 'bolt')) fired = i; return w.player.hp < 100 })
+    expect(w.player.hp).toBe(86); expect((fired - charged) / STEP_HZ).toBeGreaterThan(0.58)
+    expect((i - fired) / STEP_HZ).toBeGreaterThan(0.35)
+  })
+  it('misses anyone who strafes', () => {
+    const { w } = shootout(0, 0, 6, 0, 0, 20); let t = 0
+    run(w, 30, {}, (c) => { c.right = Math.floor(t++ / 150) % 2 ? 1 : -1 })
+    process.stdout.write(`strafing 30 s: ${count(w, 'bolt')} shots, ${count(w, 'hurt')} hits\n`)
+    expect(count(w, 'bolt')).toBeGreaterThan(8); expect(count(w, 'hurt')).toBeLessThanOrEqual(2)
+  })
+  it('does not shoot through walls, and walks until it has a view', () => {
+    const { w, g } = shootout(0, 0, -24, 0, 0, 0)
+    run(w, 8, {}, () => { if (g.state === 'windup' && g.time < 0.01) expect(g.sees).toBe(true); return w.player.hp < 100 })
+    expect(w.player.hp).toBeLessThan(100)
+  })
+  it('backs away when you get close', () => {
+    const { w, g } = shootout(0, 0, 12, 0, 0, 16); run(w, 3)
+    expect(Math.hypot(g.x - w.player.x, g.z - w.player.z)).toBeGreaterThan(6)
+  })
+  it('takes turns with other gunners', () => {
+    const w = make({ health: 1e6 }); (w.fight as unknown as { pause: number }).pause = 1e9
+    w.fight!.gunners.forEach((g, i) => g.spawn(-14 + i * 4, 0, 4, w.tuning)); let most = 0; const at: number[] = []; let seen = 0
+    run(w, 15, {}, () => { most = Math.max(most, w.fight!.gunners.filter((g) => g.attacking).length); const n = count(w, 'charge'); if (n > seen) { at.push(w.tick); seen = n } })
+    expect(most).toBe(2); expect(Math.min(...at.slice(1).map((v, i) => v - at[i]!)) / STEP_HZ).toBeGreaterThan(0.38)
+  })
+})
+
+describe('waves', () => {
+  it('always pair at least one melee with one ranged machine', () => {
+    for (let n = 1; n <= 60; n++) expect(hasFoundation(waveGroup(n)), `wave ${n}`).toBe(true)
+  })
+  it('really send in both kinds, from the first wave on', () => {
+    const w = make({ health: 1e6 }); const seen = new Set<string>()
+    run(w, 6, {}, () => { for (const m of w.fight!.machines) if (m.alive) seen.add(m.kind) })
+    expect([...seen].sort()).toEqual(['gunner', 'scrapper'])
+  })
+})
+
+describe('rifle kit', () => {
+  it('grenade clears a group, heals per kill, then recharges', () => {
+    const w = make({ scrapperSpeed: 0.001 }); (w.fight as unknown as { pause: number }).pause = 1e9; w.player.hp = 40
+    for (let i = 0; i < 4; i++) w.fight!.scrappers[i]!.spawn(-1.5 + i, 0, 9, w.tuning)
+    run(w, 0.3); run(w, 1.4, { special: true })
+    expect(w.stats.kills).toBe(4); expect(w.player.hp).toBe(80); expect(count(w, 'throw')).toBe(1)
+    run(w, 0.1, { special: true }); expect(count(w, 'throw')).toBe(1)
+    run(w, 5); run(w, 0.1, { special: true }); expect(count(w, 'throw')).toBe(2)
+  })
+  it('grenade does not reach through walls, or hurt you', () => {
+    const { w, s } = duel(0, 0, -7.5, 0, 0, -2, { scrapperSpeed: 0.001 }); run(w, 0.2); run(w, 1.5, { special: true, pitch: -0.5 })
+    expect(count(w, 'explode')).toBe(1); expect(s.alive).toBe(true); expect(w.player.hp).toBe(100)
+  })
+  it('jumping out of a dash leaps much further than a dash alone', () => {
+    const go = (jumpAfter: number) => { const w = make(); (w.fight as unknown as { pause: number }).pause = 1e9; w.player.teleport(0, 0, 26); run(w, 0.3)
+      let i = 0; run(w, 0.75, { dash: true }, (c) => { if (i++ === jumpAfter) c.jump = true }); return { far: 26 - w.player.z, leaps: count(w, 'leap') } }
+    const dash = go(1e9), during = go(8), late = go(24)
+    process.stdout.write(`dash ${dash.far.toFixed(1)} m, dash jump ${during.far.toFixed(1)} m, late press ${late.far.toFixed(1)} m\n`)
+    expect(dash.leaps).toBe(0); expect(during.leaps).toBe(1); expect(late.leaps).toBe(1)
+    expect(during.far).toBeGreaterThan(dash.far + 6)
+  })
+})
+
 /** A simple fighter: backs away, aims at the closest machine, strikes when it is close. */
 function fighter(w: World, c: Command) {
   const p = w.player; let best = null, d = 1e9
-  for (const s of w.fight!.scrappers) { const l = Math.hypot(s.x - p.x, s.z - p.z); if (s.alive && l < d) { d = l; best = s } }
+  for (const s of w.fight!.machines) { const l = Math.hypot(s.x - p.x, s.z - p.z); if (s.alive && l < d) { d = l; best = s } }
   c.fire = false; c.melee = false; c.forward = c.right = 0
   if (!best) return
-  c.yaw = Math.atan2(p.x - best.x, p.z - best.z); c.pitch = Math.atan2(best.y + 0.6 - p.y - 1.62, d)
+  c.yaw = Math.atan2(p.x - best.x, p.z - best.z); c.pitch = Math.atan2(best.centerY - p.y - 1.62, d); c.special = d > 5 && d < 11
   c.fire = d < 16; c.melee = d < 2.4; c.right = 1; c.forward = d < 6 ? -1 : d > 12 ? 1 : 0
 }
 describe('whole fights', () => {
@@ -133,7 +207,7 @@ describe('whole fights', () => {
   it('advances through waves and keeps every machine in the room', () => {
     const w = make({ health: 1e5 }, 9); let t = 0
     run(w, 75, {}, (c) => { fighter(w, c); w.events.clear()
-      if (t++ % 60 === 0) for (const s of w.fight!.scrappers) if (s.alive) {
+      if (t++ % 60 === 0) for (const s of w.fight!.machines) if (s.alive) {
         expect(Math.abs(s.x)).toBeLessThan(24.1); expect(Math.abs(s.z)).toBeLessThan(28.1); expect(s.y).toBeGreaterThan(-0.1) } })
     process.stdout.write(`75 s fight: wave ${w.fight!.wave}, ${w.stats.kills} kills, took ${1e5 - w.player.hp} damage net\n`)
     expect(w.fight!.wave).toBeGreaterThan(3)
