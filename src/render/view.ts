@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { RANGE } from '../content/range'
+import { ROOMS, type Room } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import type { Settings } from '../platform/settings'
 import type { World } from '../sim/world'
@@ -69,15 +69,29 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group, this.rings.group, this.shells.group, this.status.group, this.marks.mesh)
+    this.scene.add(this.shots.group, this.rings.group, this.shells.group, this.status.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
 
+  private room = -1
+  private built: THREE.Mesh[] = []
+  private grid?: THREE.Texture
+  private showRoom(room: number): void {
+    if (room === this.room) return
+    this.room = room
+    for (const m of this.built) { this.scene.remove(m); m.geometry.dispose(); (m.material as THREE.Material).dispose() }
+    this.built[1]?.userData.text.dispose()
+    this.built = [this.buildRoom(ROOMS[room]!), this.buildSign(ROOMS[room]!, room + 1)]
+    this.scene.add(...this.built)
+    this.effects.clearMarks()
+    this.renderer.shadowMap.needsUpdate = true
+  }
+
   /** The whole room becomes one mesh, so it costs one draw call. */
-  private buildRoom(): THREE.Mesh {
+  private buildRoom(room: Room): THREE.Mesh {
     const parts: THREE.BufferGeometry[] = [], c = new THREE.Color()
-    for (const b of RANGE.boxes) {
+    for (const b of room.boxes) {
       if (b.only === 'solid') continue
       const [w, h, d] = b.size, g = new THREE.BoxGeometry(w, h, d)
       const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), uv = g.getAttribute('uv')
@@ -96,7 +110,7 @@ export class View {
       if (b.tiltX) g.rotateX(b.tiltX)
       parts.push(g.translate(...b.at))
     }
-    const mesh = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshLambertMaterial({ vertexColors: true, map: this.gridTexture() }))
+    const mesh = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshLambertMaterial({ vertexColors: true, map: (this.grid ??= this.gridTexture()) }))
     mesh.castShadow = mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     return mesh
@@ -115,15 +129,15 @@ export class View {
     return t
   }
 
-  private buildSign(): THREE.Mesh {
+  private buildSign(room: Room, number: number): THREE.Mesh {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256
     const g = cv.getContext('2d')!
     g.fillStyle = '#ff4a1c'; g.fillRect(0, 0, 1024, 256)
     g.fillStyle = '#fff'; g.font = '700 200px "Saira Condensed", sans-serif'; g.textBaseline = 'middle'
-    g.fillText('fk-fps', 40, 138); g.textAlign = 'right'; g.fillText('1', 984, 138)
+    g.fillText('fk-fps', 40, 138); g.textAlign = 'right'; g.fillText(String(number), 984, 138)
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
     const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshLambertMaterial({ map: t }))
-    m.position.set(0, 6.4, -27.98)
+    m.position.set(0, 6.4, 0.02 - room.walls.z); m.userData.text = t
     return m
   }
 
@@ -261,6 +275,7 @@ export class View {
   /** alpha: how far we are between the last two simulation steps (0..1). Yaw and pitch are always the newest mouse input. */
   render(world: World, t: Tuning, alpha: number, dt: number, yaw: number, pitch: number, showGun: boolean, orbit?: number): void {
     this.resize()
+    this.showRoom(world.room)
     const { player: p, weapon: w } = world, cam = this.camera
     const x = lerp(p.px, p.x, alpha), z = lerp(p.pz, p.z, alpha)
     let y = lerp(p.py, p.y, alpha) + lerp(p.prevStepOffset, p.stepOffset, alpha) + PLAYER.eye

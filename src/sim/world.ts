@@ -1,4 +1,5 @@
 import { RANGE } from '../content/range'
+import { LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
 import { THREAT } from '../content/machines'
 import type { Tuning } from '../content/tuning'
 import { UTILITY } from '../content/upgrades'
@@ -15,8 +16,8 @@ import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
-const CLEAR_TIME = 1.2, AFTER_PICK = 2, RETURN_DAMAGE = 80
+export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
+const CLEAR_TIME = 1.2, AFTER_PICK = 2, NEW_ROOM = 3.5, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
 export class World {
@@ -31,6 +32,10 @@ export class World {
   readonly fight: Fight | null = null
   /** The kit's third slot. */
   readonly special: Grenade
+  /** Which of the rooms you are in, from 0. */
+  room: number
+  /** Seconds since the last wave of the run was cleared, or -1. */
+  wonFor = -1
   /** Seconds since the player died, or -1 while alive. */
   deadFor = -1
   meleeCooldown = 0
@@ -55,11 +60,13 @@ export class World {
     const tuning = this.tuning = { ...base }
     this.rng = new Rng(options.seed)
     this.build = new Build(new Rng(options.seed ^ 0x5bd1e995))
-    this.physics = new Physics(RANGE.boxes)
-    this.player = new Player(this.physics, tuning, RANGE.spawn)
+    const wave = options.wave ?? tuning.startWave
+    this.room = options.room ?? (options.fight && options.upgrades ? roomOf(wave) : 0)
+    this.physics = new Physics(ROOMS[this.room]!)
+    this.player = new Player(this.physics, tuning, ROOMS[this.room]!.spawn)
     this.weapon = new Weapon(tuning, this.rng)
     if (options.fight) {
-      this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt)
+      this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt, wave, this.room)
       for (const s of this.fight.machines) this.register(s)
       this.fight.bolts.strike = (m, x, y, z, vx, vz) => {
         const l = Math.hypot(vx, vz) || 1
@@ -97,8 +104,8 @@ export class World {
     const { player, weapon, tuning } = this
     this.build.apply(this.base, tuning)
     this.tick++
-    if (this.deadFor >= 0) {
-      this.deadFor += DT
+    if (this.deadFor >= 0 || this.wonFor >= 0) {
+      if (this.wonFor >= 0) this.wonFor += DT; else this.deadFor += DT
       player.px = player.x; player.py = player.y; player.pz = player.z; player.prevStepOffset = player.stepOffset
       weapon.step(false, false, tuning, DT, this.events, true)
       return
@@ -106,14 +113,18 @@ export class World {
     player.step(cmd, tuning, DT, this.events)
     this.perks(cmd, player.moves.used)
     player.moves.used = false
-    if (player.y < -20) player.teleport(...RANGE.spawn)
+    if (player.y < -20) player.teleport(...ROOMS[this.room]!.spawn)
     for (const t of this.targets) {
       if (t.step(DT, player.x, player.z)) this.events.push('respawn', t.x, t.y + 1, t.z)
     }
     if (this.fight) {
       const from = this.events.count
       this.fight.step(this.tick)
-      if (this.options.upgrades) for (let i = from; i < this.events.count; i++) if (this.events.items[i]!.type === 'waveClear') this.offerIn = CLEAR_TIME
+      if (this.options.upgrades) for (let i = from; i < this.events.count; i++) if (this.events.items[i]!.type === 'waveClear') {
+        this.offerIn = CLEAR_TIME
+        // The run is won: a last shell in the air cannot take that away
+        if (this.fight.wave === LAST_WAVE) this.safeFor = CLEAR_TIME + 1
+      }
     }
     this.physics.step()
     this.special.step(DT, cmd, tuning)
@@ -125,7 +136,9 @@ export class World {
     if (weapon.step(cmd.fire && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
-      if (this.offerIn <= 0) this.offer = this.build.offer()
+      if (this.offerIn <= 0) {
+        if (this.fight!.wave === LAST_WAVE) { this.wonFor = 0; this.events.push('won') } else this.offer = this.build.offer()
+      }
     }
   }
 
@@ -144,6 +157,19 @@ export class World {
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
+    if (this.fight && this.fight.wave % WAVES_PER_ROOM === 0 && roomOf(this.fight.wave + 1) !== this.room) this.enter(roomOf(this.fight.wave + 1))
+  }
+
+  /** On to the next room. Health, build and ammunition come along; anything still flying does not. */
+  enter(room: number): void {
+    this.room = room
+    this.physics.enter(ROOMS[room]!)
+    this.fight?.enter(room)
+    this.special.clear(); this.rifle.clear()
+    this.player.teleport(...ROOMS[room]!.spawn)
+    this.physics.step()
+    this.fight?.nextIn(NEW_ROOM)
+    this.events.push('room', 0, 0, 0, 0, 0, 0, room + 1)
   }
 
   /** Upgrades that work over time. */

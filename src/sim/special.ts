@@ -39,6 +39,8 @@ export class Grenade {
 
   /** Call whenever this part of the build changes. */
   learn(path: readonly string[]): void { this.nodes = new Set(path); this.stock = this.most; this.cooldown = 0 }
+  /** Nothing in the air or on the floor follows you into the next room. */
+  clear(): void { for (const g of this.items) { g.on = false; g.to = null } for (const a of this.pools) a.on = false }
   private has(id: string): boolean { return this.nodes.has(id) }
   private get most(): number { return this.has('clusterCharge') ? 2 : 1 }
   /** The grenade in the air, if any; otherwise a spare one. */

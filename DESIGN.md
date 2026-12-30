@@ -50,6 +50,14 @@ Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2
 - Big machines take at most 60% of the points, so melee and ranged pressure never thins out.
 - A wave arrives in groups. The next group comes when half of the last one is destroyed, or after 12 seconds, so there is no dead air during a wave. The break belongs between waves only.
 - Rooms in stage 3 use the same points.
+- Each room lets one more machine of each kind attack at once: Scrappers 3, 4, 5 and Gunners 2, 3, 4. Attacks also start closer together by the same factor, or the extra turns would go unused.
+
+## Rooms
+1. **Platforms** (48 x 56 m): a platform on each side, one by ramp and one by stairs, and a bridge to a high perch. Also the target range.
+2. **Island** (52 x 50 m): high ground in the middle with a ramp at each end, and an open ring to run around it.
+3. **Terraces** (46 x 60 m): two long terraces over a middle lane, joined by two bridges.
+
+Picking a card after waves 3 and 6 takes you to the next room. Build, health and ammunition come along; anything in the air does not. The first wave there starts after 3.5 seconds, so you can look around. Clearing wave 9 wins the run until the boss exists.
 
 ## Stages
 | Stage | Contents | Move on when |

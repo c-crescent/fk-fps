@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import type { Box } from '../content/range'
+import type { Room } from '../content/rooms'
 
 export const STEP_HZ = 120
 export const DT = 1 / STEP_HZ
@@ -25,13 +25,24 @@ export class Physics {
   readonly botController = this.controller()
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
 
-  constructor(boxes: readonly Box[]) {
+  /** Inner faces of the current room's walls. */
+  walls: Room['walls'] = { x: 0, z: 0 }
+  private fixed: RAPIER.Collider[] = []
+
+  constructor(room: Room) {
     this.world.timestep = DT
-    for (const b of boxes) {
+    this.enter(room)
+  }
+
+  /** Replaces the room. Rays see the new one after the next step(). */
+  enter(room: Room): void {
+    for (const c of this.fixed) this.world.removeCollider(c, false)
+    this.fixed = []; this.walls = room.walls
+    for (const b of room.boxes) {
       if (b.only === 'visible') continue
       const d = RAPIER.ColliderDesc.cuboid(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2).setTranslation(...b.at)
       if (b.tiltX) d.setRotation({ x: Math.sin(b.tiltX / 2), y: 0, z: 0, w: Math.cos(b.tiltX / 2) })
-      this.world.createCollider(d)
+      this.fixed.push(this.world.createCollider(d))
     }
   }
 

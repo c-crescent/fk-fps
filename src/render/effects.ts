@@ -51,6 +51,13 @@ export class Effects {
     }
   }
 
+  /** Bullet marks belong to the walls of the room they were made in. */
+  clearMarks(): void {
+    const none = new THREE.Matrix4().makeScale(0, 0, 0)
+    for (let i = 0; i < MARKS; i++) this.marks.setMatrixAt(i, none)
+    this.marks.instanceMatrix.needsUpdate = true
+  }
+
   mark(x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
     const o = this.o
     o.position.set(x + nx * 0.004, y + ny * 0.004, z + nz * 0.004)

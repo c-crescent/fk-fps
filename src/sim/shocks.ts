@@ -11,6 +11,7 @@ export interface Shock { on: boolean; x: number; y: number; z: number; r: number
 export class Shocks {
   readonly items: Shock[] = Array.from({ length: 4 }, () => ({ on: false, x: 0, y: 0, z: 0, r: 0, pr: 0, hit: false, range: 1 }))
 
+  clear(): void { for (const s of this.items) s.on = false }
   fire(x: number, y: number, z: number, range: number): void {
     const s = this.items.find((i) => !i.on)
     if (s) Object.assign(s, { on: true, x, y, z, r: 0.6, pr: 0.6, hit: false, range })

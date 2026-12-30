@@ -1,4 +1,5 @@
 import type { Tuning } from '../content/tuning'
+import { WAVES_PER_ROOM } from '../content/rooms'
 import type { World } from '../sim/world'
 import { $ } from './dom'
 
@@ -14,7 +15,7 @@ export class Hud {
   private readonly specialBox = $('special'); private readonly specialFill = this.specialBox.querySelector('b')!; private special = -1
   private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
-  private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), wave: $('wave'), left: $('left'), dead: $('dead'), deadText: $('dead-text') }
+  private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), room: $('room'), wave: $('wave'), fade: $('fade'), deadTitle: $('dead-title'), left: $('left'), dead: $('dead'), deadText: $('dead-text') }
   private readonly arrows = Array.from({ length: 10 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
   private nextArrow = 0
   private hp = -1; private red = 0; private redShown = -1; private bannerTime = 0; private bannerShown = -1; private healTime = 0
@@ -49,24 +50,31 @@ export class Hud {
   }
   hurt(): void { this.red = 0.55 }
   heal(): void { this.healTime = 0.25 }
-  announce(text: string): void { this.box.banner.textContent = text; this.bannerTime = 1.6 }
+  announce(text: string, seconds = 1.6): void { this.box.banner.textContent = text; this.bannerTime = seconds }
+  /** Covers the cut to a new room. */
+  arrive(room: number): void { this.fade = 1; this.announce(`Room ${room}`, 2) }
+  private fade = 0; private fadeShown = -1
 
   reset(): void {
     for (const a of this.arrows) { a.life = 0; a.el.style.opacity = '0' }
-    this.red = this.bannerTime = this.markTime = this.healTime = 0
+    this.fade = this.red = this.bannerTime = this.markTime = this.healTime = 0
   }
 
   private updateFight(world: World, t: Tuning, dt: number, yaw: number): void {
-    const b = this.box, f = world.fight, p = world.player, over = world.deadFor >= 0
+    const b = this.box, f = world.fight, p = world.player, won = world.wonFor >= 0, over = won || world.deadFor >= 0
     b.hud.classList.toggle('range', !f); b.hud.classList.toggle('over', over)
     if (b.dead.hidden === over) {
       b.dead.hidden = !over
-      if (over && f) b.deadText.textContent = `Wave ${f.wave}. ${world.stats.kills} destroyed, ${world.stats.melee} by hand, in ${Math.floor(f.seconds / 60)}:${String(Math.floor(f.seconds % 60)).padStart(2, '0')}.${world.build.picks ? ` Your build: ${world.build.summary().join(', ')}.` : ''}`
+      b.deadTitle.textContent = won ? 'Run complete' : 'Destroyed'
+      if (over && f) b.deadText.textContent = `${won ? 'All 3 rooms cleared' : `Room ${world.room + 1}, wave ${f.wave}`}. ${world.stats.kills} destroyed, ${world.stats.melee} by hand, in ${Math.floor(f.seconds / 60)}:${String(Math.floor(f.seconds % 60)).padStart(2, '0')}.${world.build.picks ? ` Your build: ${world.build.summary().join(', ')}.` : ''}`
     }
     if (!f) return
     this.updatePerks(world)
     if ($('reloadzone').hidden === world.weapon.timed) $('reloadzone').hidden = !world.weapon.timed
-    this.text(b.wave, f.wave ? String(f.wave) : '–'); this.text(b.left, String(f.remaining))
+    this.fade = Math.max(0, this.fade - dt * 1.8)
+    const fade = Math.round(this.fade * 30) / 30
+    if (fade !== this.fadeShown) { this.fadeShown = fade; b.fade.style.opacity = String(fade) }
+    this.text(b.room, String(world.room + 1)); this.text(b.wave, String(Math.max(f.wave, world.room * WAVES_PER_ROOM + 1))); this.text(b.left, String(f.remaining))
     const hp = Math.ceil(p.hp)
     if (hp !== this.hp) {
       this.hp = hp

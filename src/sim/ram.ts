@@ -52,6 +52,15 @@ export class Ram extends Machine {
     return d
   }
 
+  /** Floor all the way: it never charges across a gap beside a bridge. The last stretch does not count, so standing at an edge or a wall is no shelter. */
+  private floorTo(ctx: FightContext, at: { x: number; z: number }, dist: number): boolean {
+    for (let d = 1.5; d < dist - 1; d += 1.5) {
+      const k = d / dist
+      if (ctx.physics.wallDistance(this.x + (at.x - this.x) * k, this.y + 1, this.z + (at.z - this.z) * k, 0, -1, 0, 2.6) >= 2.6) return false
+    }
+    return true
+  }
+
   private otherInLane(ctx: FightContext, reach: number): boolean {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw)
     return ctx.machines.some((o) => {
@@ -76,7 +85,7 @@ export class Ram extends Machine {
         break
       case 'drive': {
         const level = Math.abs(dy) < 1, ahead = (dx * s + dz * c) / dist
-        const lane = level && dist < t.rushRange ? this.free(ctx, dist + OVERRUN, toPlayer) : 0, open = lane > dist - (this.wary > 0 ? 0 : 1.5)
+        const lane = level && dist < t.rushRange ? this.free(ctx, dist + OVERRUN, toPlayer) : 0, open = lane > dist - (this.wary > 0 ? 0 : 1.5) && this.floorTo(ctx, at, dist)
         if (mayAttack && this.rest <= 0 && open && dist > 1.6 && ahead > 0.96 && !this.otherInLane(ctx, lane)) {
           this.lane = lane; this.enter('aim'); events.push('rev', this.x, this.y + 1, this.z)
           break

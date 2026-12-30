@@ -78,7 +78,7 @@ describe('choosing', () => {
       expect(w.offer?.length).toBe(3); expect(w.fight!.wave).toBe(wave)
       const tick = w.tick; run(w, 5); expect(w.tick).toBe(tick)
       w.choose(7); expect(w.offer).not.toBeNull(); w.choose(1); expect(w.offer).toBeNull(); expect(w.build.picks).toBe(wave)
-      const t = run(w, 10, {}, () => w.fight!.wave > wave); expect(t).toBeGreaterThan(1.8); expect(t).toBeLessThan(2.3)
+      const t = run(w, 10, {}, () => w.fight!.wave > wave); const wait = wave === 3 ? 3.5 : 2 /* longer in a new room */; expect(Math.abs(t - wait)).toBeLessThan(0.3)
     }
   })
   it('never happens when upgrades are off', () => {
@@ -158,7 +158,7 @@ describe('utilities', () => {
       const p = w.player, m = w.fight!.machines.find((x) => x.alive); c.forward = k % 300 < 200 ? 1 : -1; c.right = k % 170 < 85 ? 1 : -1
       if (m) c.yaw = Math.atan2(p.x - m.x, p.z - m.z)
       c.melee = k % 70 === 0; c.jump = k % 95 === 0; c.movement = k % 210 === 0; c.special = k % 400 === 0; k++
-      for (const a of [p, ...w.fight!.machines.filter((x) => x.alive)]) if (!(a.y > -0.1 && Math.abs(a.x) < 24 && Math.abs(a.z) < 28)) throw new Error(`outside: ${a.x} ${a.y} ${a.z}`)
+      for (const a of [p, ...w.fight!.machines.filter((x) => x.alive)]) if (!(a.y > -0.1 && Math.abs(a.x) < 26 && Math.abs(a.z) < 30)) throw new Error(`outside: ${a.x} ${a.y} ${a.z}`)
     })
     expect(w.stats.kills).toBeGreaterThan(5)
   }, 30000)

@@ -13,7 +13,7 @@
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hitmark"><i></i><i></i><i></i><i></i></div>
   <div id="reloadbar"><b></b><s id="reloadzone" hidden></s></div>
-  <div id="score"><span id="wavebox"><b id="wave">–</b> wave</span><span id="leftbox"><b id="left">0</b> left</span><span><b id="kills">0</b> destroyed</span><span><b id="accuracy">–</b> accuracy</span><span id="weakbox"><b id="weak">0</b> weak-point hits</span></div>
+  <div id="score"><span id="roombox"><b id="room">1</b> room</span><span id="wavebox"><b id="wave">–</b> wave</span><span id="leftbox"><b id="left">0</b> left</span><span><b id="kills">0</b> destroyed</span><span><b id="accuracy">–</b> accuracy</span><span id="weakbox"><b id="weak">0</b> weak-point hits</span></div>
   <div id="ammo"><b id="rounds">30</b><span id="magsize">/ 30</span></div>
   <div id="alt" hidden><span></span><div><b></b></div></div>
   <div id="special"><span>Grenade</span><div><b></b></div></div>
@@ -23,13 +23,14 @@
   <div id="vignette"></div>
   <div id="threats"></div>
   <div id="banner" role="status"></div>
+  <div id="fade"></div>
   <div id="cards" hidden role="dialog" aria-labelledby="card-title">
     <h2 id="card-title">Choose an upgrade</h2>
     <div id="card-row"></div>
     <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or move the mouse and click</p>
     <p id="card-owned"></p>
   </div>
-  <div id="dead" hidden><h2>Destroyed</h2><p id="dead-text"></p><p><b>Click</b> or press <b>R</b> to go again. <b>Esc</b> for the menu.</p></div>
+  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><p><b>Click</b> or press <b>R</b> to go again. <b>Esc</b> for the menu.</p></div>
   <div id="keys"><kbd>T</kbd> tune feel <kbd>F</kbd> frame stats <kbd>Esc</kbd> menu</div>
 </div>
 
@@ -46,11 +47,12 @@
     <h1>fk-fps</h1>
     <p id="status">Loading physics…</p>
     <button id="play" class="big" disabled>Fight</button>
-    <div class="row"><button id="restart" hidden>Restart fight</button><button id="range" disabled>Target range</button></div>
+    <div class="row"><button id="restart" hidden>Restart run</button><button id="range" disabled>Target range</button></div>
     <button id="open-tuning">Tune feel</button>
     <label for="s-weapon">Try a rifle <select id="s-weapon"><option value="">None</option></select></label>
     <label for="s-movement">Try a movement <select id="s-movement"><option value="">None</option></select></label>
     <label for="s-special">Try a grenade <select id="s-special"><option value="">None</option></select></label>
+    <label for="s-room">Start in <select id="s-room"><option value="">Room 1</option><option value="4">Room 2, wave 4</option><option value="7">Room 3, wave 7</option></select></label>
     <p id="owned" hidden></p>
     <h2>Controls</h2>
     <dl class="keys">

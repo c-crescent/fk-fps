@@ -51,6 +51,7 @@ async function start(): Promise<void> {
     for (const v of TREES[tree]) for (const n of [undefined, ...v.next!]) trials[tree].add(new Option(n ? `${v.title}: ${n.title}` : v.title, n ? `${v.id} ${n.id}` : v.id))
     trials[tree].addEventListener('change', () => { status.textContent = 'Starts with your next fight or target range.' })
   }
+  $('s-room').addEventListener('change', () => { status.textContent = 'Starts with your next fight.' })
   const chosen = (tree: keyof typeof trials) => trials[tree].value.split(' ').filter(Boolean)
 
   let fightNext = true, wasFire = true
@@ -72,14 +73,14 @@ async function start(): Promise<void> {
 
   const begin = (fight: boolean) => {
     fresh = false; wasFire = true
-    newWorld({ seed: Date.now(), fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special') }); input.yaw = input.pitch = 0
+    newWorld({ seed: Date.now(), fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? { wave: Number($<HTMLSelectElement>('s-room').value) } : {}) }); input.yaw = input.pitch = 0
   }
   /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
   const play = async (start?: 'fight' | 'range') => {
     sound.start()
     if (start) fightNext = start === 'fight'
     if (await input.lock()) {
-      if (fresh || start || world.deadFor >= 0) begin(fightNext)
+      if (fresh || start || world.deadFor >= 0 || world.wonFor >= 0) begin(fightNext)
       $('i-raw').textContent = input.raw ? 'Raw, no acceleration' : 'Uses your system’s mouse acceleration'
     } else {
       setMode('menu')
@@ -204,6 +205,8 @@ async function start(): Promise<void> {
         case 'heal': sound.play('heal', 0.35); hud.heal(); break
         case 'death': sound.play('death', 0.8, 0, 0); break
         case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(`Wave ${e.value}`); break
+        case 'room': sound.play('wave', 0.5, 0, 0); hud.arrive(e.value); input.yaw = input.pitch = 0; break
+        case 'won': sound.play('revive', 0.8, 0, 0); break
         case 'stick': sound.play('smack', 0.35 * near + 0.1, pan); break
         case 'spread': sound.play('lock', 0.3, pan); break
         case 'return': sound.play('leap', 0.8, 0, 0.02); break
@@ -248,7 +251,7 @@ async function start(): Promise<void> {
         acc -= DT
         if (mode === 'play') {
           input.read(cmd)
-          if (world.deadFor > 0.5 && (cmd.reload || (cmd.fire && !wasFire))) again = true
+          if ((world.deadFor > 0.5 || world.wonFor > 1) && (cmd.reload || (cmd.fire && !wasFire))) again = true
           wasFire = cmd.fire
         }
         else if (bench) autopilot(bench.tick++, cmd, world.player.x, world.player.z)

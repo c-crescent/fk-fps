@@ -17,6 +17,7 @@ export class Bolts {
   strike: (m: Machine, x: number, y: number, z: number, vx: number, vz: number) => void = () => {}
 
   constructor(private physics: Physics) {}
+  clear(): void { for (const b of this.items) b.on = false }
 
   fire(x: number, y: number, z: number, p: Aim, t: Tuning, events: EventQueue): void {
     const b = this.items.find((i) => !i.on)

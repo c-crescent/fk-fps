@@ -141,6 +141,14 @@ try {
     assert.equal(await page.textContent('#play'), 'Continue'); await page.click('#play'); await wait(() => __game.mode === 'play')
     assert.ok(await get(() => __game.world.tick) >= a)
   })
+  await step('the third wave leads to room 2, wave 9 to the win screen, and a click starts a new run', async () => {
+    const jump = (wave) => page.evaluate((n) => { const w = __game.world, f = w.fight; for (const m of f.machines) if (m.alive) m.damage(1e6); f.queue.length = f.due = 0; f.wave = n - 1; f.nextIn(0.1)
+      const t = setInterval(() => { if (w.offer || w.wonFor >= 0) return clearInterval(t); w.player.hp = __game.tuning.health; if (f.wave === n) for (const m of f.machines) if (m.alive) m.damage(1e6) }, 30) }, wave)
+    await jump(3); await wait(() => !!__game.world.offer && __game.world.fight.wave === 3); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
+    await wait(() => __game.world.room === 1 && !__game.world.offer); await page.waitForTimeout(700); await shot('11-room-2'); assert.equal(await page.innerText('#room'), '2'); assert.equal(await page.innerText('#wave'), '4')
+    await get(() => __game.world.enter(2)); await jump(9); await wait(() => __game.world.wonFor > 1.2); await shot('12-won'); assert.equal(await page.innerText('#dead-title'), 'Run complete')
+    await page.mouse.click(400, 300); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.tick < 600); await wait(() => document.querySelector('#dead').hidden)
+  })
   await step('death screen, then a click starts again', async () => {
     await get(() => { __game.world.player.hp = 1 }); await wait(() => __game.world.deadFor > 0.7); await shot('7-dead')
     await page.mouse.click(400, 300); await wait(() => __game.world.deadFor < 0 && __game.world.player.hp === 100 && __game.world.tick < 600)

@@ -1,5 +1,4 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
-import { RANGE } from '../content/range'
 import type { Tuning } from '../content/tuning'
 import type { Command } from './command'
 import type { EventQueue } from './events'
@@ -184,7 +183,7 @@ export class Player {
     this.x += moved.x; this.y += moved.y; this.z += moved.z
     if (this.dashTimer > 0 && Math.hypot(moved.x, moved.z) < 0.25 * t.dashJumpSpeed * dt) this.moves.blocked()
     // The room has no roof: an invisible limit above the walls keeps long leaps inside
-    const mx = RANGE.walls.x - PLAYER.radius, mz = RANGE.walls.z - PLAYER.radius
+    const mx = this.physics.walls.x - PLAYER.radius, mz = this.physics.walls.z - PLAYER.radius
     if (Math.abs(this.x) > mx) { this.x = Math.sign(this.x) * mx; this.vx = 0 }
     if (Math.abs(this.z) > mz) { this.z = Math.sign(this.z) * mz; this.vz = 0 }
     this.grounded = this.vy <= 0 && kcc.computedGrounded()

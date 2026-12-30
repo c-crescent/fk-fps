@@ -1,4 +1,4 @@
-/** Stage 1 test room. Data only: axis-aligned boxes plus optional tilt for ramps. */
+/** The first room, also the target range and stress test. Data only: axis-aligned boxes plus optional tilt for ramps. */
 export interface Box {
   at: [x: number, y: number, z: number]   // centre
   size: [x: number, y: number, z: number]
@@ -10,18 +10,28 @@ export type TargetSpec =
   | { kind: 'static'; at: [number, number, number] }
   | { kind: 'rail'; at: [number, number, number]; to: [number, number, number]; speed: number; floating?: boolean }
 
-const FLOOR = 0xb9bcbd, WALL = 0xd9dad8, COVER = 0x60666b, CLIMB = 0x3f8f95, TRIM = 0x34383c
+const FLOOR = 0xb9bcbd, CLIMB = 0x3f8f95, TRIM = 0x34383c
+export const WALL = 0xd9dad8, COVER = 0x60666b
+
+/** Floor, four walls and a dark skirting, for a room whose inner faces are x and z from the middle. */
+export function shell(x: number, z: number): Box[] {
+  return [
+    { at: [0, -0.5, 0], size: [x * 2, 1, z * 2], color: FLOOR },
+    ...[-1, 1].flatMap((s): Box[] => [
+      { at: [0, 4, s * (z + 0.5)], size: [x * 2 + 2, 9, 1], color: WALL },
+      { at: [s * (x + 0.5), 4, 0], size: [1, 9, z * 2], color: WALL },
+      { at: [0, 0.2, s * (z - 0.1)], size: [x * 2, 0.4, 0.2], color: TRIM },
+      { at: [s * (x - 0.1), 0.2, 0], size: [0.2, 0.4, z * 2], color: TRIM },
+    ]),
+  ]
+}
+/** Roof beams: scenery only, they stripe the floor with shadow. */
+export const BEAM_GAP = 8
+export const beams = (x: number, z: number, gap: number): Box[] =>
+  Array.from({ length: Math.floor((z * 2) / gap) + 1 }, (_, i) => ({ at: [0, 8.9, -z + i * gap], size: [x * 2 + 2, 0.5, 0.7], color: WALL, only: 'visible' }))
 
 const boxes: Box[] = [
-  { at: [0, -0.5, 0], size: [48, 1, 56], color: FLOOR },
-  { at: [0, 4, -28.5], size: [50, 9, 1], color: WALL },
-  { at: [0, 4, 28.5], size: [50, 9, 1], color: WALL },
-  { at: [-24.5, 4, 0], size: [1, 9, 56], color: WALL },
-  { at: [24.5, 4, 0], size: [1, 9, 56], color: WALL },
-  { at: [0, 0.2, -27.9], size: [48, 0.4, 0.2], color: TRIM },
-  { at: [0, 0.2, 27.9], size: [48, 0.4, 0.2], color: TRIM },
-  { at: [-23.9, 0.2, 0], size: [0.2, 0.4, 56], color: TRIM },
-  { at: [23.9, 0.2, 0], size: [0.2, 0.4, 56], color: TRIM },
+  ...shell(24, 28),
 
   // Left: ramp up to a long platform
   { at: [-19, 1.5, -12], size: [10, 3, 20], color: CLIMB },
@@ -43,15 +53,14 @@ const boxes: Box[] = [
   ...[-10, 10].flatMap((x) => [-9, 17].map((z): Box => ({ at: [x, 4, z], size: [1.6, 8, 1.6], color: WALL }))),
 ]
 
-// Roof beams: scenery only, they stripe the floor with shadow
-for (let z = -24; z <= 24; z += 8) boxes.push({ at: [0, 8.9, z], size: [50, 0.5, 0.7], color: WALL, only: 'visible' })
+boxes.push(...beams(24, 24, BEAM_GAP))
 
-/** Slab whose top surface rises from floor level at zLow to `rise` at zHigh (towards -z). */
-function ramp(x: number, width: number, zLow: number, zHigh: number, rise: number): Box {
-  const run = zLow - zHigh, angle = Math.atan2(rise, run), t = 0.4
+/** Slab whose top surface rises from floor level at zLow to `rise` at zHigh, in either direction. */
+export function ramp(x: number, width: number, zLow: number, zHigh: number, rise: number, color = CLIMB): Box {
+  const run = Math.abs(zLow - zHigh), angle = Math.atan2(rise, run) * Math.sign(zLow - zHigh), t = 0.4
   return {
     at: [x, rise / 2 - (t / 2) * Math.cos(angle), (zLow + zHigh) / 2 - (t / 2) * Math.sin(angle)],
-    size: [width, t, Math.hypot(run, rise)], color: CLIMB, tiltX: angle,
+    size: [width, t, Math.hypot(run, rise)], color, tiltX: angle,
   }
 }
 boxes.push(ramp(-19, 6, 6, -2, 3))

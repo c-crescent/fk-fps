@@ -1,5 +1,4 @@
 import type { Tuning } from '../content/tuning'
-import { RANGE } from '../content/range'
 import type { EventQueue } from './events'
 import { DT, type Physics } from './physics'
 import type { Aim } from './machine'
@@ -21,6 +20,7 @@ const EDGE = 0.8
 export class Shells {
   readonly items: Shell[] = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, z: 0, slopeX: 0, slopeZ: 0, sx: 0, sy: 0, sz: 0, t: 0, time: 1, radius: 1, whistled: false }))
   constructor(private physics: Physics) {}
+  clear(): void { for (const s of this.items) s.on = false }
 
   private floor(x: number, from: number, z: number): number { return from - this.physics.wallDistance(x, from, z, 0, -1, 0, 14) }
 
@@ -29,7 +29,7 @@ export class Shells {
     const s = this.items.find((i) => !i.on)
     if (!s) return
     const v = Math.hypot(p.vx, p.vz), k = (lead * t.shellTime * Math.min(v, t.runSpeed)) / (v || 1)
-    const mx = RANGE.walls.x - EDGE, mz = RANGE.walls.z - EDGE, from = p.y + 1
+    const mx = this.physics.walls.x - EDGE, mz = this.physics.walls.z - EDGE, from = p.y + 1
     let x = Math.max(-mx, Math.min(mx, p.x + p.vx * k)), z = Math.max(-mz, Math.min(mz, p.z + p.vz * k)), y = this.floor(x, from, z)
     // Ahead is inside something solid: aim at the player instead
     if (y > from - 0.05) { x = p.x; z = p.z; y = this.floor(x, from, z) }

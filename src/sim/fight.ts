@@ -1,5 +1,5 @@
 import { arrivalOrder, ROLES, THREAT, waveGroup, type MachineKind } from '../content/machines'
-import { RANGE } from '../content/range'
+import { BOLDER, ROOMS } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import { GRENADE } from '../content/upgrades'
 import { Bolts } from './bolts'
@@ -19,6 +19,11 @@ import { Stomper } from './stomper'
 
 const FIRST_BREAK = 1.5, BREAK = 2.5
 
+/** Path maps take a moment to build, so each room's are kept. */
+const maps: { nav: Nav; bigNav: Nav }[] = []
+export const pathsOf = (room: number): { nav: Nav; bigNav: Nav } =>
+  (maps[room] ??= { nav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls), bigNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 1.35, 2.5) })
+
 /** Runs the fight: waves, whose turn it is to attack, shots in the air and the shared path map. */
 export class Fight {
   readonly scrappers: Scrapper[]
@@ -30,8 +35,10 @@ export class Fight {
   readonly machines: Machine[]
   readonly shocks = new Shocks()
   readonly bolts: Bolts
-  readonly nav = new Nav(RANGE.boxes, RANGE.walls)
-  readonly bigNav = new Nav(RANGE.boxes, RANGE.walls, 1.35, 2.5)
+  nav!: Nav
+  bigNav!: Nav
+  /** Which of the rooms this is, from 0. */
+  room = 0
   wave = 0
   seconds = 0
   /** Machines of this wave that have not appeared yet. */
@@ -59,7 +66,7 @@ export class Fight {
   private readonly ctx: FightContext
   private readonly hurtShell: FightContext['hurt']
 
-  constructor(physics: Physics, private rng: Rng, t: Tuning, player: Player, events: EventQueue, hurt: FightContext['hurt']) {
+  constructor(physics: Physics, private rng: Rng, t: Tuning, player: Player, events: EventQueue, hurt: FightContext['hurt'], wave = t.startWave, room = 0) {
     this.scrappers = Array.from({ length: 14 }, (_, i) => new Scrapper(physics, rng, i))
     this.gunners = Array.from({ length: 8 }, (_, i) => new Gunner(physics, rng, 14 + i))
     this.stompers = Array.from({ length: 3 }, (_, i) => new Stomper(physics, rng, 22 + i))
@@ -68,14 +75,24 @@ export class Fight {
     this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams, ...this.mortars]
     player.obstacles = [...this.stompers, ...this.rams, ...this.mortars]
     this.shells = new Shells(physics)
-    this.wave = t.startWave - 1
+    this.wave = wave - 1
     this.bolts = new Bolts(physics)
     this.bolts.machines = this.machines
     this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
-    this.ctx = { tick: 0, t, nav: this.nav, bigNav: this.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
+    const maps = pathsOf(room)
+    this.ctx = { tick: 0, t, nav: maps.nav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
       fire: (x, y, z, at) => this.bolts.fire(x, y, z, at, t, events),
       stomp: (x, y, z, range) => this.shocks.fire(x, y, z, range),
       lob: (x, y, z, lead, at) => this.shells.fire(x, y, z, at, lead, t) }
+    this.enter(room)
+  }
+
+  /** Moves on to another room: new paths, nothing left in the air. */
+  enter(room: number): void {
+    const { nav, bigNav } = pathsOf(room)
+    this.room = room; this.nav = this.ctx.nav = nav; this.bigNav = this.ctx.bigNav = bigNav
+    this.navNode = -2; this.navGap = this.bigGap = 0; this.past.length = 0
+    this.bolts.clear(); this.shells.clear(); this.shocks.clear()
   }
 
   /** Starts the next wave this many seconds from now. */
@@ -102,6 +119,8 @@ export class Fight {
 
     // Attacks take turns: a limited number at once, never two of a kind starting on the same beat
     this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT
+    // Later rooms: more at once, and starting closer together, or the extra turns would never be used
+    const bolder = this.room * BOLDER
     let melee = 0, shots = 0
     for (const s of this.scrappers) if (s.attacking) melee++
     for (const g of this.gunners) if (g.attacking) shots++
@@ -112,10 +131,10 @@ export class Fight {
       if (!m.alive) continue
       const role = ROLES[m.kind], was = m.attacking
       m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= this.patience(m.kind)
-        : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns : this.meleeGap <= 0 && melee < t.scrapperTurns)
+        : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
       if (!was && m.attacking) {
         if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap }[m.kind as 'ram'] / m.tempo + 0.9 }
-        else if (role === 'ranged') { shots++; this.shotGap = t.gunnerGap } else { melee++; this.meleeGap = 0.22 }
+        else if (role === 'ranged') { shots++; this.shotGap = (t.gunnerGap * t.gunnerTurns) / (t.gunnerTurns + bolder) } else { melee++; this.meleeGap = (0.22 * t.scrapperTurns) / (t.scrapperTurns + bolder) }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
     }
@@ -186,7 +205,7 @@ export class Fight {
 
   /** A random spawn point at a fair distance: far enough to see it coming, near enough to matter soon. */
   private spawnPoint(p: Player): readonly [number, number, number] {
-    const all = RANGE.enemySpawns, start = Math.floor(this.rng.next() * all.length)
+    const all = ROOMS[this.room]!.enemySpawns, start = Math.floor(this.rng.next() * all.length)
     let far = all[0]!, farD = 0
     for (let i = 0; i < all.length; i++) {
       const s = all[(start + i) % all.length]!, d = Math.hypot(s[0] - p.x, s[2] - p.z)
