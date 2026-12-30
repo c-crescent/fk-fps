@@ -13,7 +13,7 @@ export class Input {
   private readonly held = new Set<string>()
   private fire = false
   private tapped = false   // a click shorter than one frame still fires once
-  private jump = false; private dash = false; private reload = false; private melee = false; private special = false
+  private jump = false; private movement = false; private reload = false; private melee = false; private special = false
 
   constructor(private element: HTMLElement, settings: Settings) {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
@@ -27,7 +27,7 @@ export class Input {
       if (!this.locked) return
       if (e.button === 0) this.fire = this.tapped = true
       if (e.button === 1) { this.melee = true; e.preventDefault() }
-      if (e.button === 2) this.dash = true
+      if (e.button === 2) this.movement = true
     })
     document.addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false })
     document.addEventListener('contextmenu', (e) => { if (this.locked) e.preventDefault() })
@@ -38,7 +38,7 @@ export class Input {
       if (e.repeat) return
       this.held.add(e.code)
       if (e.code === 'Space') this.jump = true
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.dash = true
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.movement = true
       if (e.code === 'KeyR') this.reload = true
       if (e.code === 'KeyE' || e.code === 'KeyV') this.melee = true
       if (e.code === 'KeyQ' || e.code === 'KeyG') this.special = true
@@ -61,7 +61,7 @@ export class Input {
   }
   unlock(): void { if (this.locked) document.exitPointerLock() }
 
-  private release(): void { this.held.clear(); this.tapped = this.fire = this.jump = this.dash = this.reload = this.melee = this.special = false }
+  private release(): void { this.held.clear(); this.tapped = this.fire = this.jump = this.movement = this.reload = this.melee = this.special = false }
   private axis(plus: string, plus2: string, minus: string, minus2: string): number {
     const h = this.held
     return +(h.has(plus) || h.has(plus2)) - +(h.has(minus) || h.has(minus2))
@@ -72,7 +72,7 @@ export class Input {
     cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
     cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
     cmd.yaw = this.yaw; cmd.pitch = this.pitch
-    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.dash = this.dash; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special
-    this.jump = this.dash = this.reload = this.melee = this.special = false
+    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special
+    this.jump = this.movement = this.reload = this.melee = this.special = false
   }
 }

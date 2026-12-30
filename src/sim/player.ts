@@ -1,11 +1,12 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
+import { RANGE } from '../content/range'
 import type { Tuning } from '../content/tuning'
 import type { Command } from './command'
 import type { EventQueue } from './events'
 import { GROUP, type Physics } from './physics'
 
 export const PLAYER = { radius: 0.4, height: 1.8, eye: 1.62 }
-const COYOTE = 0.09, JUMP_BUFFER = 0.12, LEAP_GRACE = 0.1
+const COYOTE = 0.09, JUMP_BUFFER = 0.12
 
 /** `x,y,z` is the feet position. */
 export class Player {
@@ -13,8 +14,10 @@ export class Player {
   px = 0; py = 0; pz = 0            // previous step, for smoothing between steps
   vx = 0; vy = 0; vz = 0
   grounded = false
+  /** Seconds until the Dash Jump is ready again. */
+  dashJumpCooldown = 0
+  /** Time left in the flat first half of a Dash Jump. */
   dashTimer = 0
-  dashCooldown = 0
   hp: number
   /** Pushing through small machines right now. */
   crowded = false
@@ -22,10 +25,9 @@ export class Player {
   stepOffset = 0; prevStepOffset = 0
 
   private airJumpsLeft = 0
+  private dashX = 0; private dashZ = 0
   private sinceGround = 0
   private jumpBuffer = 0
-  private sinceDash = 9
-  private dashX = 0; private dashZ = 0
   private readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
   private readonly want = { x: 0, y: 0, z: 0 }
@@ -42,7 +44,7 @@ export class Player {
 
   teleport(x: number, y: number, z: number): void {
     this.x = this.px = x; this.y = this.py = y; this.z = this.pz = z
-    this.vx = this.vy = this.vz = this.dashTimer = this.dashCooldown = this.stepOffset = this.prevStepOffset = 0
+    this.vx = this.vy = this.vz = this.dashJumpCooldown = this.dashTimer = this.stepOffset = this.prevStepOffset = 0
     this.want.x = x; this.want.y = y + PLAYER.height / 2; this.want.z = z
     this.body.setTranslation(this.want, true)
     this.body.setNextKinematicTranslation(this.want)
@@ -59,24 +61,29 @@ export class Player {
     const wl = Math.hypot(wx, wz)
     if (wl > 1) { wx /= wl; wz /= wl }
 
-    this.dashCooldown = Math.max(0, this.dashCooldown - dt)
+    this.dashJumpCooldown = Math.max(0, this.dashJumpCooldown - dt)
     this.jumpBuffer = cmd.jump ? JUMP_BUFFER : Math.max(0, this.jumpBuffer - dt)
 
-    if (cmd.dash && this.dashCooldown <= 0) {
+    if (cmd.movement && this.dashJumpCooldown <= 0) {
+      // Towards the keys you hold, or straight ahead
       const l = Math.hypot(wx, wz)
       this.dashX = l > 0.01 ? wx / l : -sin
       this.dashZ = l > 0.01 ? wz / l : -cos
-      this.dashTimer = t.dashTime
-      this.dashCooldown = t.dashTime + t.dashCooldown
+      this.dashTimer = t.dashJumpRun
+      this.dashJumpCooldown = t.dashJumpCooldown
       events.push('dash')
     }
-
-    this.sinceDash = this.dashTimer > 0 ? 0 : this.sinceDash + dt
     if (this.dashTimer > 0) {
+      // First half: a flat burst. It always ends in a jump that keeps its speed; pressing jump only ends it early.
       this.dashTimer -= dt
-      const ending = this.dashTimer <= 0
-      const speed = ending ? t.runSpeed * 1.2 : t.dashSpeed
-      this.vx = this.dashX * speed; this.vz = this.dashZ * speed; this.vy = 0
+      this.vx = this.dashX * t.dashJumpSpeed; this.vz = this.dashZ * t.dashJumpSpeed; this.vy = 0
+      if (this.dashTimer <= 1e-9 || this.jumpBuffer > 0) {
+        this.dashTimer = this.jumpBuffer = 0
+        this.vy = Math.sqrt(2 * t.gravity * t.dashJumpHeight)
+        this.sinceGround = COYOTE
+        this.grounded = false
+        events.push('leap')
+      }
     } else {
       if (this.grounded) this.applyFriction(t, dt)
       this.accelerate(wx, wz, t.runSpeed * (this.crowded ? t.crowdDrag : 1), this.grounded ? t.groundAccel : t.airAccel, dt)
@@ -87,15 +94,11 @@ export class Player {
       const fromGround = this.grounded || this.sinceGround < COYOTE
       if (fromGround || this.airJumpsLeft > 0) {
         if (!fromGround) this.airJumpsLeft--
-        // Dash Jump: jumping during a dash, or a moment after, turns it into a long leap
-        const leap = this.sinceDash < LEAP_GRACE
-        this.vy = Math.sqrt(2 * t.gravity * (leap ? t.leapHeight : t.jumpHeight))
-        if (leap) { this.vx = this.dashX * t.leapSpeed; this.vz = this.dashZ * t.leapSpeed; this.sinceDash = 9 }
+        this.vy = Math.sqrt(2 * t.gravity * t.jumpHeight)
         this.jumpBuffer = 0
         this.sinceGround = COYOTE
         this.grounded = false
-        this.dashTimer = 0
-        events.push(leap ? 'leap' : fromGround ? 'jump' : 'airjump')
+        events.push(fromGround ? 'jump' : 'airjump')
       }
     }
 
@@ -109,7 +112,7 @@ export class Player {
     this.vx *= k; this.vz *= k
   }
 
-  /** Pushes towards the wished direction but never slows existing momentum, so dashes and jumps carry. */
+  /** Pushes towards the wished direction but never slows existing momentum, so leaps carry. */
   private accelerate(wx: number, wz: number, maxSpeed: number, accel: number, dt: number): void {
     const l = Math.hypot(wx, wz)
     if (l < 0.01) return
@@ -146,6 +149,10 @@ export class Player {
     if (this.vy > 0 && moved.y < want.y * 0.5) this.vy = 0
 
     this.x += moved.x; this.y += moved.y; this.z += moved.z
+    // The room has no roof: an invisible limit above the walls keeps long leaps inside
+    const mx = RANGE.walls.x - PLAYER.radius, mz = RANGE.walls.z - PLAYER.radius
+    if (Math.abs(this.x) > mx) { this.x = Math.sign(this.x) * mx; this.vx = 0 }
+    if (Math.abs(this.z) > mz) { this.z = Math.sign(this.z) * mz; this.vz = 0 }
     this.grounded = this.vy <= 0 && kcc.computedGrounded()
 
     if (this.grounded) {

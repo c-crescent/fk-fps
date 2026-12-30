@@ -28,7 +28,7 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 
 | Kit | Weapon | Movement | Special |
 |---|---|---|---|
-| 1 | Rifle | Dash Jump: jump during a dash to leap | Grenade |
+| 1 | Rifle | Dash Jump: one press is a short dash that turns into a jump with its momentum | Grenade |
 | 2 | Revolver | Dodge Roll | Brief dual wielding |
 | 3 | Shotgun | Short Blink | Damage resistance and life steal |
 

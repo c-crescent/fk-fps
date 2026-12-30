@@ -174,7 +174,7 @@ async function start(): Promise<void> {
         case 'boltWall': sound.play('wall', 0.7 * near, pan); break
         case 'whiz': sound.play('whiz', 0.7, pan); break
         case 'explode': sound.play('explode', 0.4 + near * 0.5, pan * 0.6); break
-        case 'throw': case 'bounce': case 'leap': sound.play(e.type, 0.6, e.type === 'bounce' ? pan : 0); break
+        case 'throw': case 'bounce': case 'leap': sound.play(e.type, (e.type === 'leap' ? 0.9 : 0.6) * quiet, e.type === 'bounce' ? pan : 0); break
         case 'specialReady': sound.play('specialReady', 0.4, 0, 0); break
         case 'lunge': sound.play('lunge', 0.5 * near, pan); break
         case 'melee': sound.play('melee', 0.6); break

@@ -34,6 +34,8 @@ export function load(): Saved {
   } catch { /* storage blocked or damaged: use defaults */ }
   return { settings, tuning }
 }
-export function save(data: Saved): void {
-  try { localStorage.setItem(KEY, JSON.stringify(data)) } catch { /* playing without saving is fine */ }
+export function save({ settings, tuning }: Saved): void {
+  // Only values that differ, so improved defaults still reach players who never touched them
+  const changed = Object.fromEntries(Object.entries(tuning).filter(([k, v]) => v !== DEFAULT_TUNING[k as keyof Tuning]))
+  try { localStorage.setItem(KEY, JSON.stringify({ settings, tuning: changed })) } catch { /* playing without saving is fine */ }
 }

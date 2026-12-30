@@ -14,5 +14,5 @@ export function autopilot(tick: number, cmd: Command, x: number, z: number): voi
   cmd.fire = true
   cmd.reload = cmd.melee = cmd.special = false
   cmd.jump = tick % (STEP_HZ * 2) === 0
-  cmd.dash = tick % (STEP_HZ * 3) === 40
+  cmd.movement = tick % (STEP_HZ * 3) === 40
 }

@@ -13,7 +13,7 @@ function run(w: World, seconds: number, cmd: Partial<Command> = {}, each?: (c: C
   const c = { ...newCommand(), ...cmd }
   for (let i = 0; i < Math.round(seconds * STEP_HZ); i++) {
     if (each?.(c)) return i / STEP_HZ
-    w.step(c); c.jump = c.dash = c.reload = c.melee = c.special = false
+    w.step(c); c.jump = c.movement = c.reload = c.melee = c.special = false
   }
   return seconds
 }
@@ -74,10 +74,10 @@ describe('scrapper', () => {
     process.stdout.write(`laps: ${i / 4}, hits taken ${count(w, 'hurt')}\n`)
     expect(i).toBeGreaterThan(11); expect(count(w, 'hurt')).toBeLessThanOrEqual(1)
   })
-  it('misses if you dash during the wind-up', () => {
+  it('misses if you Dash Jump during the wind-up', () => {
     const { w, s } = duel(0, 0, 14, 0, 0, 20)
     run(w, 6, {}, () => s.state === 'windup'); run(w, 0.25)
-    run(w, 0.5, { dash: true, right: 1 })
+    run(w, 0.5, { movement: true, right: 1 })
     expect(w.player.hp).toBe(100)
   })
   it('takes turns with the others', () => {
@@ -181,14 +181,6 @@ describe('rifle kit', () => {
   it('grenade does not reach through walls, or hurt you', () => {
     const { w, s } = duel(0, 0, -7.5, 0, 0, -2, { scrapperSpeed: 0.001 }); run(w, 0.2); run(w, 1.5, { special: true, pitch: -0.5 })
     expect(count(w, 'explode')).toBe(1); expect(s.alive).toBe(true); expect(w.player.hp).toBe(100)
-  })
-  it('jumping out of a dash leaps much further than a dash alone', () => {
-    const go = (jumpAfter: number) => { const w = make(); (w.fight as unknown as { pause: number }).pause = 1e9; w.player.teleport(0, 0, 26); run(w, 0.3)
-      let i = 0; run(w, 0.75, { dash: true }, (c) => { if (i++ === jumpAfter) c.jump = true }); return { far: 26 - w.player.z, leaps: count(w, 'leap') } }
-    const dash = go(1e9), during = go(8), late = go(24)
-    process.stdout.write(`dash ${dash.far.toFixed(1)} m, dash jump ${during.far.toFixed(1)} m, late press ${late.far.toFixed(1)} m\n`)
-    expect(dash.leaps).toBe(0); expect(during.leaps).toBe(1); expect(late.leaps).toBe(1)
-    expect(during.far).toBeGreaterThan(dash.far + 6)
   })
 })
 

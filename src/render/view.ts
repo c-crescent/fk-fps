@@ -186,8 +186,8 @@ export class View {
         case 'spawn': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 10, 3, 0.07, 0x34383c); break
         case 'hurt': this.shake = 1; break
         case 'land': this.dip = Math.min(0.16, e.value * 0.011); break
-        case 'dash': this.shake = Math.min(1, this.shake + 0.15); this.zoom = Math.max(this.zoom, 0.6); break
-        case 'leap': this.zoom = 1; break
+        case 'dash': this.zoom = Math.max(this.zoom, 0.6); break
+        case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
         case 'explode': {
