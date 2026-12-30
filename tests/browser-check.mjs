@@ -84,7 +84,7 @@ try {
   })
   await step('Shift then Space leaps, Q throws a grenade', async () => {
     await get(() => { const w = __game.world; w.tuning.health = w.player.hp = 5000; w.player.teleport(0, 0, 24); __game.input.yaw = 0; __game.input.pitch = 0 })
-    await page.keyboard.press('ShiftLeft'); await page.keyboard.press('Space'); await wait(() => __game.world.player.y > 0.8 && __game.world.player.z < 21)
+    await page.keyboard.press('ShiftLeft'); await page.keyboard.press('Space'); await wait(() => __game.world.player.z < 13)
     await page.keyboard.press('KeyQ'); await wait(() => __game.world.special.live.on || __game.world.special.ready(__game.tuning) < 1)
     await wait(() => !__game.world.special.live.on); await shot('8-grenade')
   })

@@ -27,7 +27,7 @@ const boxes: Box[] = [
   { at: [-19, 1.5, -12], size: [10, 3, 20], color: CLIMB },
   // Right: stairs up to a platform, with a bridge towards the middle
   { at: [19, 1.5, -14], size: [10, 3, 16], color: CLIMB },
-  { at: [9, 2.75, -18], size: [10, 0.5, 3], color: CLIMB },
+  { at: [9, 2.9, -18], size: [10, 0.2, 3], color: CLIMB },
   // Middle: high perch, only reachable with a double jump
   { at: [0, 2.4, -18], size: [8, 4.8, 5], color: COVER },
 

@@ -4,8 +4,8 @@ import type { Physics } from './physics'
 import { PLAYER } from './player'
 import type { Rng } from './rng'
 
-const SHAPE: Shape = { radius: 0.42, height: 1.75, headY: 1.72, headRadius: 0.27 }
-export const MUZZLE = { up: 1.18, forward: 0.75 }
+const SHAPE: Shape = { radius: 0.42, height: 2.35, headY: 2.42, headRadius: 0.3 }
+export const MUZZLE = { up: 1.78, forward: 0.75 }
 export type GunnerState = 'spawn' | 'move' | 'windup' | 'recover'
 
 /** Ranged machine: keeps its distance, stops to charge, then shoots at where you are standing. */

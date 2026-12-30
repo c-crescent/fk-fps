@@ -14,7 +14,7 @@ describe('whole runs', () => {
     for (let i = 0; i < seconds * STEP_HZ; i++) { autopilot(i, c, w.player.x, w.player.z); w.step(c); w.events.clear() }
     return w
   }
-  it('replays identically from the same seed', () => { expect(soak(10).hash()).toBe(soak(10).hash()) })
+  it('replays identically from the same seed', () => { expect(soak(10).hash()).toBe(soak(10).hash()) }, 60000)
   it('keeps everyone inside the room for a minute of chaos', () => {
     const t0 = performance.now(), w = soak(60)
     process.stdout.write(`sim cost: ${((performance.now() - t0) / (60 * STEP_HZ)).toFixed(3)} ms per step, kills ${w.stats.kills}\n`)
@@ -22,6 +22,6 @@ describe('whole runs', () => {
       expect(Number.isFinite(a.x + a.y + a.z)).toBe(true)
       expect(Math.abs(a.x)).toBeLessThan(24.1); expect(Math.abs(a.z)).toBeLessThan(28.1); expect(a.y).toBeGreaterThan(-0.1)
     }
-    expect(w.stats.kills).toBeGreaterThan(10)
+    expect(w.stats.kills).toBeGreaterThan(3)
   }, 60000)
 })

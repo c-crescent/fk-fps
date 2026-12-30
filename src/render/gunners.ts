@@ -6,6 +6,8 @@ import { box, CrowdView, flat, HEAD, HOT, lerp, WHITE } from './rig'
 const HULL = new THREE.Color(0x2b55d4)
 export const SHOT_COLOR = 0xe3123a
 
+const HIP = 1.45
+
 /** Tall, narrow and blue, so it never reads as a Scrapper. The growing red orb is its warning. */
 export class GunnerView extends CrowdView {
   private readonly torso = new THREE.Object3D()
@@ -20,19 +22,19 @@ export class GunnerView extends CrowdView {
   constructor(count: number) {
     super(count, 0.5)
     this.rig.add(this.torso)
-    this.torso.position.y = 0.85
+    this.torso.position.y = HIP
     this.torso.add(this.gun, this.head)
-    this.head.position.set(0, 0.87, 0)
-    this.gun.position.set(0, MUZZLE.up - 0.85, 0.1); this.orb.position.set(0, 0, MUZZLE.forward - 0.02); this.gun.add(this.orb)
+    this.head.position.set(0, 0.97, 0)
+    this.gun.position.set(0, MUZZLE.up - HIP, 0.1); this.orb.position.set(0, 0, MUZZLE.forward - 0.02); this.gun.add(this.orb)
     this.hull = this.add(mergeGeometries([
       new THREE.CylinderGeometry(0.34, 0.16, 0.7, 5).translate(0, 0.3, 0), box(0.86, 0.13, 0.26, 0, 0.56, -0.05)])!, flat(), this.torso)
     this.add(mergeGeometries([box(0.17, 0.17, 0.42, 0, 0, 0.2), box(0.09, 0.09, 0.3, 0, 0, 0.52)])!, flat(0x23272a), this.gun)
     this.legs.forEach((leg, i) => {
-      const hip = new THREE.Object3D(); hip.rotation.y = (i * Math.PI * 2) / 3; hip.position.y = 0.85
+      const hip = new THREE.Object3D(); hip.rotation.y = (i * Math.PI * 2) / 3; hip.position.y = HIP; hip.scale.y = HIP / 0.85
       this.rig.add(hip); hip.add(leg)
       this.add(mergeGeometries([box(0.1, 0.5, 0.1, 0, -0.18, 0.2, -0.75), box(0.08, 0.52, 0.08, 0, -0.58, 0.38, 0.05)])!, flat(0x34383c), leg)
     })
-    this.skull = this.add(new THREE.IcosahedronGeometry(0.25, 1), flat(), this.head)
+    this.skull = this.add(new THREE.IcosahedronGeometry(0.28, 1), flat(), this.head)
     this.add(new THREE.IcosahedronGeometry(0.24, 1), new THREE.MeshBasicMaterial({ color: SHOT_COLOR }), this.orb)
     for (let i = 0; i < count; i++) { this.hull.setColorAt(i, HULL); this.skull.setColorAt(i, HEAD) }
   }
@@ -53,7 +55,7 @@ export class GunnerView extends CrowdView {
       rig.scale.setScalar(grow * (1 + g.flash * 0.1))
       const step = g.stride * 4
       this.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(step + i * 2.1) * (g.state === 'move' ? 0.22 : 0.03) })
-      this.torso.position.y = 0.85 - charge * 0.12 + Math.sin(step * 2) * 0.02
+      this.torso.position.y = HIP - charge * 0.12 + Math.sin(step * 2) * 0.02
       this.torso.rotation.x = 0.06 + charge * 0.16 - kick * 0.4
       // The barrel follows you up and down once it can see you
       const aim = g.sees ? -Math.atan2(eyeY - 0.5 - (y + MUZZLE.up), Math.hypot(eyeX - x, eyeZ - z)) : 0.25

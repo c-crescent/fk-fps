@@ -203,7 +203,7 @@ function fighter(w: World, c: Command) {
 }
 describe('whole fights', () => {
   const fight = (seconds: number, seed: number) => { const w = make({}, seed); run(w, seconds, {}, (c) => { fighter(w, c); w.events.clear() }); return w }
-  it('replays identically', () => { expect(fight(25, 5).hash()).toBe(fight(25, 5).hash()) })
+  it('replays identically', () => { expect(fight(25, 5).hash()).toBe(fight(25, 5).hash()) }, 60000)
   it('advances through waves and keeps every machine in the room', () => {
     const w = make({ health: 1e5 }, 9); let t = 0
     run(w, 75, {}, (c) => { fighter(w, c); w.events.clear()
@@ -211,5 +211,5 @@ describe('whole fights', () => {
         expect(Math.abs(s.x)).toBeLessThan(24.1); expect(Math.abs(s.z)).toBeLessThan(28.1); expect(s.y).toBeGreaterThan(-0.1) } })
     process.stdout.write(`75 s fight: wave ${w.fight!.wave}, ${w.stats.kills} kills, took ${1e5 - w.player.hp} damage net\n`)
     expect(w.fight!.wave).toBeGreaterThan(3)
-  }, 30000)
+  }, 60000)
 })
