@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULT_TUNING } from '../src/content/tuning'
-import { STATS, TRADED, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
+import { RIFLE, STATS, TRADED, TREES, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
 import { Build, statText } from '../src/sim/build'
 import { newCommand, type Command } from '../src/sim/command'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
@@ -17,7 +17,7 @@ const make = (own: UtilityId[] = [], tuning = {}, seed = 3) => {
 const give = (w: World, id: UtilityId) => { w.offer = [{ type: 'utility', category: 'utility', id, title: '', text: '' }]; w.choose(0) }
 function run(w: World, seconds: number, cmd: Partial<Command> = {}, each?: (c: Command) => boolean | void) {
   const c = { ...newCommand(), ...cmd }
-  for (let i = 0; i < Math.round(seconds * STEP_HZ); i++) { if (each?.(c)) return i / STEP_HZ; w.step(c); c.jump = c.movement = c.reload = c.melee = c.special = false }
+  for (let i = 0; i < Math.round(seconds * STEP_HZ); i++) { if (each?.(c)) return i / STEP_HZ; w.step(c); c.jump = c.movement = c.reload = c.melee = c.special = c.alt = false }
   return seconds
 }
 const count = (w: World, type: string) => w.events.items.slice(0, w.events.count).filter((e) => e.type === type).length
@@ -162,4 +162,121 @@ describe('utilities', () => {
     })
     expect(w.stats.kills).toBeGreaterThan(5)
   }, 30000)
+})
+
+describe('trees', () => {
+  it('show every variant before any repeats, never the same twice in a row, then its branches, then plain gains', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const b = new Build(new Rng(seed)), weapon = () => { for (;;) { const c = b.offer().find((x) => x.category === 'weapon'); if (c) return c } }
+      const ids = (n: number) => Array.from({ length: n }, () => { const c = weapon(); if (c.type !== 'tree') throw new Error('not a tree card'); return c })
+      const first = ids(7), names = first.map((c) => c.id)
+      expect(new Set(names.slice(0, 3)).size).toBe(3); names.forEach((n, i) => { if (i) expect(n).not.toBe(names[i - 1]) })
+      const v = TREES.weapon.find((n) => n.id === names[6])!; b.take(first[6]!)
+      const second = ids(3); expect(new Set(second.map((c) => c.id))).toEqual(new Set(v.next!.map((n) => n.id))); expect(second[0]!.from).toBe(v.title)
+      b.take(second[2]!); expect(weapon().type).toBe('stat'); expect(b.summary().slice(0, 2)).toEqual([v.title, second[2]!.title])
+    }
+  })
+})
+
+describe('rifle tree', () => {
+  const armed = (path: string[], tuning = {}) => {
+    const w = make([], tuning)
+    for (const id of path) { w.offer = [{ type: 'tree', category: 'weapon', id, title: '', text: '' }]; w.choose(0) }
+    w.fight!.nextIn(1e9); w.player.teleport(0, 0, 24); return w
+  }
+  /** Stands still and takes any amount of damage. */
+  const dummy = (w: World, i: number, x: number, z: number, hp = 1e5, y = 0) => { const m = w.fight!.gunners[i]!; m.spawn(x, y, z, w.tuning); m.hp = m.maxHp = hp; m.step = () => {}; return m }
+  const lost = (m: { hp: number; maxHp: number }) => m.maxHp - m.hp
+  const still = { spread: 0, spreadPerShot: 0, recoilUp: 0, recoilSide: 0 }
+  const LOW = -0.05   // hits the body, not the head
+  const rail = (path: string[], place: (w: World) => void) => { const w = armed(path, still); place(w); run(w, 0.1); w.rifle.charge = 1; run(w, 0.1, { alt: true, pitch: LOW }); return w }
+
+  it('Railgun: 20 hits charge it, weak points count double, right mouse fires it once', () => {
+    const w = armed(['railgun'], still), m = dummy(w, 0, 0, 14); run(w, 0.05, { alt: true }); expect(lost(m)).toBe(0)
+    run(w, 5, { fire: true, pitch: LOW }, () => w.rifle.charge >= 1); expect(w.stats.hits).toBe(20); const before = lost(m)
+    run(w, 0.1, { alt: true, pitch: LOW }); expect(lost(m) - before).toBeCloseTo(200); expect(w.rifle.charge).toBe(0); run(w, 0.1, { alt: true, pitch: LOW }); expect(lost(m) - before).toBeCloseTo(200)
+    const h = armed(['railgun'], still); dummy(h, 0, 0, 14); const up = Math.atan2(2.42 - 1.62, 10); run(h, 5, { fire: true, pitch: up }, () => h.rifle.charge >= 1); expect(h.stats.weakHits).toBe(10)
+  })
+  it('Fork: also hits up to three machines behind the first, never those in front of it', () => {
+    let all: ReturnType<typeof dummy>[] = []
+    rail(['railgun', 'railFork'], (w) => { all = [dummy(w, 0, 0, 16), dummy(w, 1, -3, 11), dummy(w, 2, 3, 11), dummy(w, 3, 5, 20)] })
+    expect(lost(all[0]!)).toBeCloseTo(200); for (const m of all.slice(1, 3)) expect(lost(m)).toBeGreaterThanOrEqual(120); expect(lost(all[3]!)).toBe(0)
+  })
+  it('Pierce: goes through a whole line; without it the shot stops at the first', () => {
+    const line = (path: string[]) => { let all: ReturnType<typeof dummy>[] = []; rail(path, (w) => { all = [dummy(w, 0, 0, 18), dummy(w, 1, 0, 15), dummy(w, 2, 0, 12)] }); return all.map((m) => lost(m) > 0) }
+    expect(line(['railgun'])).toEqual([true, false, false]); expect(line(['railgun', 'railPierce'])).toEqual([true, true, true])
+  })
+  it('Bounce: off a machine to the next one, and off a wall', () => {
+    let a!: ReturnType<typeof dummy>, b!: ReturnType<typeof dummy>
+    rail(['railgun', 'railBounce'], (w) => { a = dummy(w, 0, 0, 16); b = dummy(w, 1, 6, 19) }); expect(lost(a)).toBeCloseTo(200); expect(lost(b)).toBeGreaterThanOrEqual(200)
+    const w = armed(['railgun', 'railBounce'], still); w.player.teleport(18, 0, 24); const m = dummy(w, 0, 18, 12); run(w, 0.1); w.rifle.charge = 1
+    // Aims at the side wall halfway between the two
+    run(w, 0.05, { alt: true, yaw: -Math.atan2(24 - 18, 6), pitch: -0.03 }); expect(w.events.items.slice(0, w.events.count).filter((e) => e.type === 'rail').length).toBe(2); expect(lost(m)).toBeGreaterThanOrEqual(200)
+  })
+  const dps = (path: string[], tuning = {}) => {
+    const w = armed(path, { ...still, magazine: 3000, ...tuning }), m = dummy(w, 0, 0, 14); run(w, 0.2, { pitch: LOW }); const from = w.weapon.ammo; run(w, 6, { fire: true, pitch: LOW }); return { dps: lost(m) / 6, perRound: lost(m) / (from - w.weapon.ammo), w }
+  }
+  it('Burst: more damage per second and per round than the plain rifle', () => {
+    const plain = dps([]), burst = dps(['burst']); expect(plain.dps).toBeGreaterThan(195); expect(plain.dps).toBeLessThan(206)
+    expect(burst.dps / plain.dps).toBeGreaterThan(1.15); expect(burst.dps / plain.dps).toBeLessThan(1.35); expect(burst.perRound).toBeCloseTo(26)
+  })
+  it('Burst: one click fires exactly three, and empties the magazine cleanly', () => {
+    const w = armed(['burst'], still); run(w, 1 / STEP_HZ, { fire: true }); run(w, 0.5); expect(w.stats.shots).toBe(3); expect(w.weapon.ammo).toBe(27)
+    w.weapon.ammo = 2; run(w, 1 / STEP_HZ, { fire: true }); run(w, 0.3); expect(w.stats.shots).toBe(5); expect(w.weapon.reloading).toBeGreaterThan(0); run(w, 1.2); expect(w.weapon.ammo).toBe(30)
+  })
+  it('Area Damage: hits neighbors, fires slower, ignores weak points', () => {
+    const w = armed(['burst', 'burstArea'], still), a = dummy(w, 0, 0, 14), b = dummy(w, 1, 1.6, 14), far = dummy(w, 2, 8, 14); run(w, 2, { fire: true, pitch: Math.atan2(0.8, 10) })
+    expect(w.stats.weakHits).toBe(0); expect(lost(a)).toBeGreaterThan(200); expect(lost(b)).toBeGreaterThan(lost(a) * 0.4); expect(lost(b)).toBeLessThan(lost(a)); expect(lost(far)).toBe(0)
+    expect(dps(['burst', 'burstArea']).dps).toBeLessThan(dps(['burst']).dps * 0.75)
+  })
+  it('Grenade Launcher: contact grenades with a blast, three rounds each', () => {
+    const w = armed(['burst', 'burstLauncher'], still), a = dummy(w, 0, 0, 14), b = dummy(w, 1, 1.8, 14); run(w, 1 / STEP_HZ, { fire: true, pitch: LOW }); expect(w.weapon.ammo).toBe(27); expect(lost(a)).toBe(0)
+    run(w, 0.6); expect(lost(a)).toBeCloseTo(84); expect(lost(b)).toBeGreaterThan(40); expect(count(w, 'pop')).toBe(1)
+    run(w, 3, { pitch: 1.2, fire: true }); run(w, 5); expect(w.rifle.rounds.every((r) => !r.on)).toBe(true)
+  })
+  it('Explosive Third: one blast per burst', () => {
+    const w = armed(['burst', 'burstThird'], still), a = dummy(w, 0, 0, 14), b = dummy(w, 1, 1.6, 14); for (let i = 0; i < 4; i++) { run(w, 1 / STEP_HZ, { fire: true, pitch: LOW }); run(w, 0.5, { pitch: LOW }) }
+    expect(w.stats.shots).toBe(12); expect(count(w, 'pop')).toBe(4); expect(lost(a)).toBeGreaterThan(12 * 26 + 100); expect(lost(b)).toBeGreaterThan(100)
+  })
+  it('Lock-on: hits while aiming well beside the target, for 3 seconds, then recharges', () => {
+    const w = armed(['lockOn']), m = dummy(w, 0, 0, 10); run(w, 0.3, { fire: true, yaw: 0.25 }); expect(lost(m)).toBe(0)
+    run(w, 0.05, { alt: true, yaw: 0.25 }); const h = w.stats.hits, s = w.stats.shots; run(w, 1.5, { fire: true, yaw: 0.25 }); expect(w.stats.hits - h).toBe(w.stats.shots - s); expect(lost(m)).toBeGreaterThan(200); expect(w.stats.weakHits).toBe(0)
+    run(w, 1.6, { yaw: 0.25 }); expect(w.rifle.active).toBe(0); expect(w.rifle.marks.length).toBe(0); run(w, 1, { alt: true }); expect(w.rifle.active).toBe(0); run(w, 6.1); run(w, 0.1, { alt: true }); expect(w.rifle.active).toBeGreaterThan(0)
+  })
+  it('Lock-on: leaves machines outside its cone or behind walls alone', () => {
+    const w = armed(['lockOn']); dummy(w, 0, 12, 22); run(w, 0.1, { alt: true }); expect(w.rifle.marks.length).toBe(0)
+  })
+  it('Headshots: only when aiming close to the weak point', () => {
+    const at = (pitch: number) => { const w = armed(['lockOn', 'lockHead'], still); dummy(w, 0, 0, 12); run(w, 0.05, { alt: true, pitch }); run(w, 1, { fire: true, pitch }); return w.stats.weakHits / w.stats.hits }
+    expect(at(Math.atan2(0.8, 12) + 0.04)).toBe(1); expect(at(-0.15)).toBe(0)
+  })
+  it('Through Walls: half damage behind cover, nothing without it', () => {
+    const behind = (path: string[]) => {
+      const w = armed(path, still)
+      // The first spot on the floor that a wall hides from the player
+      let m!: ReturnType<typeof dummy>
+      for (let z = 10; z > -26 && !m; z--) for (let x = -6; x <= 6 && !m; x++) if (!w.physics.sees(0, 1.62, 24, x, 1.36, z) && w.physics.wallDistance(x, 3, z, 0, -1, 0, 5) > 2.9) m = dummy(w, 0, x, z)
+      const yaw = Math.atan2(-m.x, 24 - m.z) ; run(w, 0.05, { alt: true, yaw }); const n = w.stats.shots; run(w, 1, { fire: true, yaw }); return lost(m) / (w.stats.shots - n)
+    }
+    expect(behind(['lockOn', 'lockWalls'])).toBeCloseTo(10); expect(behind(['lockOn'])).toBe(0)
+  })
+  it('Shoulder Turret: shoots by itself for 6 seconds, even behind you', () => {
+    const w = armed(['lockOn', 'lockTurret']); w.player.teleport(0, 0, 14); const m = dummy(w, 0, 0, 24); run(w, 0.05, { alt: true }); run(w, 8); expect(w.stats.shots).toBe(0)
+    const shots = lost(m) / 12; expect(shots).toBeGreaterThan(44); expect(shots).toBeLessThan(49); expect(w.rifle.active).toBe(0)
+  })
+  it('every path survives a real fight and replays identically', () => {
+    for (const v of TREES.weapon) for (const n of v.next!) {
+      const play = () => {
+        const w = armed([v.id, n.id], { health: 1e6, startWave: 6 }); w.fight!.nextIn(0.1); let k = 0
+        run(w, 12, { fire: true }, (c) => {
+          if (w.offer) w.choose(0)
+          const p = w.player, m = w.fight!.machines.find((x) => x.alive); c.alt = k++ % 60 === 0; c.right = k % 200 < 100 ? 1 : -1
+          if (m) { c.yaw = Math.atan2(p.x - m.x, p.z - m.z); c.pitch = Math.atan2(m.centerY - p.y - 1.62, Math.hypot(p.x - m.x, p.z - m.z)) }
+        })
+        return w
+      }
+      const a = play(); expect(a.stats.kills, n.id).toBeGreaterThan(3); expect(play().hash(), n.id).toBe(a.hash())
+    }
+  }, 60000)
+  it('keeps its numbers sane', () => { expect(RIFLE.turretRate * RIFLE.turretDamage).toBeLessThan(DEFAULT_TUNING.fireRate) })
 })

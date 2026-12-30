@@ -47,6 +47,14 @@ try {
     await wait(() => __game.world.stats.kills > 0); await shot('3-kill'); await page.mouse.up()
   })
   await step('R reloads', async () => { await page.keyboard.press('KeyR'); await wait(() => __game.world.weapon.reloading > 0); await wait(() => __game.world.weapon.ammo === 30) })
+  await step('a chosen rifle upgrade starts the range, and the right mouse button uses it', async () => {
+    await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu')
+    await page.selectOption('#s-weapon', 'railgun railPierce'); await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
+    await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu'); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight)
+    await get(() => { __game.world.rifle.charge = 1 }); await page.waitForTimeout(300); assert.equal(await page.innerText('#alt span'), 'Railgun')
+    await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); await wait(() => __game.world.rifle.charge === 0)
+    assert.equal(await get(() => __game.world.player.dashTimer), 0)
+  })
   await step('platform view', async () => { await get(() => { const g = __game; g.world.player.teleport(-19, 3.05, -6); g.input.yaw = -1; g.input.pitch = -0.12 }); await page.waitForTimeout(500); await shot('4-platform') })
   await step('T opens tuning and a change sticks', async () => {
     await page.keyboard.press('KeyT'); await wait(() => __game.mode === 'tuning')

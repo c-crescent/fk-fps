@@ -18,7 +18,7 @@ export class Input {
   private readonly held = new Set<string>()
   private fire = false
   private tapped = false   // a click shorter than one frame still fires once
-  private jump = false; private movement = false; private reload = false; private melee = false; private special = false
+  private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false
 
   constructor(private element: HTMLElement, settings: Settings) {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
@@ -34,7 +34,7 @@ export class Input {
       if (this.onCard) { if (e.button === 0) this.onCard({ confirm: true }); return }
       if (e.button === 0) this.fire = this.tapped = true
       if (e.button === 1) { this.melee = true; e.preventDefault() }
-      if (e.button === 2) this.movement = true
+      if (e.button === 2) this.alt = true
     })
     document.addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false })
     document.addEventListener('contextmenu', (e) => { if (this.locked) e.preventDefault() })
@@ -76,7 +76,7 @@ export class Input {
   }
   unlock(): void { if (this.locked) document.exitPointerLock() }
 
-  private release(): void { this.held.clear(); this.tapped = this.fire = this.jump = this.movement = this.reload = this.melee = this.special = false }
+  private release(): void { this.held.clear(); this.tapped = this.fire = this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false }
   private axis(plus: string, plus2: string, minus: string, minus2: string): number {
     const h = this.held
     return +(h.has(plus) || h.has(plus2)) - +(h.has(minus) || h.has(minus2))
@@ -87,7 +87,7 @@ export class Input {
     cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
     cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
     cmd.yaw = this.yaw; cmd.pitch = this.pitch
-    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special
-    this.jump = this.movement = this.reload = this.melee = this.special = false
+    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt
+    this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false
   }
 }

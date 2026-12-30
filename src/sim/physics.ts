@@ -67,6 +67,13 @@ export class Physics {
     return this.world.castRayAndGetNormal(this.ray, max, true, undefined, undefined, ignore)
   }
 
+  /** Ray that ignores the player and every collider the test turns down. */
+  castThrough(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, keep?: (collider: number) => boolean): RAPIER.RayColliderIntersection | null {
+    const { origin: o, dir: d } = this.ray
+    o.x = ox; o.y = oy; o.z = oz; d.x = dx; d.y = dy; d.z = dz
+    return this.world.castRayAndGetNormal(this.ray, max, true, undefined, GROUP.notPlayer, undefined, undefined, keep && ((c) => keep(c.handle)))
+  }
+
   /** Ray that ignores the player. */
   castPast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): RAPIER.RayColliderIntersection | null {
     const { origin: o, dir: d } = this.ray

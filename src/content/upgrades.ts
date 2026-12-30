@@ -57,3 +57,34 @@ export const UTILITY = {
   shield: 25, shieldDelay: 5, shieldRate: 12, reloadFrom: 0.45, reloadTo: 0.68, blockTime: 0.3, blockCooldown: 4, blockReach: 2.8,
   shoveSpeed: 17, shoveTime: 0.3, shoveReach: 1.4,
 }
+
+/** Three variants per tree, each with three branches. A run follows one path. */
+export interface TreeNode { id: string; title: string; text: string; next?: TreeNode[] }
+export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
+  weapon: [
+    { id: 'railgun', title: 'Railgun', text: 'Rifle hits charge a railgun. Fire it with the right mouse button.', next: [
+      { id: 'railFork', title: 'Fork', text: 'The railgun shot splits towards up to 3 machines behind the one it hits.' },
+      { id: 'railPierce', title: 'Pierce', text: 'The railgun shot goes through every machine in its path.' },
+      { id: 'railBounce', title: 'Bounce', text: 'The railgun shot bounces once, off machines and walls, towards another machine.' },
+    ] },
+    { id: 'burst', title: 'Burst', text: 'Fires three harder-hitting shots at a time. More damage from every magazine.', next: [
+      { id: 'burstArea', title: 'Area Damage', text: 'Every shot hits all machines near it. Fires slower and cannot hit weak points.' },
+      { id: 'burstLauncher', title: 'Grenade Launcher', text: 'Fires small grenades that explode on contact. Each uses 3 rounds.' },
+      { id: 'burstThird', title: 'Explosive Third', text: 'The last shot of every burst explodes.' },
+    ] },
+    { id: 'lockOn', title: 'Lock-on', text: 'Right mouse button: for 3 seconds, shots cannot miss machines in front of you.', next: [
+      { id: 'lockHead', title: 'Headshots', text: 'Locked shots hit the weak point when you aim close to it.' },
+      { id: 'lockWalls', title: 'Through Walls', text: 'Locks on behind walls too. Shots go through them for half damage.' },
+      { id: 'lockTurret', title: 'Shoulder Turret', text: 'Instead of locking on, summons a turret that aims by itself for 6 seconds.' },
+    ] },
+  ],
+  special: [], movement: [],
+}
+/** Damage values are multiples of the rifle's damage, so weapon damage upgrades keep counting. */
+export const RIFLE = {
+  railHits: 20, railDamage: 10, forks: 3, forkReach: 16, forkDamage: 0.6, bounceReach: 30,
+  burstDamage: 1.3, burstRate: 0.95, burstGap: 0.045, areaRate: 0.7, areaRadius: 2.2, thirdRadius: 2.4, thirdDamage: 2.5,
+  launcherRate: 0.25, launcherCost: 3, launcherDamage: 4.2, launcherRadius: 2.6, launcherSpeed: 40, launcherDrop: 14,
+  lockTime: 3, lockCooldown: 7, lockAngle: 22, lockReach: 50, headAngle: 4.5, wallDamage: 0.5,
+  turretTime: 6, turretCooldown: 8, turretRate: 8, turretDamage: 0.6, turretReach: 35,
+}

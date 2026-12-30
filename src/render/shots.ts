@@ -3,7 +3,7 @@ import type { World } from '../sim/world'
 import { SHOT_COLOR } from './gunners'
 import { lerp } from './rig'
 
-const BLASTS = 6, SHOT_CORE = 0xff5a4a, RETURNED = 0x1f6fe0
+const BLASTS = 12, SHOT_CORE = 0xff5a4a, RETURNED = 0x1f6fe0
 
 /** Gunner shots, the grenade in flight and explosion flashes. */
 export class ShotView {
@@ -11,6 +11,7 @@ export class ShotView {
   private readonly shell: THREE.InstancedMesh
   private readonly core: THREE.InstancedMesh
   private readonly grenade: THREE.Mesh
+  private readonly rounds: THREE.InstancedMesh
   private readonly blasts: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; size: number }[] = []
   private nextBlast = 0
   private readonly o = new THREE.Object3D()
@@ -29,7 +30,9 @@ export class ShotView {
     this.core = make(new THREE.ConeGeometry(0.075, 0.3, 6).rotateX(Math.PI / 2).translate(0, 0, 0.3), SHOT_CORE)
     this.grenade = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), new THREE.MeshLambertMaterial({ color: 0x23272a, emissive: 0xff4a1c, emissiveIntensity: 0.6, flatShading: true }))
     this.grenade.visible = false
-    this.group.add(this.shell, this.core, this.grenade)
+    this.rounds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: 0xff7a2c, fog: false }), 16)
+    this.rounds.frustumCulled = false; this.rounds.count = 0
+    this.group.add(this.shell, this.core, this.grenade, this.rounds)
     for (let i = 0; i < BLASTS; i++) {
       const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: 0xffa24a, transparent: true, depthWrite: false }))
       mesh.visible = false
@@ -54,6 +57,16 @@ export class ShotView {
       this.shell.setColorAt(n, this.tint.set(b.mine ? RETURNED : SHOT_COLOR)); this.core.setColorAt(n, this.tint.set(b.mine ? 0x9fd0ff : SHOT_CORE)); n++
     }
     for (const m of [this.shell, this.core]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (n) m.instanceColor!.needsUpdate = true }
+    let k = 0
+    for (const r of world.rifle.rounds) {
+      if (!r.on) continue
+      o.position.set(lerp(r.px, r.x, alpha), lerp(r.py, r.y, alpha), lerp(r.pz, r.z, alpha)); o.rotation.set(r.life * 20, r.life * 13, 0)
+      // Starts small, so it never blocks your aim on its way out
+      o.scale.setScalar(Math.min(1, (4 - r.life) * 6)); o.updateMatrix()
+      this.rounds.setMatrixAt(k++, o.matrix)
+    }
+    o.scale.setScalar(1)
+    this.rounds.count = k; if (k) this.rounds.instanceMatrix.needsUpdate = true
     const g = world.special.live
     this.grenade.visible = g.on
     if (g.on) {

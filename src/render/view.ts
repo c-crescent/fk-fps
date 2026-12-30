@@ -12,6 +12,7 @@ import { ScrapperView } from './scrappers'
 import { MORTAR_COLOR, MortarView, ShellView } from './mortars'
 import { RAM_COLOR, RamView } from './rams'
 import { RingView } from './rings'
+import { MarkView } from './marks'
 import { ShotView } from './shots'
 import { STOMPER_COLOR, StomperView } from './stompers'
 
@@ -34,6 +35,8 @@ export class View {
   private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView; mortars: MortarView } | null = null
   private readonly shots = new ShotView()
   private readonly rings = new RingView()
+  private readonly marks = new MarkView()
+  private readonly beamFrom = new THREE.Vector3()
   private readonly shells = new ShellView(8)
   private zoom = 0
   private crouch = 0
@@ -64,7 +67,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group, this.rings.group, this.shells.group)
+    this.scene.add(this.buildRoom(), this.buildSign(), this.shots.group, this.rings.group, this.shells.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -184,6 +187,21 @@ export class View {
           this.blast.position.copy(this.muzzle); this.blast.intensity = 26
           this.shake = Math.min(1, this.shake + 0.16)
           break
+        case 'rail': {
+          // The first leg leaves your gun; later legs start where the one before landed
+          if (e.weak) { this.beamFrom.set(0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld); this.gun.fire(tuning, 3.5); this.blast.position.copy(this.beamFrom); this.blast.intensity = 90; this.shake = Math.min(1, this.shake + 0.55) }
+          else this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value)
+          fx.tracer(this.beamFrom, e.x, e.y, e.z, e.weak ? 0.05 : 0.09, 0x3aa8ff, 3.2); fx.tracer(this.beamFrom, e.x, e.y, e.z, e.weak ? 0.018 : 0.035, 0xffffff, 4.5)
+          fx.burst(e.x, e.y, e.z, -e.nx, -e.ny, -e.nz, 22, 8, 0.06, 0x3aa8ff)
+          break
+        }
+        case 'launch': this.gun.fire(tuning, 1.8); this.shake = Math.min(1, this.shake + 0.2); break
+        case 'pop': {
+          this.shots.explode(e.x, e.y, e.z, e.value * 0.8); fx.burst(e.x, e.y, e.z, e.nx, e.ny + 0.3, e.nz, 14, 6, 0.07, 0xff8a2a)
+          this.shake = Math.min(1, this.shake + Math.max(0, 0.22 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 60))
+          break
+        }
+        case 'turret': this.gun.turretFire(); this.muzzle.set(-0.42, 0.14, -1).applyMatrix4(this.camera.matrixWorld); fx.tracer(this.muzzle, e.x, e.y, e.z, 0.018, 0xffd23d, 16); break
         case 'hitWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 7, 3.2, 0.035, 0x4c5358); fx.mark(e.x, e.y, e.z, e.nx, e.ny, e.nz); break
         case 'hitTarget': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.weak ? 12 : 6, 4.2, 0.045, e.weak ? 0xffffff : ACCENT); break
         case 'kill':
@@ -284,6 +302,7 @@ export class View {
       this.crowd.mortars.update(world.fight.mortars, t.mortarWindup, alpha)
     }
     this.shots.update(world, alpha, dt)
+    this.marks.update(world, alpha, cam)
     this.rings.update(world.fight?.shocks.items, t.shockRange, alpha)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
@@ -294,6 +313,9 @@ export class View {
       const inv = dt > 0 ? 1 / dt : 0
       const reload = w.reloading > 0 ? 1 - w.reloading / t.reloadTime + 0.001 : 0
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
+      const foe = world.rifle.turretTarget
+      const ty = foe ? Math.atan2(x - foe.x, z - foe.z) - yaw : 0
+      this.gun.updateTurret(dt, world.rifle.turretOn, Math.atan2(Math.sin(ty), Math.cos(ty)), foe ? Math.atan2(foe.y + 1 - y, Math.hypot(foe.x - x, foe.z - z)) - pitch : 0)
       r.clearDepth(); r.render(this.gun.scene, this.gun.camera)
     }
     this.lastYaw = yaw; this.lastPitch = pitch

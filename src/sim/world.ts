@@ -10,11 +10,12 @@ import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
 import type { Machine } from './machine'
+import { Rifle, type Foe } from './rifle'
 import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean }
+export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** Offer a card after every wave. */ upgrades?: boolean; /** Weapon tree nodes to begin with, for trying them out. */ weapon?: readonly string[] }
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
@@ -23,6 +24,7 @@ export class World {
   readonly physics: Physics
   readonly player: Player
   readonly weapon: Weapon
+  readonly rifle: Rifle
   readonly targets: Target[] = []
   readonly stats = { shots: 0, hits: 0, weakHits: 0, kills: 0, melee: 0 }
   /** Present in fights, null on the practice range. */
@@ -68,6 +70,10 @@ export class World {
     for (let i = 0; i < (options.bots ?? 0); i++) {
       this.addTarget(new Target(this.physics, this.rng, null, -11 + (i % 10) * 2.4, 5 + Math.floor(i / 10) * 3.1))
     }
+    this.rifle = new Rifle({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats,
+      foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
+    for (const id of options.weapon ?? []) this.build.take({ type: 'tree', category: 'weapon', id, title: '', text: '' })
+    this.rifle.configure(this.build)
     this.special = new Grenade(this.physics, (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null })
     this.special.machines = this.fight?.machines ?? []
     this.physics.step()
@@ -110,9 +116,10 @@ export class World {
     this.special.step(DT, cmd, player, tuning, this.events, this.blast)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
     if (cmd.melee && this.meleeCooldown <= 0) this.melee(cmd)
+    this.rifle.step(DT, cmd, tuning)
     // The strike takes the gun off target for a moment; reloading carries on
     const striking = this.meleeCooldown > tuning.meleeCooldown - 0.2
-    if (weapon.step(cmd.fire && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.shoot(cmd)
+    if (weapon.step(cmd.fire && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
       if (this.offerIn <= 0) this.offer = this.build.offer()
@@ -128,6 +135,7 @@ export class World {
     this.build.apply(this.base, this.tuning)
     p.hp = Math.min(this.tuning.health, p.hp + Math.max(0, this.tuning.health - before))
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
+    this.rifle.configure(this.build)
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
@@ -175,9 +183,9 @@ export class World {
   }
 
   /** Explosion: full damage at the centre, half at the edge, stopped by walls. */
-  private readonly blast = (x: number, y: number, z: number, radius: number, damage: number): void => {
+  private readonly blast = (x: number, y: number, z: number, radius: number, damage: number, skip?: Foe): void => {
     for (const m of this.fight?.machines ?? this.targets) {
-      if (!m.alive) continue
+      if (!m.alive || m === skip) continue
       const cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = m.x - x, dz = m.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
       const d = Math.max(0, Math.hypot(dx, cy - y, dz) + 0.4 - wide)
       if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, m.x, cy, m.z)) continue
@@ -230,36 +238,9 @@ export class World {
     if (best.damage(finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
   }
 
-  private shoot(cmd: Command): void {
-    const { player: p, weapon, tuning, events, rng } = this
-    const pitch = cmd.pitch + weapon.punchPitch, yaw = cmd.yaw + weapon.punchYaw
-    const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw)
-    // Random point in the spread cone, using the camera's right and up vectors
-    const r = Math.tan((weapon.spreadDegrees(tuning) * Math.PI) / 180) * Math.sqrt(rng.next())
-    const a = rng.next() * Math.PI * 2
-    const u = Math.cos(a) * r, v = Math.sin(a) * r
-    let dx = -sy * cp + cy * u + sy * sp * v
-    let dy = sp + cp * v
-    let dz = -cy * cp - sy * u + cy * sp * v
-    const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l
-
-    const ox = p.x, oy = p.y + PLAYER.eye, oz = p.z, max = 120
-    const hit = this.physics.castRay(ox, oy, oz, dx, dy, dz, max, p.colliderRef)
-    const d = hit ? hit.timeOfImpact : max
-    const x = ox + dx * d, y = oy + dy * d, z = oz + dz * d
-    this.stats.shots++
-    events.push('shot', x, y, z, dx, dy, dz, d)
-    weapon.kick(tuning)
-    if (!hit) return
-
-    const n = hit.normal, struck = this.byCollider.get(hit.collider.handle)
-    if (!struck) { events.push('hitWall', x, y, z, n.x, n.y, n.z); return }
-    this.stats.hits++
-    if (struck.weak) this.stats.weakHits++
-    const amount = tuning.damage * (struck.weak ? tuning.weakPointMultiplier : 1)
-    const t = struck.target
-    events.push('hitTarget', x, y, z, n.x, n.y, n.z, amount, struck.weak)
-    if (t.damage(amount)) this.killed(t, dx, dy, dz, struck.weak)
+  private readonly wound = (t: Foe, amount: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dx: number, dy: number, dz: number, weak: boolean): void => {
+    this.events.push('hitTarget', x, y, z, nx, ny, nz, amount, weak)
+    if (t.damage(amount)) this.killed(t, dx, dy, dz, weak)
   }
 
   /** Fingerprint of the state; two replays of the same run must match. */

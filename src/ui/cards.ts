@@ -56,8 +56,8 @@ export class Cards {
       const n = el.appendChild(document.createElement(tag)); n.className = cls; n.textContent = text
     }
     el.className = `card ${c.category}`
-    add('span', 'cat', CATEGORIES[c.category]); add('h3', '', c.title)
-    if (c.type === 'utility') add('p', '', c.text)
+    add('span', 'cat', CATEGORIES[c.category] + (c.type === 'tree' && c.from ? `: ${c.from}` : '')); add('h3', '', c.title)
+    if (c.type !== 'stat') add('p', '', c.text)
     else {
       add('p', 'up', statText(c.up, statOf(c.up).up))
       if (c.down) add('p', 'down', statText(c.down, -statOf(c.down).down))

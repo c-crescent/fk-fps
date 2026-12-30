@@ -13,6 +13,9 @@ export class GunView {
   private flashTime = 0
   private dip = 0
   private strikeTime = 1
+  /** The shoulder turret, folded away unless active. */
+  private readonly turret = new THREE.Group()
+  private out = 0; private turretKick = 0
 
   constructor() {
     const part = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, tilt = 0) => {
@@ -37,11 +40,27 @@ export class GunView {
       color: 0xffc58a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }))
     this.flash.position.set(0, 0.008, -0.55); this.flash.visible = false
     this.gun.add(mesh, this.flash)
+    const pod = new THREE.Mesh(mergeGeometries([
+      part(0.1, 0.09, 0.16, 0, 0, 0, 0xe8e9e7), part(0.03, 0.03, 0.16, -0.022, 0.005, -0.15, 0x202326), part(0.03, 0.03, 0.16, 0.022, 0.005, -0.15, 0x202326),
+      part(0.104, 0.02, 0.1, 0, 0.02, 0.01, 0xff4a1c), part(0.03, 0.9, 0.03, 0, -0.49, 0.03, 0x3a3f44)])!, mesh.material)
+    this.turret.add(pod); this.turret.visible = false; this.scene.add(this.turret)
     const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-1, 2, 1.5)
     this.scene.add(this.gun, new THREE.HemisphereLight(0xffffff, 0x8a8f94, 1.6), sun)
   }
 
-  fire(t: Tuning): void { this.kickV += 9 * t.gunKick; this.flashTime = 0.035; this.flash.rotation.z = Math.random() * 3 }
+  fire(t: Tuning, power = 1): void { this.kickV += 9 * t.gunKick * power; this.flashTime = 0.035; this.flash.rotation.z = Math.random() * 3 }
+
+  turretFire(): void { this.turretKick = 1 }
+  /** yaw and pitch: where the turret points, relative to your view. */
+  updateTurret(dt: number, on: boolean, yaw: number, pitch: number): void {
+    this.out += ((on ? 1 : 0) - this.out) * (1 - Math.exp(-14 * dt)); this.turretKick *= Math.exp(-22 * dt)
+    const t = this.turret
+    t.visible = this.out > 0.02
+    if (!t.visible) return
+    const side = Math.max(-1.3, Math.min(1.3, yaw)), e = 1 - Math.exp(-18 * dt)
+    t.position.set(-0.46, 0.08 - (1 - this.out) * 0.6, -0.86 + this.turretKick * 0.03)
+    t.rotation.order = 'YXZ'; t.rotation.y += (side - t.rotation.y) * e; t.rotation.x += (pitch - t.rotation.x) * e
+  }
 
   strike(): void { this.strikeTime = 0 }
 

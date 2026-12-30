@@ -14,6 +14,8 @@ export class Effects {
   private nextMark = 0
   private readonly tracerLife = new Float32Array(TRACERS)
   private nextTracer = 0
+  /** Color and fade speed of each tracer. */
+  private readonly tracerLook = new Float32Array(TRACERS * 4)
   private readonly o = new THREE.Object3D()
   private readonly look = new THREE.Vector3()
   private readonly tint = new THREE.Color()
@@ -59,13 +61,15 @@ export class Effects {
     this.nextMark = (this.nextMark + 1) % MARKS
   }
 
-  tracer(from: THREE.Vector3, x: number, y: number, z: number): void {
+  tracer(from: THREE.Vector3, x: number, y: number, z: number, width = 0.022, color = 0xff8c40, fade = 14): void {
     const o = this.o, i = this.nextTracer
     o.position.copy(from); o.lookAt(this.look.set(x, y, z))
-    o.scale.set(0.022, 0.022, from.distanceTo(this.look)); o.updateMatrix()
+    o.scale.set(width, width, from.distanceTo(this.look)); o.updateMatrix()
     this.tracers.setMatrixAt(i, o.matrix)
     this.tracers.instanceMatrix.needsUpdate = true
     this.tracerLife[i] = 1
+    this.tint.set(color).convertLinearToSRGB()
+    this.tracerLook.set([this.tint.r, this.tint.g, this.tint.b, fade], i * 4)
     this.nextTracer = (i + 1) % TRACERS
   }
 
@@ -88,9 +92,9 @@ export class Effects {
     for (let i = 0; i < TRACERS; i++) {
       const life = this.tracerLife[i]!
       if (life <= 0) continue
-      const next = Math.max(0, life - dt * 14)
+      const next = Math.max(0, life - dt * this.tracerLook[i * 4 + 3]!)
       this.tracerLife[i] = next
-      col.setXYZ(i, next, next * 0.55, next * 0.25)
+      col.setXYZ(i, next * this.tracerLook[i * 4]!, next * this.tracerLook[i * 4 + 1]!, next * this.tracerLook[i * 4 + 2]!)
       col.needsUpdate = true
     }
   }

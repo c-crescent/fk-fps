@@ -1,11 +1,13 @@
 import type { Tuning } from '../content/tuning'
-import { IMPROVEMENTS, LEAST, SHORTEST, statOf, TRADED, UTILITIES, type Category, type StatId, type UtilityId } from '../content/upgrades'
+import { IMPROVEMENTS, LEAST, SHORTEST, statOf, TRADED, TREES, UTILITIES, type Category, type StatId, type TreeNode, type UtilityId } from '../content/upgrades'
 import type { Rng } from './rng'
 
 export type Card = { category: Category; title: string } & (
   | { type: 'utility'; id: UtilityId; text: string }
+  | { type: 'tree'; category: Tree; id: string; text: string; /** The variant it builds on. */ from?: string }
   | { type: 'stat'; up: StatId; down?: StatId })
 
+type Tree = keyof typeof TREES
 const ALL: Category[] = ['weapon', 'special', 'movement', 'utility', 'stats']
 export const CARDS = 3
 /** A category may be left out this many times in a row; then it has to come. */
@@ -27,10 +29,15 @@ export class Build {
   private readonly missed: Record<Category, number> = { weapon: 0, special: 0, movement: 0, utility: 0, stats: 0 }
   private lastUtility: UtilityId | null = null
   picks = 0
+  /** Tree nodes taken, in order: the variant, then its branch. */
+  private readonly paths: Record<Tree, string[]> = { weapon: [], special: [], movement: [] }
+  /** Nodes already shown at the current level of each tree. */
+  private readonly seen: Record<Tree, string[]> = { weapon: [], special: [], movement: [] }
 
   constructor(private rng: Rng) {}
 
   has(id: UtilityId): boolean { return this.owned.has(id) }
+  path(tree: Tree): readonly string[] { return this.paths[tree] }
   sum(id: StatId): number { return this.sums.get(id) ?? 0 }
 
   /** Fills `out` with the base numbers changed by everything owned. The base can be edited live. */
@@ -56,6 +63,7 @@ export class Build {
 
   take(card: Card): void {
     this.picks++
+    if (card.type === 'tree') { this.paths[card.category].push(card.id); this.seen[card.category] = []; return }
     if (card.type === 'utility') { this.owned.add(card.id); return }
     this.change(card.up, statOf(card.up).up)
     if (card.down) this.change(card.down, -statOf(card.down).down)
@@ -63,13 +71,30 @@ export class Build {
 
   /** What the run has collected so far, for display. */
   summary(): string[] {
-    return [...[...this.owned].map((id) => UTILITIES[id].title),
+    return [...(Object.keys(TREES) as Tree[]).flatMap((t) => this.walk(t).taken.map((n) => n.title)), ...[...this.owned].map((id) => UTILITIES[id].title),
       ...[...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v))]
   }
 
   private change(id: StatId, by: number): void { this.sums.set(id, this.sum(id) + by) }
   private canRaise(id: StatId): boolean { const s = statOf(id); return s.how !== 'shorter' || this.sum(id) + s.up <= SHORTEST + 1e-9 }
   private canLower(id: StatId): boolean { const s = statOf(id); return this.sum(id) - s.down >= (s.least ?? LEAST) - 1e-9 }
+
+  /** What has been taken in a tree and what can come next. */
+  private walk(tree: Tree): { taken: TreeNode[]; next: TreeNode[] } {
+    const taken: TreeNode[] = []
+    let next = TREES[tree]
+    for (const id of this.paths[tree]) { const n = next.find((x) => x.id === id)!; taken.push(n); next = n.next ?? [] }
+    return { taken, next }
+  }
+  /** One option at a time: all of them are shown before any comes back, and never the same one twice in a row. */
+  private treeCard(tree: Tree): Card | null {
+    const { taken, next } = this.walk(tree)
+    if (!next.length) return null
+    if (next.every((n) => this.seen[tree].includes(n.id))) this.seen[tree] = this.seen[tree].slice(-1)
+    const n = this.pick(next.filter((x) => !this.seen[tree].includes(x.id)))
+    this.seen[tree].push(n.id)
+    return { type: 'tree', category: tree, id: n.id, title: n.title, text: n.text, from: taken.at(-1)?.title }
+  }
 
   private card(category: Category): Card {
     if (category === 'utility') {
@@ -83,6 +108,8 @@ export class Build {
       const up = this.pick(TRADED.filter((id) => this.canRaise(id)))
       return { type: 'stat', category, title: 'Trade-off', up, down: this.pick(TRADED.filter((id) => id !== up && this.canLower(id))) }
     }
+    const node = this.treeCard(category)
+    if (node) return node
     const list = IMPROVEMENTS[category], free = list.filter((id) => this.canRaise(id))
     return { type: 'stat', category, title: { weapon: 'Rifle', special: 'Grenade', movement: 'Dash' }[category], up: this.pick(free.length ? free : list) }
   }

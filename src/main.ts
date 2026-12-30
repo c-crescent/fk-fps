@@ -3,6 +3,7 @@ import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
 import { load, PRESETS, save } from './platform/settings'
+import { TREES } from './content/upgrades'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
@@ -44,6 +45,11 @@ async function start(): Promise<void> {
   let bench: { log: FrameLog; until: number; minutes: number; elapsed: number; tick: number } | null = null
   let acc = 0, last = 0, skip = 2, orbit = 0.4
 
+  // Starts the next fight or range session with a chosen upgrade, so testing one does not depend on luck
+  const trial = $<HTMLSelectElement>('s-weapon')
+  for (const v of TREES.weapon) for (const n of [undefined, ...v.next!]) trial.add(new Option(n ? `${v.title}: ${n.title}` : v.title, n ? `${v.id} ${n.id}` : v.id))
+  trial.addEventListener('change', () => { status.textContent = 'Starts with your next fight or target range.' })
+
   let fightNext = true, wasFire = true
   const newWorld = (options: ConstructorParameters<typeof World>[1]) => {
     hud.reset(); world.dispose(); world = new World(tuning, options); view.attach(world); acc = 0
@@ -63,7 +69,7 @@ async function start(): Promise<void> {
 
   const begin = (fight: boolean) => {
     fresh = false; wasFire = true
-    newWorld({ seed: Date.now(), fight, upgrades: fight }); input.yaw = input.pitch = 0
+    newWorld({ seed: Date.now(), fight, upgrades: fight, weapon: trial.value ? trial.value.split(' ') : [] }); input.yaw = input.pitch = 0
   }
   /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
   const play = async (start?: 'fight' | 'range') => {
@@ -195,6 +201,12 @@ async function start(): Promise<void> {
         case 'heal': sound.play('heal', 0.35); hud.heal(); break
         case 'death': sound.play('death', 0.8, 0, 0); break
         case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(`Wave ${e.value}`); break
+        case 'rail': if (e.weak) sound.play('rail', 0.75, 0, 0.03); break
+        case 'launch': sound.play('launch', 0.6); break
+        case 'pop': sound.play('pop', 0.2 + near * 0.45, pan * 0.6); break
+        case 'turret': sound.play('turret', 0.3, -0.3); break
+        case 'lock': sound.play('lock', 0.5, 0, 0); break
+        case 'altReady': sound.play('lock', 0.35, 0.2, 0); break
         case 'block': sound.play('block', 0.8, 0, 0.03); break
         case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce('Revived'); break
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break

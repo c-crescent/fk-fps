@@ -10,6 +10,7 @@ export class Hud {
   private readonly reloadBar = $('reloadbar'); private readonly reloadFill = this.reloadBar.firstElementChild as HTMLElement
   private readonly dashFill = $('dash').querySelector('b')!
   private readonly specialBox = $('special'); private readonly specialFill = this.specialBox.querySelector('b')!; private special = -1
+  private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
   private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), wave: $('wave'), left: $('left'), dead: $('dead'), deadText: $('dead-text') }
   private readonly arrows = Array.from({ length: 10 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
@@ -114,6 +115,13 @@ export class Hud {
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
     const special = Math.round(world.special.ready(t) * 60) / 60
     if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1) }
+    const alt = world.rifle.altName
+    if (alt !== this.altShown) { this.altShown = alt; this.altBox.hidden = !alt; this.altBox.querySelector('span')!.textContent = alt ?? '' }
+    if (alt) {
+      const full = Math.round(world.rifle.altReady * 60) / 60
+      if (full !== this.alt) { this.alt = full; this.altFill.style.transform = `scaleX(${full})` }
+      this.altBox.classList.toggle('waiting', full < 1 && world.rifle.active <= 0)
+    }
     const reload = w.reloading > 0 ? Math.max(0.01, Math.round((1 - w.reloading / t.reloadTime) * 60) / 60) : 0
     if (reload !== this.reload) {
       this.reload = reload

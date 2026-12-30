@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Built so far: the offers, all Utility upgrades and the Stats cards. Not built yet: the Weapon, Special and Movement Skill trees, whose cards give plain improvements until then. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, the Rifle tree, all Utility upgrades and the Stats cards. Not built yet: the Special and Movement Skill trees, whose cards give plain improvements until then. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A run is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before the boss.
@@ -35,7 +35,8 @@ A Weapon card shows one variant. If you do not take it, the next Weapon card is 
 
 Notes
 - Through walls is possible: the game already knows where walls are along a shot. Locked enemies need an outline visible through walls.
-- Right click currently triggers the Dash Jump as well as Shift. It has to become the weapon's button.
+- Right click belongs to the weapon; the dash is on Shift only.
+- Numbers are in `RIFLE` in `src/content/upgrades.ts`. Damage is a multiple of the rifle's damage, so weapon damage upgrades keep counting.
 - Reading: Fork splits towards several enemies behind the first; Pierce carries on in a straight line.
 
 ## Special upgrades

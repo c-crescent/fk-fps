@@ -1,6 +1,6 @@
 type SoundName = 'shot' | 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade'
+  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -57,6 +57,11 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   block: [0.35, () => (t) => (Math.sin(TAU * 1320 * t) + Math.sin(TAU * 1987 * t) * 0.7 + Math.sin(TAU * 3011 * t) * 0.4 + noise() * Math.exp(-t * 90)) * 0.32 * Math.exp(-t * 13)],
   revive: [1, () => { let ph = 0; return (_t, p) => { ph += (110 + 660 * p * p) / 44100; return Math.tanh((Math.sin(ph * TAU) + Math.sin(ph * 1.5 * TAU) * 0.6) * 1.4) * 0.45 * Math.min(1, p * 8) * (1 - p) ** 0.6 } }],
   upgrade: [0.4, () => (t, p) => (Math.sin(TAU * 392 * t) + (t > 0.07 ? Math.sin(TAU * 784 * t) * 0.8 : 0)) * 0.28 * (1 - p)],
+  rail: [0.7, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.6 * (1 - p) ** 3 + 0.03); ph += (60 + 1500 * Math.exp(-t * 18)) / 44100; return Math.tanh((lp * 1.8 * Math.exp(-t * 10) + ((ph % 1) * 2 - 1) * 0.9 * Math.exp(-t * 6)) * 1.7) * 0.75 * (1 - p) } }],
+  lock: [0.22, () => (t) => (Math.sin(TAU * 988 * t) + (t > 0.05 ? Math.sin(TAU * 1480 * t) : 0) + (t > 0.1 ? Math.sin(TAU * 1976 * t) * 0.8 : 0)) * 0.2 * Math.exp(-t * 11)],
+  pop: [0.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.5 * (1 - p) ** 3 + 0.03); ph += (60 + 130 * Math.exp(-t * 24)) / 44100; return Math.tanh((lp * 2 * Math.exp(-t * 12) + Math.sin(ph * TAU) * Math.exp(-t * 11)) * 1.5) * 0.75 * (1 - p) } }],
+  launch: [0.25, () => { let ph = 0, lp = 0; return (t, p) => { ph += (90 + 260 * Math.exp(-t * 30)) / 44100; lp += (noise() - lp) * 0.2; return Math.tanh((Math.sin(ph * TAU) * 1.4 + lp) * Math.exp(-t * 15) * 1.5) * 0.75 * (1 - p) } }],
+  turret: [0.1, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.6; return (lp + Math.sin(TAU * (520 * t - 1600 * t * t)) * 0.7) * 0.6 * Math.exp(-t * 42) } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],
 }
