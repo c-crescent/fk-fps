@@ -15,8 +15,8 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Vector | Complete: rifle, dash, grenade, and all three upgrade trees |
 | Deadeye | Complete: revolver, dodge roll, dual wielding, and all three upgrade trees |
 | Utility and Stats cards | Complete, shared by all classes |
-| Reaver | Built on a branch, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
-| Cycle 2 | First playable version, on a branch: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
+| Reaver | Built and on main, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
+| Cycle 2 | First playable version, on main: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
 
 With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed.
 
