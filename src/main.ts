@@ -272,7 +272,7 @@ async function start(): Promise<void> {
         case 'lock': sound.play('lock', 0.5, 0, 0); break
         case 'altReady': sound.play('lock', 0.35, 0.2, 0); break
         case 'block': sound.play('block', 0.8, 0, 0.03); break
-        case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce('Revived'); break
+        case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce(e.value ? 'Second Wind' : 'Revived'); break
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
         case 'shieldDown': sound.play('crash', 0.3); break
         case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce(world.fight?.wave === LAST_WAVE ? 'Kestrel destroyed' : 'Clear'); break

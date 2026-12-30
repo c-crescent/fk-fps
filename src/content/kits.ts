@@ -41,7 +41,7 @@ export const KITS: Record<KitId, Kit> = {
   },
   reaver: {
     title: 'Reaver', text: 'Shotgun: ten pellets, deadly up close. Blink through machines, and Reap to heal from the damage you do.',
-    names: { weapon: 'Shotgun', special: 'Reap', movement: 'Blink' }, tries: { weapon: 'Try a shotgun', special: 'Try a Reap' }, special: 'Reap: take less damage and heal from what you deal',
+    names: { weapon: 'Shotgun', special: 'Reap', movement: 'Blink' }, tries: { weapon: 'Try a shotgun', special: 'Try Reap' }, special: 'Reap: take less damage and heal from what you deal',
     trees: REAVER_TREES,
     improvements: { weapon, special: ['specialCooldown', 'reapTime'], movement: ['movementCooldown', 'blinkDistance'] },
     numbers: {

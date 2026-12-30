@@ -18,7 +18,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Built on a branch, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
 | Cycle 2 | Not designed: needs 3 new machines and a boss |
 
-With the Reaver and the Dodge Roll tree together, all 474 tests and the three browser checks passed.
+With the Reaver and the Dodge Roll tree together, all 475 tests and the three browser checks passed.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 

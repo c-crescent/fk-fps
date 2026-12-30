@@ -4,7 +4,7 @@ import type { TreeNode } from './upgrades'
 export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
   weapon: [
     { id: 'both', title: 'Both Barrels', text: 'Right mouse button: fires two shells at once.', next: [
-      { id: 'bothPoint', title: 'Point Blank', text: 'Pellets do 60% more damage within 5 metres.' },
+      { id: 'bothPoint', title: 'Point Blank', text: 'Pellets do 60% more damage within 5 metres. Fades out by 8.' },
       { id: 'bothKick', title: 'Kickback', text: 'The double shot throws you the opposite way. Aim at the floor to leap.' },
       { id: 'bothWave', title: 'Blast Wave', text: 'The double shot throws back small machines in front of you. They hurt what they crash into, and themselves.' },
     ] },
@@ -16,13 +16,13 @@ export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
     { id: 'drum', title: 'Drum', text: 'Three times the shells and more than twice the fire rate, for about half the damage per shot.', next: [
       { id: 'drumSpin', title: 'Spin-Up', text: 'Every shot makes you fire faster, up to 60%, until you let go or reload.' },
       { id: 'drumFeed', title: 'Drum Feed', text: 'A kill puts 3 shells back in the magazine, a big machine 8.' },
-      { id: 'drumShred', title: 'Shred', text: 'Every shot that hits the same machine does 5% more to it, up to 50%.' },
+      { id: 'drumShred', title: 'Shred', text: 'Every shot that hits the same machine does 5% more to it, up to 50%. Ends after 2 seconds without a hit.' },
     ] },
   ],
   special: [
     { id: 'overfill', title: 'Overfill', text: 'While Reap lasts, healing beyond full health becomes up to 40 extra health. It fades 6 seconds after.', next: [
       { id: 'overPower', title: 'Power Surge', text: 'You do 25% more damage while you have extra health.' },
-      { id: 'overBlast', title: 'Release', text: 'Q spends the extra health as a blast around you. More health, more damage.' },
+      { id: 'overBlast', title: 'Release', text: 'Press Q again to spend the extra health as a blast around you. More health, more damage.' },
       { id: 'overKeep', title: 'Lasting', text: 'The extra health stays until it is used up.' },
     ] },
     { id: 'ironHide', title: 'Iron Hide', text: 'Reap takes 75% off damage instead of half, and crowds no longer slow you down.', next: [
@@ -39,7 +39,7 @@ export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
   movement: [
     { id: 'cut', title: 'Cut Through', text: 'Blinking through a machine does 60 damage to it.', next: [
       { id: 'cutChain', title: 'Chain Cut', text: 'A kill with Blink makes it ready again at once.' },
-      { id: 'cutStagger', title: 'Stagger', text: 'Machines you blink through stop for 1 second.' },
+      { id: 'cutStagger', title: 'Stagger', text: 'Machines you blink through stop for 1 second and drop any attack they are preparing.' },
       { id: 'cutLoad', title: 'Quick Load', text: 'Every machine you blink through loads 2 shells.' },
     ] },
     { id: 'long', title: 'Long Blink', text: 'Blinks almost twice as far, to where you look, also up onto ledges.', next: [

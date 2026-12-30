@@ -386,7 +386,7 @@ export class View {
     this.rings.update(world.fight?.shocks.items, alpha)
     this.hazards.update(world.hazards.tiles)
     this.status.update(world, alpha, dt)
-    this.rifts.update(world)
+    this.rifts.update(world, alpha)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 
