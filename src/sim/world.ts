@@ -76,7 +76,7 @@ export class World {
     this.settle(this.room)
     this.player = new Player(this.physics, tuning, ROOMS[this.room]!.spawn)
     this.weapon = new Weapon(tuning, this.rng)
-    if (kit === 'deadeye') { this.weapon.semi = this.player.moves.roll = true; this.dual = new Dual(this.weapon, this.events) }
+    if (kit === 'deadeye') { this.weapon.semi = this.player.moves.roll = true }
     if (options.fight) {
       this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt, wave, this.room)
       for (const s of this.fight.machines) this.register(s)
@@ -89,7 +89,8 @@ export class World {
     for (let i = 0; i < (options.bots ?? 0); i++) {
       this.addTarget(new Target(this.physics, this.rng, null, -11 + (i % 10) * 2.4, 5 + Math.floor(i / 10) * 3.1))
     }
-    this.rifle = new (kit === 'deadeye' ? Revolver : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats,
+    if (kit === 'deadeye') this.dual = new Dual({ weapon: this.weapon, events: this.events, rng: this.rng, physics: this.physics, machines: this.fight?.machines ?? [], blast: this.blast, burn: this.burn })
+    this.rifle = new (kit === 'deadeye' ? Revolver : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual,
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
     this.player.moves.learn(this.build.path('movement'))
@@ -97,7 +98,7 @@ export class World {
     this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,
       machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
       burn: this.burn })
-    this.special.learn(this.build.path('special'))
+    ;(this.dual ?? this.special).learn(this.build.path('special'))
     this.physics.step()
   }
 
@@ -169,7 +170,7 @@ export class World {
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
     this.rifle.configure(this.build, this.tuning)
     if (card.type === 'tree' && card.category === 'movement') p.moves.learn(this.build.path('movement'))
-    if (card.type === 'tree' && card.category === 'special') this.special.learn(this.build.path('special'))
+    if (card.type === 'tree' && card.category === 'special') (this.dual ?? this.special).learn(this.build.path('special'))
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
@@ -260,6 +261,7 @@ export class World {
     this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2, ram: 3, mortar: 4, kestrel: 5 }[m.kind] : 0, weak)
     this.reward('kind' in m ? m : null, finished)
     if ('kind' in m) this.special.died(m)
+    this.dual?.died(m)
   }
 
   private reward(m: Machine | null, finished: boolean): void {

@@ -1,5 +1,6 @@
 import type { Tuning } from '../content/tuning'
 import { BOSS_ROOM, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
+import { DUAL } from '../content/upgrades'
 import { Revolver } from '../sim/revolver'
 import type { World } from '../sim/world'
 import { $ } from './dom'
@@ -32,6 +33,9 @@ export class Hud {
     if (build.has('shield')) chips.push(`Shield ${Math.ceil(p.shield)}`)
     if (build.has('block')) chips.push(world.blockCooldown > 0 ? `Block in ${Math.ceil(world.blockCooldown)}` : 'Block ready')
     if (build.has('revive') && !world.revived) chips.push('Revive ready')
+    const { dual } = world
+    if (dual?.kills) chips.push(`Damage +${Math.round(Math.min(dual.kills, DUAL.rageMost) * DUAL.rage * 100)}%`)
+    if (dual && dual.fury > 0.005) chips.push(`Fire rate +${Math.round(dual.fury * 100)}%`)
     const all = chips.join('|')
     if (all === this.perks) return
     this.perks = all
@@ -116,7 +120,7 @@ export class Hud {
     e.ammo.classList.toggle('low', w.ammo <= w.size(t) * 0.2)
 
     const pxPerDegree = window.innerHeight / (2 * Math.atan(Math.tan((t.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI))
-    const gap = 8 + Math.round(w.spreadDegrees(t) * pxPerDegree * 2) / 2
+    const gap = 8 + Math.round(w.spreadDegrees(t) * pxPerDegree * (1 + (DUAL.adsZoom - 1) * (world.dual?.aim ?? 0)) * 2) / 2
     if (gap !== this.gap) {
       this.gap = gap
       this.cross[0]!.style.transform = `translateX(${-gap}px)`; this.cross[1]!.style.transform = `translateX(${gap}px)`
@@ -143,7 +147,7 @@ export class Hud {
     const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
     const slot = world.dual ?? world.special
-    this.text(this.specialName, slot.label)
+    this.text(this.specialName, r?.fansOnQ ? 'Q: Fanning' : slot.label)
     const special = Math.round(slot.ready(t) * 60) / 60
     if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active) }
     const alt = world.rifle.altName

@@ -2,6 +2,7 @@ import type { Tuning } from '../content/tuning'
 import { RIFLE } from '../content/upgrades'
 import type { Build } from './build'
 import type { Command } from './command'
+import type { Dual } from './dual'
 import type { EventQueue } from './events'
 import type { Machine } from './machine'
 import type { Physics } from './physics'
@@ -15,6 +16,8 @@ export type Foe = Target | Machine
 export interface Field {
   physics: Physics; player: Player; weapon: Weapon; events: EventQueue; rng: Rng
   readonly foes: readonly Foe[]
+  /** Deadeye's second gun, which changes what its bullets do. */
+  readonly dual: Dual | null
   stats: { shots: number; hits: number; weakHits: number }
   struckBy(collider: number): { target: Foe; weak: boolean } | undefined
   /** Damages one machine and reports the hit. The normal points out of it, the direction is the shot's. */
@@ -103,6 +106,12 @@ export class Rifle {
     return { dx: dx / l, dy: dy / l, dz: dz / l }
   }
 
+  /** Share of a bullet's damage left after so many metres. */
+  protected reach(d: number, t: Tuning): number {
+    const k = Math.max(0, Math.min(1, (d - t.falloffFrom) / Math.max(0.01, t.falloffTo - t.falloffFrom)))
+    return 1 - (1 - t.falloffLeast) * k * (this.f.dual?.loss ?? 1)
+  }
+
   /** One pull of the normal trigger. */
   fire(cmd: Command, t: Tuning): void {
     const { player: p, weapon, events, stats } = this.f, n = this.nodes
@@ -117,7 +126,7 @@ export class Rifle {
     events.push('shot', h.x, h.y, h.z, dx, dy, dz, h.d, weapon.second)
     if (!h.solid) return
     if (!h.foe) events.push('hitWall', h.x, h.y, h.z, h.nx, h.ny, h.nz)
-    const area = n.has('burstArea'), base = t.damage * (n.has('burst') ? RIFLE.burstDamage : 1), weak = h.weak && !area
+    const area = n.has('burstArea'), base = t.damage * (n.has('burst') ? RIFLE.burstDamage : 1) * this.reach(h.d, t), weak = h.weak && !area
     if (h.foe) {
       stats.hits++
       if (weak) stats.weakHits++
@@ -241,7 +250,7 @@ export class Rifle {
     events.push('shot', x, y, z, g.dx, g.dy, g.dz, g.l - back)
     stats.hits++
     if (weak) stats.weakHits++
-    this.f.wound(foe, t.damage * (weak ? t.weakPointMultiplier : 1) * (best.open ? 1 : RIFLE.wallDamage), x, y, z, -g.dx, -g.dy, -g.dz, g.dx, g.dy, g.dz, weak)
+    this.f.wound(foe, t.damage * (weak ? t.weakPointMultiplier : 1) * (best.open ? 1 : RIFLE.wallDamage) * this.reach(g.l - back, t), x, y, z, -g.dx, -g.dy, -g.dz, g.dx, g.dy, g.dz, weak)
     return true
   }
 
@@ -265,7 +274,7 @@ export class Rifle {
     const dx = foe.x - p.x, dy = centre(foe) - eye, dz = foe.z - p.z, l = Math.hypot(dx, dy, dz) || 1, back = Math.min(l * 0.5, 'kind' in foe ? foe.shape.radius : 0.4)
     const x = foe.x - (dx / l) * back, y = centre(foe) - (dy / l) * back, z = foe.z - (dz / l) * back
     events.push('turret', x, y, z, dx / l, dy / l, dz / l, l)
-    this.f.wound(foe, t.damage * RIFLE.turretDamage, x, y, z, -dx / l, -dy / l, -dz / l, dx / l, dy / l, dz / l, false)
+    this.f.wound(foe, t.damage * RIFLE.turretDamage * this.reach(l, t), x, y, z, -dx / l, -dy / l, -dz / l, dx / l, dy / l, dz / l, false)
   }
 
   // --- Grenade launcher ---

@@ -9,6 +9,8 @@ export interface Kit {
   /** One line for the menu. */
   text: string
   names: Record<Tree, string>
+  /** What the menu calls trying one of its upgrades. */
+  tries: Record<'weapon' | 'special', string>
   /** What Q does, in the list of controls. */
   special: string
   trees: Record<Tree, TreeNode[]>
@@ -21,13 +23,13 @@ export interface Kit {
 const weapon: StatId[] = ['damage', 'weakPoint', 'fireRate', 'magazine', 'reload']
 export const KITS: Record<KitId, Kit> = {
   vector: {
-    title: 'Vector', text: 'Automatic rifle, dash, grenade.', names: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }, special: 'Grenade',
+    title: 'Vector', text: 'Automatic rifle, dash, grenade.', names: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }, tries: { weapon: 'Try a rifle', special: 'Try a grenade' }, special: 'Grenade',
     trees: TREES, numbers: {},
     improvements: { weapon, special: ['specialCooldown', 'blastDamage', 'blastRadius'], movement: ['movementCooldown', 'dashTime'] },
   },
   deadeye: {
     title: 'Deadeye', text: 'Revolver: one hard, exact shot per click. Dodge roll, and a second revolver for a few seconds.',
-    names: { weapon: 'Revolver', special: 'Dual Wield', movement: 'Movement' }, special: 'Second revolver: hold to fire both',
+    names: { weapon: 'Revolver', special: 'Dual Wield', movement: 'Movement' }, tries: { weapon: 'Try a revolver', special: 'Try a dual wield' }, special: 'Second revolver: hold to fire both',
     trees: DEADEYE_TREES,
     improvements: { weapon, special: ['specialCooldown', 'dualTime'], movement: ['movementCooldown', 'dashTime'] },
     numbers: {

@@ -1,6 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { Tuning } from '../content/tuning'
-import { GRENADE } from '../content/upgrades'
 import { Machine, type Aim, type FightContext, type Shape } from './machine'
 import { GROUP, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
@@ -293,7 +292,7 @@ export class Kestrel extends Machine {
     else {
       const gx = this.goal.x - this.x, gz = this.goal.z - this.z, l = Math.hypot(gx, gz) || 1
       let v = Math.min(speed, l * 3)
-      if (this.slowFor > 0 && !this.attacking) v *= GRENADE.slow
+      if (this.slowFor > 0 && !this.attacking) v *= this.slowTo
       const e = 1 - Math.exp(-4.5 * dt)
       this.vx += ((gx / l) * v - this.vx) * e; this.vz += ((gz / l) * v - this.vz) * e
     }

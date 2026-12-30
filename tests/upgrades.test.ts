@@ -259,7 +259,7 @@ describe('rifle tree', () => {
   })
   it('Through Walls: half damage behind cover, nothing without it', () => {
     const behind = (path: string[]) => {
-      const w = armed(path, still)
+      const w = armed(path, { ...still, falloffLeast: 1 })
       // The first spot on the floor that a wall hides from the player
       let m!: ReturnType<typeof dummy>
       for (let z = 10; z > -26 && !m; z--) for (let x = -6; x <= 6 && !m; x++) if (!w.physics.sees(0, 1.62, 24, x, 1.36, z) && w.physics.wallDistance(x, 3, z, 0, -1, 0, 5) > 2.9) m = dummy(w, 0, x, z)

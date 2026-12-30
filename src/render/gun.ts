@@ -15,6 +15,8 @@ export class GunView {
   private readonly revolvers: { frame: THREE.Group; drum: THREE.Mesh; turn: number }[]
   /** The Sniper's longer barrel and scope. */
   private readonly long: THREE.Mesh
+  /** How far the guns are raised to the eyes, 0 to 1. */
+  aim = 0
   /** How far the second gun is raised, 0 to 1. */
   private both = 0; private wantBoth = false; private revolver = false
   private swayX = 0; private swayY = 0
@@ -137,7 +139,8 @@ export class GunView {
     for (const h of [this.right, this.left]) {
       const m = h === this.right ? 1 : -1, g = h.group, blow = m > 0 ? hit : 0
       if (m < 0 && !(g.visible = this.revolver && this.both > 0.02)) continue
-      g.position.set(m * 0.2 + this.swayX + bobX * 0.6 * m, -0.185 - this.swayY + bobY * 0.6 - this.dip * 0.16 + fall - (m < 0 ? (1 - this.both) * 0.4 : 0), -0.47 + h.kick * 0.16)
+      const a = this.aim, still = 1 - 0.7 * a
+      g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still + bobX * 0.6 * m * still, -0.185 + 0.055 * a - this.swayY + bobY * 0.6 * still - this.dip * 0.16 + fall - (m < 0 ? (1 - this.both) * 0.4 : 0), -0.47 + h.kick * 0.16)
       // A revolver flips up more than it pushes back
       g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - this.dip * 0.55, m * 0.035 + this.swayX * 1.5, m * this.dip * 0.5 - this.swayX * 2)
       g.position.x -= blow * 0.2; g.position.y += blow * 0.07; g.position.z -= blow * 0.2

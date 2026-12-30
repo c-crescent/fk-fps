@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Deadeye is playable. Deadeye's Revolver tree is built too. Not built yet: Deadeye's Dodge Roll and Dual Wield trees, and everything for Reaver. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Deadeye is playable. Deadeye's Revolver and Dual Wield trees are built too. Not built yet: Deadeye's Dodge Roll tree, and everything for Reaver. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A cycle is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before each boss.
@@ -10,7 +10,7 @@ Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility
 ## Classes
 Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
 - **Vector**: starts with the Rifle, Dash and Grenade.
-- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Until those trees are built, its Special and Movement cards offer plain improvements.
+- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Until the Dodge Roll tree is built, its Movement cards offer plain improvements.
 - **Reaver**: the Shotgun class.
 
 ## Weapon upgrades
@@ -127,6 +127,33 @@ Notes
 - Reading: Weapon's card rules (one variant shown, a different one next time, statistics after level 2) apply here too.
 - Reading: jet pack fuel refills on the ground.
 - Reading: dashing into a wall carries on up it for the distance left in the dash, and over the top if it reaches it.
+
+### Deadeye: Dual Wield
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Aim Down Sights** | Right click aims down both sights, with much less damage lost over distance. A click switches it on or off; a setting makes it hold instead | **Pierce**: aimed shots go through every machine in line |
+| | | **Critical Hits**: while dual wielding, a chance for double damage |
+| | | **Volatile**: machines destroyed while you aim explode, with damage based on their full health |
+| **Executioner** | More damage to machines below half health | **Execute**: destroys machines below a certain health, bosses at a lower one |
+| | | **Killing Spree**: more damage for each recent kill, until you reload |
+| | | **Frenzy**: hitting the same machine again fires faster, kills even more so |
+| **Adaptive Bullets** | Every bullet is fire (damage over time), frost (slows) or lightning (shocked machines take more damage) | **Wildfire**: more fire; it spreads once when the target dies |
+| | | **Deep Freeze**: more frost; the slow stacks |
+| | | **Overload**: more lightning; hits on shocked machines may explode |
+
+Notes
+- Decided: all three work only while dual wielding. What a bullet left on a machine stays until it runs out.
+- Decided: with Aim Down Sights and Fanning, right click aims and Q fans while dual wielding. With Sniper, looking through the scope counts as aiming.
+- Decided: every gun now loses damage over distance: all of it up to 15 m, then evenly down to 60% at 40 m. The three numbers are in the tuning panel under the gun. Reading: the Sniper, the Railgun and explosions lose nothing.
+- Names of the level 2 upgrades are placeholders. Numbers are first guesses in `DUAL` in `src/content/upgrades.ts`.
+- Aim Down Sights: 1.35 times zoom, and only a quarter of the loss remains (90% damage at 40 m). Critical Hits: 30% chance. Volatile: half the machine's full health, 5 m, less towards the edge. Explosions can set each other off.
+- Reading: Critical Hits works for the whole dual wield, aimed or not ("gains critical chance in duration").
+- Executioner: 1.5 times. Execute: below 20% health, bosses below 6%. Killing Spree: 20% per kill, up to double. Frenzy: 8% per hit, 25% per kill, up to twice as fast.
+- Reading: Frenzy starts over when you hit another machine while the last one still stands. After a kill you may move on. Kick and spread per shot shrink as the fire rate grows.
+- Reading: any kill counts for Killing Spree and Frenzy, also by fire or melee. Both end with the dual wield.
+- Fire: 60% of the bullet's damage over 3 s, and more hits add up. Wildfire: jumps to machines within 6 m in plain sight, and that second fire does not spread.
+- Frost: 65% speed for 3 s. Deep Freeze: 12 points slower with each hit, down to 17%. Lightning: 25% more damage from everything for 3 s. Overload: 30% chance, 80% of a bullet's damage, 4 m.
+- The level 2 upgrades of Adaptive Bullets make 60% of the bullets their element instead of a third.
 
 ### Deadeye: Dodge Roll (not built)
 | Level 1 | What it does | Level 2: one of |

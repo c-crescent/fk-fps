@@ -33,6 +33,9 @@ export const DEFAULT_TUNING = {
   recoilRecovery: 11,
   magazine: 30,
   reloadTime: 1.1,
+  falloffFrom: 15,                 // every gun but the Sniper and the Railgun loses damage beyond this
+  falloffTo: 40,
+  falloffLeast: 0.6,
 
   // Deadeye
   revolverDamage: 70,
@@ -176,6 +179,9 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'recoilRecovery', label: 'Recoil recovery', min: 1, max: 25, step: 0.5 },
     { key: 'magazine', label: 'Magazine', min: 5, max: 100, step: 1 },
     { key: 'reloadTime', label: 'Reload time', min: 0.3, max: 3, step: 0.1, unit: 's' },
+    { key: 'falloffFrom', label: 'Full damage up to', min: 0, max: 60, step: 1, unit: 'm' },
+    { key: 'falloffTo', label: 'Least damage from', min: 1, max: 80, step: 1, unit: 'm' },
+    { key: 'falloffLeast', label: 'Least damage', min: 0, max: 1, step: 0.05, unit: '×' },
   ] },
   { title: 'Deadeye', fields: [
     { key: 'revolverDamage', label: 'Revolver damage', min: 10, max: 250, step: 5 },

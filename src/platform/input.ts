@@ -22,7 +22,7 @@ export class Input {
   private tapped = false   // a click shorter than one frame still fires once
   private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false; private altHeld = false
 
-  constructor(private element: HTMLElement, settings: Settings) {
+  constructor(private element: HTMLElement, private settings: Settings) {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return
@@ -89,7 +89,7 @@ export class Input {
     cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
     cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
     cmd.yaw = this.yaw; cmd.pitch = this.pitch
-    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.altHeld = this.altHeld; cmd.movementHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
+    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.altHeld = this.altHeld; cmd.holdAim = this.settings.holdAim; cmd.movementHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
     this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false
   }
 }

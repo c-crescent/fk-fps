@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ROOMS, type Room } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import type { Settings } from '../platform/settings'
-import { REVOLVER } from '../content/upgrades'
+import { DUAL, REVOLVER } from '../content/upgrades'
 import { Revolver } from '../sim/revolver'
 import type { World } from '../sim/world'
 import { PLAYER } from '../sim/player'
@@ -221,6 +221,14 @@ export class View {
           fx.tracer(this.muzzle, e.x, e.y, e.z, 0.07, color, 5); fx.burst(e.x, e.y, e.z, -e.nx, -e.ny, -e.nz, 24, 7, 0.07, color)
           break
         }
+        // Fire, frost or lightning, over the plain tracer
+        case 'element': {
+          const color = [0xff5a14, 0x7fe0ff, 0xffe94a][e.value]!
+          fx.tracer(this.muzzle, e.x, e.y, e.z, 0.04, color, 9); fx.burst(e.x, e.y, e.z, -e.nx, -e.ny + 0.3, -e.nz, 9, 4, 0.06, color)
+          break
+        }
+        case 'crit': fx.burst(e.x, e.y, e.z, e.nx, e.ny + 0.3, e.nz, 18, 8, 0.07, 0xffc21a); break
+        case 'execute': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 40, 11, 0.08, 0xc2102e); this.shake = Math.min(1, this.shake + 0.25); break
         // A bounce or a chain starts where the leg before it landed
         case 'leg': this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value); fx.tracer(this.beamFrom, e.x, e.y, e.z, e.weak ? 0.06 : 0.025, e.weak ? 0xffc21a : 0xff8c40, e.weak ? 5 : 9); break
         case 'return': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.2); break
@@ -339,7 +347,9 @@ export class View {
     if (dashing) this.zoom += (0.8 - this.zoom) * (1 - Math.exp(-14 * dt)); else this.zoom *= Math.exp(-5 * dt)
     if (this.zoom < 0.01) this.zoom = 0
     const alive = world.deadFor < 0, gun = world.rifle instanceof Revolver && alive ? world.rifle : null, scope = gun ? lerp(gun.prevScope, gun.scope, alpha) : 0
-    this.magnified = 1 + (REVOLVER.zoom - 1) * scope * scope * (3 - 2 * scope)
+    const dual = alive ? world.dual : null, aim = dual ? lerp(dual.prevAim, dual.aim, alpha) : 0, smooth = (k: number) => k * k * (3 - 2 * k)
+    this.gun.aim = smooth(aim)
+    this.magnified = 1 + (REVOLVER.zoom - 1) * smooth(scope) + (DUAL.adsZoom - 1) * smooth(aim)
     const fov = 2 * Math.atan((Math.tan(((t.fov + this.zoom * t.speedFov) * RAD) / 2) * (9 / 16)) / this.magnified) / RAD
     if (cam.fov !== fov || cam.userData.aspect !== cam.aspect) { cam.fov = fov; cam.userData.aspect = cam.aspect; cam.updateProjectionMatrix() }
 

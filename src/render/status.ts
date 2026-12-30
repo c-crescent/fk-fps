@@ -3,13 +3,15 @@ import { GRENADE } from '../content/upgrades'
 import type { World } from '../sim/world'
 import { lerp } from './rig'
 
-const MOST = 40, SLOW = 0x35c4f0, FROST = 0xe4fbff, MARK = 0xff2fa8
+const MOST = 40, SLOW = 0x35c4f0, FROST = 0xe4fbff, MARK = 0xff2fa8, FIRE = 0xff6a1a, SHOCK = 0xffe03a
 
-/** What your grenades did to the machines: a ring at the feet when slowed, an arrow overhead when marked, acid and your ghost. */
+/** What your grenades and bullets did to the machines: a ring at the feet when slowed, an arrow overhead when marked, a gem when burning or shocked, acid and your ghost. */
 export class StatusView {
   readonly group = new THREE.Group()
   private readonly rings: THREE.InstancedMesh
   private readonly arrows: THREE.InstancedMesh
+  /** Flames and sparks over burning and shocked machines. */
+  private readonly gems: THREE.InstancedMesh
   private readonly pools: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]
   private readonly ghost = new THREE.Group()
   private readonly ghostLook = new THREE.MeshBasicMaterial({ color: MARK, transparent: true, opacity: 0.4, depthWrite: false })
@@ -28,6 +30,7 @@ export class StatusView {
     }
     this.rings = make(new THREE.TorusGeometry(1, 0.09, 5, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial())
     this.arrows = make(new THREE.ConeGeometry(0.2, 0.36, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff }))
+    this.gems = make(new THREE.OctahedronGeometry(0.17).scale(0.7, 1.3, 0.7), new THREE.MeshBasicMaterial())
     this.pools = Array.from({ length: 4 }, () => {
       const m = new THREE.Mesh(new THREE.CircleGeometry(GRENADE.acidRadius, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7fd62a, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))
       m.visible = false; this.group.add(m)
@@ -42,7 +45,7 @@ export class StatusView {
   update(world: World, alpha: number, dt: number): void {
     const o = this.o, fight = world.fight
     this.clock += dt
-    let r = 0, a = 0
+    let r = 0, a = 0, g3 = 0
     for (const m of fight?.machines ?? []) {
       if (!m.alive) continue
       const x = lerp(m.px, m.x, alpha), y = lerp(m.py, m.y, alpha), z = lerp(m.pz, m.z, alpha), wide = Math.max(m.shape.halfWidth ?? 0, m.shape.halfLength ?? 0, m.shape.radius) + 0.25
@@ -50,7 +53,16 @@ export class StatusView {
       if (m.slowFor > 0) {
         // Shrinks away in the last moments
         o.position.set(x, y + 0.12, z); o.scale.setScalar(wide * Math.min(1, m.slowFor * 3)); o.updateMatrix()
-        this.rings.setMatrixAt(r, o.matrix); this.rings.setColorAt(r++, this.tint.set(m.frostFor > 0 ? FROST : SLOW))
+        this.rings.setMatrixAt(r, o.matrix); this.rings.setColorAt(r++, this.tint.set(m.frostFor > 0 || m.chill > 1 ? FROST : SLOW))
+      }
+      for (const [left, color, side] of [[m.fireFor, FIRE, -1], [m.shockFor, SHOCK, 1]] as const) {
+        if (left <= 0 || g3 >= MOST) continue
+        const both = m.fireFor > 0 && m.shockFor > 0 ? 0.24 : 0, k = m.blocks ? 1.7 : 1
+        // Flames flicker, sparks jump
+        const beat = color === FIRE ? 1 + 0.25 * Math.sin(this.clock * 23 + x) : Math.sin(this.clock * 31 + z) > -0.3 ? 1.15 : 0.7
+        o.position.set(x + side * both * k, y + Math.max(m.shape.height, m.shape.headY + m.shape.headRadius) + 0.45 * k, z)
+        o.rotation.y = this.clock * 3; o.scale.set(k, k * beat, k).multiplyScalar(Math.min(1, left * 3)); o.updateMatrix()
+        this.gems.setMatrixAt(g3, o.matrix); this.gems.setColorAt(g3++, this.tint.set(color))
       }
       if (m.markFor > 0) {
         o.position.set(x, y + Math.max(m.shape.height, m.shape.headY + m.shape.headRadius) + 0.55 + Math.sin(this.clock * 5) * 0.06, z)
@@ -58,7 +70,7 @@ export class StatusView {
         this.arrows.setMatrixAt(a, o.matrix); this.arrows.setColorAt(a++, this.tint.set(MARK))
       }
     }
-    for (const [mesh, n] of [[this.rings, r], [this.arrows, a]] as const) {
+    for (const [mesh, n] of [[this.rings, r], [this.arrows, a], [this.gems, g3]] as const) {
       mesh.count = n
       if (n) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true }
     }

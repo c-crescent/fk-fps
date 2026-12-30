@@ -60,7 +60,7 @@ try {
     const menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
     // Alternates between a fight and the range, so it goes there and back
     const again = async () => { await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight); await menu(); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight) }
-    await menu(); await page.click('[data-kit=deadeye]'); await shot('4a-deadeye-menu'); assert.equal(await page.locator('#s-weapon option').count(), 13); assert.equal(await page.innerText('#weapon-name'), 'Try a revolver'); assert.equal(await page.isVisible('#s-movement'), false); assert.equal(await page.inputValue('#s-weapon'), '')
+    await menu(); await page.click('[data-kit=deadeye]'); await shot('4a-deadeye-menu'); assert.equal(await page.locator('#s-weapon option').count(), 13); assert.equal(await page.innerText('#weapon-name'), 'Try a revolver'); assert.equal(await page.locator('#s-special option').count(), 13); assert.equal(await page.innerText('#special-try'), 'Try a dual wield'); assert.equal(await page.isVisible('#s-movement'), false); assert.equal(await page.inputValue('#s-weapon'), '')
     await again(); assert.equal(await page.innerText('#rounds'), '6'); assert.equal(await page.innerText('#dash span'), 'Roll'); assert.equal(await page.innerText('#special span'), 'Dual Wield'); assert.equal(await page.isVisible('#alt'), false)
     await get(() => { const g = __game; g.world.player.teleport(-3.5, 0.05, 8); g.input.yaw = 0; g.input.pitch = -0.08 }); await page.waitForTimeout(300); await shot('4b-revolver')
     await page.mouse.down(); await wait(() => __game.world.stats.shots === 1); await page.waitForTimeout(700); assert.equal(await get(() => __game.world.stats.shots), 1); await page.mouse.up()
@@ -73,6 +73,17 @@ try {
     await page.mouse.down(); await page.mouse.up(); await wait(() => __game.world.rifle.charge < 1); await page.mouse.up({ button: 'right' }); await wait(() => __game.input.zoom === 1)
     await menu(); await page.selectOption('#s-weapon', 'fanning fanRicochet'); await again(); await stand(); await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); await wait(() => __game.world.stats.shots === 6); await shot('4f-fan')
     await menu(); await page.selectOption('#s-weapon', 'golden goldSilver'); await again(); await stand(); await get(() => { __game.world.weapon.chambers.set(6, 'gold') }); await page.mouse.down(); await page.mouse.up(); await wait(() => __game.world.weapon.known === 'silver'); await page.waitForTimeout(100); await shot('4g-gold'); assert.match(await get(() => document.querySelector('#ammo').className), /silver/)
+    // Aiming with both guns: a click switches it on, Q fans, and with the setting it has to be held
+    const right = async () => { await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }) }
+    await menu(); await page.selectOption('#s-weapon', 'fanning'); await page.selectOption('#s-special', 'ads adsPierce'); await again(); await stand(); await page.keyboard.press('KeyQ'); await wait(() => __game.world.weapon.guns === 2)
+    await right(); await wait(() => __game.world.dual.aim === 1 && __game.input.zoom > 1.3); await page.waitForTimeout(200); await shot('4h-ads'); assert.equal(await page.innerText('#alt span'), 'Aim'); assert.equal(await page.innerText('#special span'), 'Q: Fanning'); assert.equal(await get(() => __game.world.stats.shots), 0)
+    await page.keyboard.press('KeyQ'); await wait(() => __game.world.stats.shots === 12); await wait(() => __game.world.weapon.guns === 1 && __game.input.zoom === 1)
+    await menu(); await page.selectOption('#s-weapon', ''); await page.check('#s-hold'); await again(); await stand(); await page.keyboard.press('KeyQ'); await wait(() => __game.world.weapon.guns === 2)
+    await page.mouse.down({ button: 'right' }); await wait(() => __game.world.dual.aim === 1); await page.mouse.up({ button: 'right' }); await wait(() => __game.world.dual.aim === 0)
+    await menu(); await page.uncheck('#s-hold'); await page.selectOption('#s-special', 'adaptive adaptFire'); await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
+    await get(() => { const w = __game.world, p = w.player; w.fight.nextIn(1e9); [-3, 0, 3].forEach((x, i) => { const m = w.fight.scrappers[i]; m.spawn(p.x + x, p.y, p.z - 8, w.tuning); m.hp = m.maxHp = 1e6; m.fireFor = i < 2 ? 1e3 : 0; m.shockFor = i > 0 ? 1e3 : 0; m.slowFor = 1e3; m.time = 1; m.step = () => {} }); __game.input.yaw = 0; __game.input.pitch = -0.08 })
+    await page.keyboard.press('KeyQ'); await wait(() => __game.world.weapon.guns === 2); await page.mouse.down(); await wait(() => __game.world.stats.shots >= 3); await shot('4i-adaptive'); await page.mouse.up()
+    await menu(); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight)
     await menu(); await page.click('[data-kit=vector]'); await again(); assert.equal(await page.innerText('#mag' + 'size'), '/ 30')
   })
   await step('platform view', async () => { await get(() => { const g = __game; g.world.player.teleport(-19, 3.05, -6); g.input.yaw = -1; g.input.pitch = -0.12 }); await page.waitForTimeout(500); await shot('4-platform') })

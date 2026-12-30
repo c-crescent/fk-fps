@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { MachineKind } from '../content/machines'
 import type { Tuning } from '../content/tuning'
-import { GRENADE } from '../content/upgrades'
+import { DUAL, GRENADE } from '../content/upgrades'
 import type { EventQueue } from './events'
 import type { Nav } from './nav'
 import { GROUP, type Physics } from './physics'
@@ -50,6 +50,11 @@ export abstract class Machine {
   private pulse = 0
   /** Seconds left of what the player's grenades did to it. */
   slowFor = 0; frostFor = 0; markFor = 0
+  /** Movement speed while slowed, as a fraction. */
+  slowTo = GRENADE.slow
+  /** And of Deadeye's Adaptive Bullets: frost hits so far, seconds shocked, and the fire with the damage it still has to do. */
+  chill = 0; shockFor = 0
+  fireFor = 0; fireLeft = 0; fireTick = 0; fireSource = 0; fireSpreads = false
   markTime = 0; markWeak = false; markKeep = false; markGhost = false
   /** Speed of its attacks and whether they go for the ghost. Both are fixed when an attack starts, so a warning never changes partway. */
   tempo = 1
@@ -112,7 +117,7 @@ export abstract class Machine {
     this.side = this.rng.next() < 0.5 ? -1 : 1
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
     this.begin(t)
-    this.slowFor = this.frostFor = this.markFor = 0; this.tempo = 1; this.fooled = false
+    this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = false
     this.maxHp = this.hp; this.ripe = false; this.shoved = 0
     this.solid(true); this.sync(true)
   }
@@ -127,6 +132,7 @@ export abstract class Machine {
       amount *= GRENADE.markDamage * (weak && this.markWeak ? GRENADE.markWeak : 1)
       if (weak && this.markKeep) this.markFor = this.markTime
     }
+    if (this.shockFor > 0) amount *= DUAL.shockDamage
     this.hp -= amount; this.flash = 1
     if (this.hp > 0) return false
     this.alive = false
@@ -139,7 +145,8 @@ export abstract class Machine {
     this.flash = Math.max(0, this.flash - dt * 8)
     if (this.ripe) { this.pulse += dt * 14; this.flash = Math.max(this.flash, 0.4 + 0.4 * Math.sin(this.pulse)) }
     this.shoved = Math.max(0, this.shoved - dt)
-    this.slowFor = Math.max(0, this.slowFor - dt); this.frostFor = Math.max(0, this.frostFor - dt); this.markFor = Math.max(0, this.markFor - dt)
+    this.slowFor = Math.max(0, this.slowFor - dt); this.frostFor = Math.max(0, this.frostFor - dt); this.markFor = Math.max(0, this.markFor - dt); this.shockFor = Math.max(0, this.shockFor - dt)
+    if (this.slowFor <= 0) this.chill = 0
     if (!this.attacking) { this.tempo = this.frostFor > 0 ? GRENADE.frostPace : 1; this.fooled = this.markFor > 0 && this.markGhost }
     this.time += dt * this.tempo
   }
@@ -152,7 +159,7 @@ export abstract class Machine {
     this.checkTime += dt; this.detour -= dt
     if (this.checkTime > 0.8) {
       // Hardly moved while trying to reach the player: step sideways for a moment
-      if (dist > 4 && Math.hypot(this.x - this.checkX, this.z - this.checkZ) < (this.slowFor > 0 ? 0.5 * GRENADE.slow : 0.5)) {
+      if (dist > 4 && Math.hypot(this.x - this.checkX, this.z - this.checkZ) < (this.slowFor > 0 ? 0.5 * this.slowTo : 0.5)) {
         this.detour = 0.4; this.side = -this.side
         const a = this.rng.next() * Math.PI * 2
         this.goX = Math.sin(a); this.goZ = Math.cos(a)
@@ -180,7 +187,7 @@ export abstract class Machine {
   /** Moves towards the wished velocity, keeping apart from other machines and out of the player's body. */
   protected move(wx: number, wz: number, grip: number, dt: number, ctx: FightContext, crowd = true): void {
     const p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
-    if (this.slowFor > 0 && !this.attacking) { wx *= GRENADE.slow; wz *= GRENADE.slow }
+    if (this.slowFor > 0 && !this.attacking) { wx *= this.slowTo; wz *= this.slowTo }
     // Big machines ignore small ones but never stand inside each other
     if (!this.planted && this.loose) {
       for (const o of ctx.machines) {

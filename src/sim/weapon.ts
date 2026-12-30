@@ -25,6 +25,8 @@ export class Weapon {
   burst = 0
   /** Multiplies the fire rate; rounds used per shot. */
   rate = 1; cost = 1
+  /** Extra fire rate for a while, on top. Each shot kicks less in return, so the aim is as steady as before. */
+  fury = 1
   /** The shot that just left the gun was the last of its burst. */
   lastOfBurst = false
   private left = 0
@@ -118,7 +120,7 @@ export class Weapon {
         shot = true
         this.pressed = 0
         this.spend(endless)
-        const every = 1 / (t.fireRate * this.rate * this.guns)
+        const every = 1 / (t.fireRate * this.rate * this.fury * this.guns)
         if (this.burst) {
           if (this.left <= 0) this.left = this.burst
           this.left = Math.min(this.left - 1, this.ammo)
@@ -143,8 +145,8 @@ export class Weapon {
 
   /** Called after the shot has been traced, so the first bullet goes exactly where you aimed. */
   kick(t: Tuning): void {
-    this.bloom = Math.min(t.spreadMax, this.bloom + t.spreadPerShot)
-    this.punchPitch += t.recoilUp * RAD * this.rng.range(0.8, 1.2)
-    this.punchYaw += t.recoilSide * RAD * this.rng.range(-1, 1)
+    this.bloom = Math.min(t.spreadMax, this.bloom + t.spreadPerShot / this.fury)
+    this.punchPitch += t.recoilUp / this.fury * RAD * this.rng.range(0.8, 1.2)
+    this.punchYaw += t.recoilSide / this.fury * RAD * this.rng.range(-1, 1)
   }
 }

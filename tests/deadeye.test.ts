@@ -217,7 +217,7 @@ describe('Deadeye in a run', () => {
     for (let seed = 1; seed < 80; seed++) {
       const b = new Build(new Rng(seed), KITS.deadeye)
       for (let n = 0; n < 9; n++) for (const c of [b.offer()].flatMap((o) => (b.take(o[n % 3]!), o))) {
-        if (c.type === 'tree') { expect(c.category).toBe('weapon'); expect(JSON.stringify(DEADEYE_TREES.weapon)).toContain(`"id":"${c.id}"`) } if (c.type === 'stat') { expect(['blastDamage', 'blastRadius']).not.toContain(c.up); expect(c.title).not.toMatch(/Rifle|Grenade/) }
+        if (c.type === 'tree') { expect(['weapon', 'special']).toContain(c.category); expect(JSON.stringify(DEADEYE_TREES[c.category])).toContain(`"id":"${c.id}"`) } if (c.type === 'stat') { expect(['blastDamage', 'blastRadius']).not.toContain(c.up); expect(c.title).not.toMatch(/Rifle|Grenade/) }
       }
     }
   })

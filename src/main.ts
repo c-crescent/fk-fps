@@ -72,7 +72,7 @@ async function start(): Promise<void> {
       for (const v of nodes) for (const n of [undefined, ...v.next!]) list.add(new Option(n ? `${v.title}: ${n.title}` : v.title, n ? `${v.id} ${n.id}` : v.id))
       list.parentElement!.hidden = !nodes.length
     }
-    $('weapon-name').textContent = `Try a ${kit.names.weapon.toLowerCase()}`
+    $('weapon-name').textContent = kit.tries.weapon; $('special-try').textContent = kit.tries.special
   }
   showKit()
 
@@ -166,6 +166,9 @@ async function start(): Promise<void> {
     bindRange('s-res', 'o-res', 'resolution', pct, applyView),
   ]
   const shadow = $<HTMLInputElement>('s-shadow'), fx = $<HTMLInputElement>('s-fx')
+  const hold = $<HTMLInputElement>('s-hold')
+  hold.checked = settings.holdAim
+  hold.addEventListener('change', () => { settings.holdAim = hold.checked; persist() })
   const presetButtons = [...$('presets').querySelectorAll('button')]
   const showPreset = () => {
     for (const b of presetButtons) {
@@ -254,6 +257,8 @@ async function start(): Promise<void> {
         case 'jet': sound.play('jet', 0.4, 0, 0.12); break
         case 'rail': if (e.weak) sound.play('rail', 0.3 + 0.45 * world.rifle.power, 0, 0.03); break
         case 'scope': sound.play('dry', 0.35, 0, 0); break
+        case 'crit': sound.play('smack', 0.5, 0, 0.03); break
+        case 'execute': sound.play('smack', 0.8, 0, 0.02); sound.play('crash', 0.25, 0, 0.05); break
         case 'gold': sound.play(e.weak ? 'lock' : 'block', e.weak ? 0.4 : 0.7, 0, 0); break
         case 'launch': sound.play('launch', 0.6); break
         case 'pop': sound.play('pop', 0.2 + near * 0.45, pan * 0.6); break

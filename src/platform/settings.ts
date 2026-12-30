@@ -7,6 +7,8 @@ export interface Settings {
   volume: number
   /** The class to play next. */
   kit: KitId
+  /** Aim down sights while the button is held, instead of switching on and off. */
+  holdAim: boolean
   /** Rifle sound, see guns.ts. */
   rifleSound: string
   resolution: number              // fraction of the screen's native resolution
@@ -19,7 +21,7 @@ export const PRESETS = {
 } as const satisfies Record<string, Partial<Settings>>
 
 const isMac = /Mac/i.test(navigator.userAgent)
-export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, kit: 'vector', rifleSound: 'heavy', ...PRESETS[isMac ? 'balanced' : 'high'] })
+export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', ...PRESETS[isMac ? 'balanced' : 'high'] })
 
 const KEY = 'gray-room:v1'
 interface Saved { settings: Settings; tuning: Tuning }
@@ -35,6 +37,7 @@ export function load(): Saved {
     settings.volume = num(s.volume, 0, 1, settings.volume)
     settings.resolution = num(s.resolution, 0.4, 1, settings.resolution)
     if (isKit(s.kit)) settings.kit = s.kit
+    if (typeof s.holdAim === 'boolean') settings.holdAim = s.holdAim
     if (isGunSound(s.rifleSound)) settings.rifleSound = s.rifleSound
     if (s.shadows === 'live' || s.shadows === 'baked') settings.shadows = s.shadows
     if (s.effects === 'full' || s.effects === 'reduced') settings.effects = s.effects

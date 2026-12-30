@@ -55,7 +55,7 @@
     <button id="open-tuning">Tune feel</button>
     <label for="s-weapon"><span id="weapon-name">Try a rifle</span> <select id="s-weapon"><option value="">None</option></select></label>
     <label for="s-movement">Try a movement <select id="s-movement"><option value="">None</option></select></label>
-    <label for="s-special">Try a grenade <select id="s-special"><option value="">None</option></select></label>
+    <label for="s-special"><span id="special-try">Try a grenade</span> <select id="s-special"><option value="">None</option></select></label>
     <label for="s-room">Start in <select id="s-room"><option value="">Room 1</option><option value="4">Room 2, wave 4</option><option value="7">Room 3, wave 7</option><option value="10">Boss: the Kestrel</option></select></label>
     <p id="owned" hidden></p>
     <h2>Controls</h2>
@@ -79,6 +79,7 @@
     <label for="s-res">Resolution <output id="o-res"></output></label><input id="s-res" type="range" min="0.4" max="1" step="0.05">
     <label class="check"><input id="s-shadow" type="checkbox"> Moving shadows</label>
     <label class="check"><input id="s-fx" type="checkbox"> Full effects</label>
+    <label class="check"><input id="s-hold" type="checkbox"> Hold to aim down sights</label>
     <dl id="system"><dt>Display</dt><dd id="i-hz">–</dd><dt>Graphics</dt><dd id="i-gpu">–</dd><dt>Mouse input</dt><dd id="i-raw">Checked when you press Play</dd></dl>
   </section>
 </main>

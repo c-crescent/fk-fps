@@ -132,7 +132,7 @@ export class Grenade {
     }
     if (g.fuse <= 0 || (m ? !m.alive : this.near(g.x, g.y, g.z))) this.explode(g, t)
   }
-  private slow(m: Machine): void { m.slowFor = GRENADE.slowTime; if (this.has('frost')) m.frostFor = GRENADE.slowTime }
+  private slow(m: Machine): void { m.slowFor = GRENADE.slowTime; m.slowTo = GRENADE.slow; if (this.has('frost')) m.frostFor = GRENADE.slowTime }
   /** Spread: a slowed machine that dies slows the ones around it. */
   died(m: Machine): void {
     if (!this.has('spread') || m.slowFor <= 0) return

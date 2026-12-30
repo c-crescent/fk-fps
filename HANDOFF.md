@@ -1,6 +1,6 @@
 # Hand-off
 
-Written 30 December 2026, for whoever picks the project up next. Updated the same day, after Deadeye's Revolver tree.
+Written 30 December 2026, for whoever picks the project up next. Updated the same day, after Deadeye's Dual Wield tree.
 
 fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https://c-crescent.github.io/fk-fps/.
 [DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) the upgrade ideas and their settled numbers, [README.md](README.md) the commands and folders. This page only covers where things stand and what those files do not say.
@@ -13,23 +13,23 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Machines | Scrapper, Gunner, Stomper, Ram, Mortar, Kestrel (boss) |
 | Rooms | 3 rooms and the boss arena, with a pit and shock tiles |
 | Vector | Complete: rifle, dash, grenade, and all three upgrade trees |
-| Deadeye | Starting kit (revolver, dodge roll, dual wielding) and the Revolver tree. Its Special and Movement cards give plain improvements for now |
+| Deadeye | Starting kit (revolver, dodge roll, dual wielding) and the Revolver and Dual Wield trees. Its Movement cards give plain improvements for now |
 | Utility and Stats cards | Complete, shared by all classes |
 | Reaver | Not started |
 | Cycle 2 | Not designed: needs 3 new machines and a boss |
 
-With the Revolver tree, all 349 tests and the three browser checks passed.
+With the Dual Wield tree, all 384 tests and the three browser checks passed.
 
-**Not yet confirmed by a person:** how Deadeye and its Revolver upgrades feel and sound, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
+**Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
 1. **Deadeye's Dodge Roll tree** (Double Roll, Protected, Slam). Fully designed in UPGRADES.md.
-2. **Deadeye's Dual Wield tree.** Needs ideas from the owner first.
-3. Reaver, then cycle 2. Both need design first.
+2. Reaver, then cycle 2. Both need design first.
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
 ## Latest decisions
+- Every gun loses damage over distance now, Vector's rifle too. The Dual Wield tree's rules, numbers and readings are in UPGRADES.md; `tests/dual.test.ts` prints how strong each path is.
 - The Revolver tree's numbers are first guesses. A test prints the sustained damage of every path next to the plain revolver.
 - Readings in the Revolver tree that the owner has not confirmed: the scope is held, not toggled; Charged Shot starts over after each shot; the next silver bullet is shown, the golden one never.
 - The Kestrel's weak points are its two gun pods, so one can always be hit. Its health as a boss went from 6000 to 9000 at the same time. The owner called this fine for now.
@@ -46,9 +46,9 @@ Open question: should shock tiles react to machines as well? They react only to 
 
 ## How to add an upgrade tree
 1. Put the cards in the class's trees in `src/content/upgrades.ts` (`TREES` for Vector, `DEADEYE_TREES` for Deadeye). The offers in `src/sim/build.ts` then pick them up.
-2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts`. Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding. `Dual` does not receive its upgrades yet.
+2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts`. Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding.
 3. The menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
-4. `tests/deadeye.test.ts` expects that Deadeye is offered tree cards only for its weapon, and the browser check expects no movement list. Change both with the next tree.
+4. `tests/deadeye.test.ts` expects that Deadeye is offered tree cards only for its weapon and special, and the browser check expects no movement list. Change both with the next tree.
 
 A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), so `damage` means revolver damage while Deadeye is played. Stat upgrades then work for every class without extra code.
 

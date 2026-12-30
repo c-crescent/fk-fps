@@ -110,7 +110,7 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
 /** Deadeye's trees. An empty one is designed but not built yet. */
 export const DEADEYE_TREES: typeof TREES = {
   weapon: [
-    { id: 'sniper', title: 'Sniper', text: 'Hold the right mouse button to look through a scope. Much more damage per shot, but slower, and inaccurate without the scope.', next: [
+    { id: 'sniper', title: 'Sniper', text: 'Hold the right mouse button to look through a scope. Much more damage per shot at any distance, but slower, and inaccurate without the scope.', next: [
       { id: 'sniperCharge', title: 'Charged Shot', text: 'Damage grows while you stay zoomed in, up to 2.5 times. Every shot starts it over.' },
       { id: 'sniperQuick', title: 'Quick Scope', text: 'Zooms in much faster, and reloads much faster after a zoomed shot.' },
       { id: 'sniperHip', title: 'Combat Rifle', text: 'Shots without the scope become far more accurate.' },
@@ -126,7 +126,24 @@ export const DEADEYE_TREES: typeof TREES = {
       { id: 'goldChain', title: 'Chain', text: 'The golden bullet jumps on to another machine near the one it hits.' },
     ] },
   ],
-  special: [], movement: [],
+  special: [
+    { id: 'ads', title: 'Aim Down Sights', text: 'While dual wielding, right mouse aims down both sights: a closer view, and far less damage lost over distance. Fanning moves to Q.', next: [
+      { id: 'adsPierce', title: 'Pierce', text: 'Aimed shots go through every machine in their path.' },
+      { id: 'adsCrit', title: 'Critical Hits', text: 'While dual wielding, 30% of your bullets do double damage, aimed or not.' },
+      { id: 'adsBlast', title: 'Volatile', text: 'Machines destroyed while you aim explode. The more health they had, the bigger the damage.' },
+    ] },
+    { id: 'executioner', title: 'Executioner', text: 'While dual wielding, bullets do 50% more damage to machines below half health.', next: [
+      { id: 'execFinish', title: 'Execute', text: 'Bullets destroy anything they leave below 20% health. Bosses below 6%.' },
+      { id: 'execRage', title: 'Killing Spree', text: 'Every kill adds 20% damage, up to double, until you reload.' },
+      { id: 'execHaste', title: 'Frenzy', text: 'Hitting the same machine again makes you fire faster, and kills even more so. Up to twice as fast.' },
+    ] },
+    { id: 'adaptive', title: 'Adaptive Bullets', text: 'While dual wielding, every bullet burns, slows, or shocks. Shocked machines take 25% more damage.', next: [
+      { id: 'adaptFire', title: 'Wildfire', text: 'More bullets burn, and a burning machine that is destroyed sets the ones around it on fire.' },
+      { id: 'adaptFrost', title: 'Deep Freeze', text: 'More bullets slow, and every one that hits slows the machine further.' },
+      { id: 'adaptShock', title: 'Overload', text: 'More bullets shock, and hits on shocked machines may explode.' },
+    ] },
+  ],
+  movement: [],
 }
 /** Damage values are multiples of the revolver's damage; spreads and angles are in degrees. */
 export const REVOLVER = {
@@ -134,6 +151,17 @@ export const REVOLVER = {
   chargeTime: 1.6, chargeDamage: 2.5,
   fanCone: 6, tightCone: 1.5, fanGap: 0.065, fanClimb: 1.5, ricochetReach: 25, ricochetDamage: 0.6,
   gold: 3.5, silver: 2.5, goldWeak: 2, chainReach: 16, chainDamage: 0.75,
+}
+/** Damage values are multiples of the revolver's damage, unless they say otherwise. Everything only while dual wielding. */
+export const DUAL = {
+  // Aim Down Sights: `adsLoss` is the share of the fall-off that remains; the corpse's damage is a share of its full health
+  adsTime: 0.13, adsZoom: 1.35, adsLoss: 0.25, critChance: 0.3, critDamage: 2, corpseDamage: 0.5, corpseRadius: 5,
+  hurtDamage: 1.5, finish: 0.2, finishBoss: 0.06, rage: 0.2, rageMost: 5, hasteHit: 0.08, hasteKill: 0.25, hasteMost: 1,
+  // Beyond the even third: this share of bullets is always the chosen element
+  extraChance: 0.4,
+  fireDamage: 0.6, fireTime: 3, spreadReach: 6,
+  frost: 0.65, frostMore: 0.12, frostMost: 5, frostTime: 3,
+  shockTime: 3, shockDamage: 1.25, arcChance: 0.3, arcDamage: 0.8, arcRadius: 4,
 }
 /** Damage values are multiples of the rifle's damage, so weapon damage upgrades keep counting. */
 export const RIFLE = {
