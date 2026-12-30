@@ -2,7 +2,7 @@ import type { Tuning } from '../content/tuning'
 import { GRENADE } from '../content/upgrades'
 import type { Command } from './command'
 import type { EventQueue } from './events'
-import type { Machine } from './machine'
+import type { Machine, Part } from './machine'
 import type { Physics } from './physics'
 import { PLAYER, type Player } from './player'
 
@@ -20,7 +20,7 @@ export interface Thrown {
   on: boolean; x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; fuse: number
   /** A splinter of a Cluster grenade. Ignores machines until `arm` runs out, so they spread before they burst. */
   mini: boolean; arm: number
-  stuck: boolean; to: Machine | null; ox: number; oy: number; oz: number
+  stuck: boolean; to: Machine | null; /** The piece of it that it sticks to. */ at: Part | null; ox: number; oy: number; oz: number
 }
 export interface Pool { on: boolean; x: number; y: number; z: number; slopeX: number; slopeZ: number; left: number; tick: number }
 
@@ -28,7 +28,7 @@ const GRAVITY = 20, FUSE = 1.1, SIZE = 0.12
 
 /** Vector's grenade: bounces off the room and goes off on contact with a machine or when the fuse ends. Its tree changes the rest. */
 export class Grenade {
-  readonly items: Thrown[] = Array.from({ length: 28 }, () => ({ on: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, fuse: 0, mini: false, arm: 0, stuck: false, to: null, ox: 0, oy: 0, oz: 0 }))
+  readonly items: Thrown[] = Array.from({ length: 28 }, () => ({ on: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, fuse: 0, mini: false, arm: 0, stuck: false, to: null, at: null, ox: 0, oy: 0, oz: 0 }))
   readonly pools: Pool[] = Array.from({ length: 4 }, () => ({ on: false, x: 0, y: 0, z: 0, slopeX: 0, slopeZ: 0, left: 0, tick: 0 }))
   stock = 1
   private cooldown = 0
@@ -119,16 +119,16 @@ export class Grenade {
     g.stuck = true; g.to = m; g.fuse = GRENADE.stickFuse; g.vx = g.vy = g.vz = 0
     if (m) {
       // Kept in the machine's own frame, so it turns with it
-      const s = Math.sin(m.yaw), c = Math.cos(m.yaw), dx = g.x - m.x, dz = g.z - m.z
-      g.ox = dx * c - dz * s; g.oy = g.y - m.y; g.oz = dx * s + dz * c
+      const at = g.at = m.nearest(g.x, g.z), s = Math.sin(at.yaw), c = Math.cos(at.yaw), dx = g.x - at.x, dz = g.z - at.z
+      g.ox = dx * c - dz * s; g.oy = g.y - at.y; g.oz = dx * s + dz * c
     }
     this.f.events.push('stick', g.x, g.y, g.z)
   }
   private hold(g: Thrown, t: Tuning): void {
     const m = g.to
     if (m?.alive) {
-      const s = Math.sin(m.yaw), c = Math.cos(m.yaw)
-      g.x = m.x + g.ox * c + g.oz * s; g.y = m.y + g.oy; g.z = m.z - g.ox * s + g.oz * c
+      const at = g.at ?? m, s = Math.sin(at.yaw), c = Math.cos(at.yaw)
+      g.x = at.x + g.ox * c + g.oz * s; g.y = at.y + g.oy; g.z = at.z - g.ox * s + g.oz * c
     }
     if (g.fuse <= 0 || (m ? !m.alive : this.near(g.x, g.y, g.z))) this.explode(g, t)
   }
@@ -138,7 +138,9 @@ export class Grenade {
     if (!this.has('spread') || m.slowFor <= 0) return
     let any = false
     for (const o of this.f.machines) {
-      if (o === m || !o.alive || Math.hypot(o.x - m.x, o.z - m.z) > GRENADE.spreadReach || !this.f.physics.sees(m.x, m.centerY, m.z, o.x, o.centerY, o.z)) continue
+      if (o === m || !o.alive) continue
+      const at = o.nearest(m.x, m.z), from = m.nearest(at.x, at.z)
+      if (Math.hypot(at.x - from.x, at.z - from.z) > GRENADE.spreadReach || !this.f.physics.sees(from.x, m.centerY, from.z, at.x, o.centerY, at.z)) continue
       this.slow(o); any = true
     }
     if (any) this.f.events.push('spread', m.x, m.centerY, m.z, 0, 1, 0, GRENADE.spreadReach)
@@ -155,8 +157,8 @@ export class Grenade {
     if (a.tick > 0) return
     a.tick += GRENADE.acidTick
     for (const m of this.f.machines) {
-      const dx = m.x - a.x, dz = m.z - a.z
-      if (!m.alive || Math.hypot(dx, dz) > GRENADE.acidRadius + m.shape.radius * 0.6 || Math.abs(m.y - a.y - dx * a.slopeX - dz * a.slopeZ) > 1.2) continue
+      const at = m.nearest(a.x, a.z), dx = at.x - a.x, dz = at.z - a.z
+      if (!m.alive || Math.hypot(dx, dz) > GRENADE.acidRadius + m.shape.radius * 0.6 || Math.abs(at.y - a.y - dx * a.slopeX - dz * a.slopeZ) > 1.2) continue
       this.slow(m)
       this.f.burn(m, GRENADE.acidDamage * GRENADE.acidTick)
     }
@@ -202,7 +204,9 @@ export class Grenade {
 
   private near(x: number, y: number, z: number): Machine | null {
     for (const m of this.f.machines) {
-      if (m.alive && Math.hypot(m.x - x, m.z - z) < m.shape.radius + 0.2 && y > m.y - 0.1 && y < m.y + m.shape.height + 0.3) return m
+      if (!m.alive) continue
+      const at = m.nearest(x, z)
+      if (Math.hypot(at.x - x, at.z - z) < m.shape.radius + 0.2 && y > at.y - 0.1 && y < at.y + m.shape.height + 0.3) return m
     }
     return null
   }

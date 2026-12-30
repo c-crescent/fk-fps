@@ -44,6 +44,9 @@ export interface FightContext {
 }
 
 /** Everything machines share: body, health, path following, keeping apart. Subclasses decide what to do. */
+/** Where one piece of a machine is; for most kinds, the machine itself. */
+export interface Part { x: number; y: number; z: number; yaw: number }
+
 export abstract class Machine {
   abstract readonly kind: MachineKind
   x = 0; y = -50; z = 0; px = 0; py = -50; pz = 0
@@ -117,7 +120,7 @@ export abstract class Machine {
   /** Whether the player has to walk around it. */
   get blocks(): boolean { return this.alive && !!this.shape.halfWidth }
   /** The part of it closest to a point, for blasts and melee. */
-  nearest(_x: number, _z: number): { x: number; y: number; z: number } { return this }
+  nearest(_x: number, _z: number): Part { return this }
   /** Height of the body's centre, where aimed attacks should go. */
   get centerY(): number { return this.y + this.shape.height * 0.58 }
   private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on); this.twin?.setEnabled(on); for (const p of this.parts) p.collider.setEnabled(on) }

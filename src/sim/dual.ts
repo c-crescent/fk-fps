@@ -171,7 +171,9 @@ export class Dual {
   private spread(m: Machine): void {
     let any = false
     for (const o of this.f.machines) {
-      if (o === m || !o.alive || Math.hypot(o.x - m.x, o.z - m.z) > DUAL.spreadReach || !this.f.physics.sees(m.x, m.centerY, m.z, o.x, o.centerY, o.z)) continue
+      if (o === m || !o.alive) continue
+      const at = o.nearest(m.x, m.z), from = m.nearest(at.x, at.z)
+      if (Math.hypot(at.x - from.x, at.z - from.z) > DUAL.spreadReach || !this.f.physics.sees(from.x, m.centerY, from.z, at.x, o.centerY, at.z)) continue
       this.ignite(o, m.fireSource, false); any = true
     }
     if (any) this.f.events.push('spread', m.x, m.centerY, m.z, 0, 1, 0, DUAL.spreadReach)

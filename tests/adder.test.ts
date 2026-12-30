@@ -63,6 +63,16 @@ describe('Adder: body', () => {
     const { w, a } = duel(0, 14); run(w, 3, {}, () => a.rising <= 0); run(w, 0.02); const s = a.segments[7]!; let hp = a.hp; w.fight!.boom(s.x, 0, s.z + 2); expect(a.hp).toBe(hp - 60)
     a.step = () => {}; w.player.teleport(s.x, 0.05, s.z + 1.6); run(w, 0.1); hp = a.hp; run(w, 0.05, { yaw: 0, melee: true }); expect(a.hp).toBe(hp - 100)
   })
+  it('grenade upgrades work on its tail as well: sticky rides along, acid burns, slowing passes on', () => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 3, fight: true, room: DEN, special: ['sticky', 'acid'] }), a = w.fight!.adders[0]!, tail = a.segments[7]!
+    w.fight!.nextIn(1e9); w.player.teleport(0, 0.05, 14); a.spawn(0, 0, -18, w.tuning); run(w, 3, {}, () => a.rising <= 0)
+    w.player.teleport(tail.x, 0.05, tail.z + 5); run(w, 0.02); const p = w.player, g = w.special.live
+    run(w, 0.02, { special: true, yaw: Math.atan2(p.x - tail.x, p.z - tail.z), pitch: -0.35 }); Object.assign(g, { x: tail.x, y: 2.6, z: tail.z, vx: 0, vy: -6, vz: 0 }); run(w, 1, {}, () => w.special.live.stuck)
+    expect(w.special.live.stuck).toBe(true); expect(w.special.live.to).toBe(a); let far = 0; run(w, 5, {}, () => { if (g.on) far = Math.max(far, Math.hypot(g.x - tail.x, g.z - tail.z)); return !w.special.items.some((q) => q.on) })
+    expect(far).toBeLessThan(1.5); expect(a.slowFor).toBeGreaterThan(0)
+    // A pool under the tail, far from every other piece
+    a.step = () => {}; const pool = w.special.pools[0]!, hp = a.hp; w.special.pools.forEach((q) => { q.on = false }); Object.assign(pool, { on: true, x: tail.x, y: 0, z: tail.z, slopeX: 0, slopeZ: 0, left: 2, tick: 0 }); run(w, 1); expect(a.hp).toBeLessThan(hp)
+  })
 })
 
 describe('Adder: attacks', () => {
