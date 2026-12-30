@@ -19,6 +19,8 @@ export class Moves {
   returning = false
   /** Set on the step a skill is used; whoever reads it clears it. */
   used = false
+  /** Deadeye's basic skill: works like the dash, but shorter, quicker and low to the ground. */
+  roll = false
   private nodes: ReadonlySet<string> = new Set()
   private buffer = 0
   private dirX = 0; private dirZ = 0
@@ -57,7 +59,7 @@ export class Moves {
 
   /** For the HUD. */
   get label(): string {
-    const name = this.jet ? 'Jet Pack' : this.returnFor > 0 && this.p.dashTimer <= 0 ? 'Return' : this.has('farDash') ? 'Far Dash' : this.has('dashJump') ? 'Dash Jump' : 'Dash'
+    const name = this.jet ? 'Jet Pack' : this.returnFor > 0 && this.p.dashTimer <= 0 ? 'Return' : this.has('farDash') ? 'Far Dash' : this.has('dashJump') ? 'Dash Jump' : this.roll ? 'Roll' : 'Dash'
     return this.most > 1 ? `${name} ${this.stock}` : name
   }
   /** 1 when ready; drains while in use, then fills up again. */
@@ -143,7 +145,7 @@ export class Moves {
     p.dashTimer = this.dashTime(t)
     if (this.has('farReturn')) { this.returnFor = MOVES.returnTime; this.trail.length = 0; this.trail.push(p.x, p.y, p.z) }
     this.used = true
-    events.push('dash')
+    events.push(this.roll ? 'roll' : 'dash')
   }
 
   /** Turns the dash towards the held keys, a limited amount per step. */

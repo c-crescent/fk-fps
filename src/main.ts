@@ -5,6 +5,7 @@ import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
 import { load, PRESETS, save } from './platform/settings'
+import { KITS, type KitId } from './content/kits'
 import { TREES } from './content/upgrades'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
@@ -54,7 +55,21 @@ async function start(): Promise<void> {
     trials[tree].addEventListener('change', () => { status.textContent = 'Starts with your next fight or target range.' })
   }
   $('s-room').addEventListener('change', () => { status.textContent = 'Starts with your next fight.' })
-  const chosen = (tree: keyof typeof trials) => trials[tree].value.split(' ').filter(Boolean)
+  // The trees to try belong to Vector; an upgrade picked there must not leak into another class
+  const chosen = (tree: keyof typeof trials) => settings.kit === 'vector' ? trials[tree].value.split(' ').filter(Boolean) : []
+  const kitButtons = (Object.keys(KITS) as KitId[]).map((id) => {
+    const b = $('kits').appendChild(document.createElement('button')); b.textContent = KITS[id].title; b.dataset.kit = id
+    b.addEventListener('click', () => { settings.kit = id; persist(); showKit(); if (!fresh) status.textContent = `${KITS[id].title} starts with your next fight or target range.` })
+    return b
+  })
+  const showKit = () => {
+    const kit = KITS[settings.kit]
+    for (const b of kitButtons) b.setAttribute('aria-pressed', String(b.dataset.kit === settings.kit))
+    $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
+    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : 'Dodge roll, the way you are moving'
+    for (const el of Object.values(trials)) el.parentElement!.hidden = settings.kit !== 'vector'
+  }
+  showKit()
 
   let fightNext = true, wasFire = true
   const newWorld = (options: ConstructorParameters<typeof World>[1]) => {
@@ -75,7 +90,7 @@ async function start(): Promise<void> {
 
   const begin = (fight: boolean) => {
     fresh = false; wasFire = true
-    newWorld({ seed: Date.now(), fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? { wave: Number($<HTMLSelectElement>('s-room').value) } : {}) }); input.yaw = input.pitch = 0
+    newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? { wave: Number($<HTMLSelectElement>('s-room').value) } : {}) }); input.yaw = input.pitch = 0
   }
   /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
   const play = async (start?: 'fight' | 'range') => {
@@ -181,7 +196,7 @@ async function start(): Promise<void> {
       const yaw = mode === 'bench' ? cmd.yaw : input.yaw
       const pan = Math.max(-0.8, Math.min(0.8, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dist)), near = 1 / (1 + dist * 0.06)
       switch (e.type) {
-        case 'shot': sound.shot(0.55 * quiet); break
+        case 'shot': sound.shot((world.dual ? 0.7 : 0.55) * quiet, !!world.dual); break
         case 'hitWall': sound.play('wall', 0.5 * near * quiet, pan); break
         case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
         case 'kill': sound.play(e.value >= 2 ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
@@ -225,6 +240,9 @@ async function start(): Promise<void> {
         case 'stick': sound.play('smack', 0.35 * near + 0.1, pan); break
         case 'spread': sound.play('lock', 0.3, pan); break
         case 'return': sound.play('leap', 0.8, 0, 0.02); break
+        case 'roll': sound.play('dash', 0.5); sound.play('land', 0.4); break
+        case 'dual': sound.play('reloaded', 0.8); sound.play('lock', 0.35, -0.3, 0); break
+        case 'dualEnd': sound.play('reload', 0.5); break
         case 'jetStart': sound.play('dash', 0.5); break
         case 'jet': sound.play('jet', 0.4, 0, 0.12); break
         case 'rail': if (e.weak) sound.play('rail', 0.3 + 0.45 * world.rifle.power, 0, 0.03); break

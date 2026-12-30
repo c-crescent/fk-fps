@@ -2,15 +2,20 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Tuning } from '../content/tuning'
 
-/** The rifle in your hands. Drawn in its own pass so it never pokes into walls. */
+/** One gun in one hand, with its own recoil and muzzle flash. */
+interface Hand { group: THREE.Group; flash: THREE.Mesh; kick: number; kickV: number; flashTime: number }
+
+/** The gun in your hands: Vector's rifle, or one or two revolvers. Drawn in its own pass so it never pokes into walls. */
 export class GunView {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(58, 1, 0.01, 5)
-  private readonly gun = new THREE.Group()
-  private readonly flash: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
-  private kick = 0; private kickV = 0
+  private readonly right: Hand; private readonly left: Hand
+  private readonly rifle: THREE.Mesh
+  /** Each revolver's frame and its cylinder, which turns with every shot. */
+  private readonly revolvers: { frame: THREE.Group; drum: THREE.Mesh; turn: number }[]
+  /** How far the second gun is raised, 0 to 1. */
+  private both = 0; private wantBoth = false; private revolver = false
   private swayX = 0; private swayY = 0
-  private flashTime = 0
   private dip = 0
   private strikeTime = 1
   /** The shoulder turret, folded away unless active. */
@@ -34,21 +39,58 @@ export class GunView {
       part(0.046, 0.13, 0.058, 0, -0.095, 0.12, 0x2b2f33, -0.35),  // grip
       part(0.05, 0.075, 0.2, 0, -0.012, 0.25, 0x3a3f44),     // stock
     ])!
-    const mesh = new THREE.Mesh(body, new THREE.MeshLambertMaterial({ vertexColors: true }))
+    const paint = new THREE.MeshLambertMaterial({ vertexColors: true })
+    this.rifle = new THREE.Mesh(body, paint)
     const star = mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(0.3, 0.05).rotateZ((i * Math.PI) / 3)))!
-    this.flash = new THREE.Mesh(star, new THREE.MeshBasicMaterial({
-      color: 0xffc58a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }))
-    this.flash.position.set(0, 0.008, -0.55); this.flash.visible = false
-    this.gun.add(mesh, this.flash)
+    const glow = new THREE.MeshBasicMaterial({ color: 0xffc58a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    const hand = (): Hand => {
+      const group = new THREE.Group(), flash = new THREE.Mesh(star, glow)
+      flash.visible = false; group.add(flash); this.scene.add(group)
+      return { group, flash, kick: 0, kickV: 0, flashTime: 0 }
+    }
+    this.right = hand(); this.left = hand()
+    this.right.group.add(this.rifle)
+    const frame = mergeGeometries([
+      part(0.036, 0.042, 0.3, 0, 0.022, -0.25, 0x3a3f44),      // barrel
+      part(0.022, 0.026, 0.24, 0, -0.012, -0.22, 0x202326),    // rod under it
+      part(0.04, 0.05, 0.03, 0, 0.022, -0.4, 0x202326),        // muzzle
+      part(0.044, 0.018, 0.2, 0, 0.056, -0.05, 0x2b2f33),      // top strap
+      part(0.01, 0.03, 0.03, 0, 0.055, -0.375, 0xff4a1c),      // front sight
+      part(0.044, 0.1, 0.05, 0, 0.012, 0.04, 0xe8e9e7),        // back plate
+      part(0.04, 0.03, 0.15, 0, -0.045, -0.03, 0xe8e9e7),      // lower frame
+      part(0.014, 0.03, 0.02, 0, 0.068, 0.07, 0x202326, -0.5),  // hammer
+      part(0.012, 0.012, 0.07, 0, -0.085, -0.02, 0x2b2f33),    // trigger guard
+      part(0.044, 0.16, 0.062, 0, -0.105, 0.085, 0xff4a1c, -0.42),  // grip
+    ])!
+    const drum = new THREE.CylinderGeometry(0.047, 0.047, 0.1, 6).rotateX(Math.PI / 2), steel = new THREE.Color(0x8a9096)
+    drum.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: drum.getAttribute('position').count }, () => [steel.r, steel.g, steel.b]).flat(), 3))
+    const faceted = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
+    this.revolvers = [this.right, this.left].map((h) => {
+      const g = new THREE.Group(), d = new THREE.Mesh(drum, faceted)
+      d.position.set(0, 0.012, -0.04); g.add(new THREE.Mesh(frame, paint), d); g.visible = false; g.scale.setScalar(0.88); h.group.add(g)
+      return { frame: g, drum: d, turn: 0 }
+    })
+    this.left.group.visible = false
     const pod = new THREE.Mesh(mergeGeometries([
       part(0.1, 0.09, 0.16, 0, 0, 0, 0xe8e9e7), part(0.03, 0.03, 0.16, -0.022, 0.005, -0.15, 0x202326), part(0.03, 0.03, 0.16, 0.022, 0.005, -0.15, 0x202326),
-      part(0.104, 0.02, 0.1, 0, 0.02, 0.01, 0xff4a1c), part(0.03, 0.9, 0.03, 0, -0.49, 0.03, 0x3a3f44)])!, mesh.material)
+      part(0.104, 0.02, 0.1, 0, 0.02, 0.01, 0xff4a1c), part(0.03, 0.9, 0.03, 0, -0.49, 0.03, 0x3a3f44)])!, paint)
     this.turret.add(pod); this.turret.visible = false; this.scene.add(this.turret)
     const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-1, 2, 1.5)
-    this.scene.add(this.gun, new THREE.HemisphereLight(0xffffff, 0x8a8f94, 1.6), sun)
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 1.6), sun)
   }
 
-  fire(t: Tuning, power = 1): void { this.kickV += 9 * t.gunKick * power; this.flashTime = 0.035; this.flash.rotation.z = Math.random() * 3 }
+  fire(t: Tuning, power = 1, left = false): void {
+    const h = left ? this.left : this.right
+    h.kickV += 9 * t.gunKick * power; h.flashTime = 0.035; h.flash.rotation.z = Math.random() * 3
+    this.revolvers[left ? 1 : 0]!.turn += Math.PI / 3
+  }
+  /** Which gun to show, and whether there is one in each hand. */
+  hold(revolver: boolean, both: boolean): void {
+    this.wantBoth = both
+    if (revolver === this.revolver) return
+    this.revolver = revolver; this.rifle.visible = !revolver; this.both = 0
+    for (const r of this.revolvers) r.frame.visible = revolver
+  }
 
   turretFire(): void { this.turretKick = 1 }
   /** yaw and pitch: where the turret points, relative to your view. */
@@ -69,8 +111,7 @@ export class GunView {
     // Damped spring, in small fixed slices so the kick feels identical at 60 and 144 fps
     for (let left = Math.min(dt, 0.05); left > 0; left -= 0.004) {
       const h = Math.min(left, 0.004)
-      this.kickV += (-520 * this.kick - 30 * this.kickV) * h
-      this.kick += this.kickV * h
+      for (const g of [this.right, this.left]) { g.kickV += (-520 * g.kick - 30 * g.kickV) * h; g.kick += g.kickV * h }
     }
     const ease = 1 - Math.exp(-13 * dt), clamp = (v: number) => Math.max(-0.05, Math.min(0.05, v))
     this.swayX += (clamp(swingX * 0.006) - this.swayX) * ease
@@ -79,12 +120,18 @@ export class GunView {
     // Gun-butt strike: snaps across the screen within 60 ms, then eases home
     this.strikeTime += dt
     const st = this.strikeTime, hit = st < 0.06 ? st / 0.06 : Math.max(0, 1 - (st - 0.06) / 0.26) ** 2
-    const g = this.gun
-    g.position.set(0.2 + this.swayX + bobX * 0.6, -0.185 - this.swayY + bobY * 0.6 - this.dip * 0.16 + fall, -0.47 + this.kick * 0.16)
-    g.rotation.set(this.kick * 0.17 - this.dip * 0.55, 0.035 + this.swayX * 1.5, this.dip * 0.5 - this.swayX * 2)
-    g.position.x -= hit * 0.2; g.position.y += hit * 0.07; g.position.z -= hit * 0.2
-    g.rotation.y += hit * 1.15; g.rotation.z += hit * 0.5
-    this.flashTime -= dt
-    this.flash.visible = this.flashTime > 0
+    this.both += ((this.wantBoth ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
+    for (const h of [this.right, this.left]) {
+      const m = h === this.right ? 1 : -1, g = h.group, blow = m > 0 ? hit : 0
+      if (m < 0 && !(g.visible = this.revolver && this.both > 0.02)) continue
+      g.position.set(m * 0.2 + this.swayX + bobX * 0.6 * m, -0.185 - this.swayY + bobY * 0.6 - this.dip * 0.16 + fall - (m < 0 ? (1 - this.both) * 0.4 : 0), -0.47 + h.kick * 0.16)
+      // A revolver flips up more than it pushes back
+      g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - this.dip * 0.55, m * 0.035 + this.swayX * 1.5, m * this.dip * 0.5 - this.swayX * 2)
+      g.position.x -= blow * 0.2; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
+      g.rotation.y += blow * 1.15; g.rotation.z += blow * 0.5
+      h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.revolver ? -0.41 : -0.55)
+      h.flashTime -= dt; h.flash.visible = h.flashTime > 0
+    }
+    for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-30 * dt))
   }
 }

@@ -18,12 +18,13 @@ export const STATS = {
   heal: { label: 'health per kill', keys: ['healPerKill'], how: 'more', up: 0.12, down: 0.08 },
   runSpeed: { label: 'run speed', keys: ['runSpeed'], how: 'more', up: 0.03, down: 0.02 },
   movementCooldown: { label: 'movement cooldown', keys: ['dashJumpCooldown', 'jetCooldown', 'jetRefill'], how: 'shorter', up: 0.06, down: 0.04 },
-  specialCooldown: { label: 'special cooldown', keys: ['grenadeCooldown'], how: 'shorter', up: 0.06, down: 0.04 },
+  specialCooldown: { label: 'special cooldown', keys: ['grenadeCooldown', 'dualCooldown'], how: 'shorter', up: 0.06, down: 0.04 },
   melee: { label: 'melee damage and reach', keys: ['meleeDamage', 'meleeReach'], how: 'more', up: 0.12, down: 0.08 },
   // Only from finished trees, never traded
   blastDamage: { label: 'grenade damage', keys: ['grenadeDamage'], how: 'more', up: 0.08, down: 0 },
   blastRadius: { label: 'grenade blast radius', keys: ['grenadeRadius'], how: 'more', up: 0.06, down: 0 },
   dashTime: { label: 'movement duration', keys: ['dashTime', 'dashJumpTime', 'farTime', 'jetFuel'], how: 'more', up: 0.08, down: 0 },
+  dualTime: { label: 'dual wielding time', keys: ['dualTime'], how: 'more', up: 0.08, down: 0 },
 } satisfies Record<string, Stat>
 export type StatId = keyof typeof STATS
 export const statOf = (id: StatId): Stat => STATS[id]
@@ -32,13 +33,6 @@ export const LEAST = -0.4, SHORTEST = 0.6
 
 /** What the Stats category trades: every stat that can go both ways. */
 export const TRADED = (Object.keys(STATS) as StatId[]).filter((id) => STATS[id].down > 0)
-/** Plain gains, with no downside: what a category offers once its tree is finished. */
-export const IMPROVEMENTS: Record<'weapon' | 'special' | 'movement', StatId[]> = {
-  weapon: ['damage', 'weakPoint', 'fireRate', 'magazine', 'reload'],
-  special: ['specialCooldown', 'blastDamage', 'blastRadius'],
-  movement: ['movementCooldown', 'dashTime'],
-}
-
 /** Shared by all classes. No levels: each is owned once. */
 export const UTILITIES = {
   doubleJump: { title: 'Double Jump', text: 'Jump a second time in the air.' },

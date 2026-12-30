@@ -111,7 +111,7 @@ export class Rifle {
     if (n.has('lockOn') && !this.turret && this.active > 0 && this.lockedShot(cmd, t)) return
 
     const h = this.trace(ox, oy, oz, dx, dy, dz)
-    events.push('shot', h.x, h.y, h.z, dx, dy, dz, h.d)
+    events.push('shot', h.x, h.y, h.z, dx, dy, dz, h.d, weapon.second)
     if (!h.solid) return
     if (!h.foe) events.push('hitWall', h.x, h.y, h.z, h.nx, h.ny, h.nz)
     const area = n.has('burstArea'), base = t.damage * (n.has('burst') ? RIFLE.burstDamage : 1), weak = h.weak && !area

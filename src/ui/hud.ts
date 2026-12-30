@@ -110,8 +110,8 @@ export class Hud {
     const { stats: s, weapon: w, player: p } = world, e = this.el
     this.text(e.kills, String(s.kills)); this.text(e.weak, String(s.weakHits))
     this.text(e.accuracy, s.shots ? `${Math.round((100 * s.hits) / s.shots)}%` : '–')
-    this.text(e.rounds, String(w.ammo)); this.text(e.mag, `/ ${t.magazine}`)
-    e.ammo.classList.toggle('low', w.ammo <= t.magazine * 0.2)
+    this.text(e.rounds, String(w.ammo)); this.text(e.mag, `/ ${w.size(t)}`)
+    e.ammo.classList.toggle('low', w.ammo <= w.size(t) * 0.2)
 
     const pxPerDegree = window.innerHeight / (2 * Math.atan(Math.tan((t.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI))
     const gap = 8 + Math.round(w.spreadDegrees(t) * pxPerDegree * 2) / 2
@@ -129,9 +129,10 @@ export class Hud {
     const left = p.moves.ready(t)
     const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
-    this.text(this.specialName, world.special.label)
-    const special = Math.round(world.special.ready(t) * 60) / 60
-    if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1) }
+    const slot = world.dual ?? world.special
+    this.text(this.specialName, slot.label)
+    const special = Math.round(slot.ready(t) * 60) / 60
+    if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active) }
     const alt = world.rifle.altName
     if (alt !== this.altShown) { this.altShown = alt; this.altBox.hidden = !alt; this.altBox.querySelector('span')!.textContent = alt ?? '' }
     if (alt) {

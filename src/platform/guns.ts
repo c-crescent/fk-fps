@@ -53,6 +53,11 @@ export const GUN_SOUNDS: readonly GunSound[] = [
     return Math.tanh((lp * 2.4 * Math.exp(-t * 34) + low(t, p) * 0.5 + (t > 0.05 ? noise() * 0.22 * Math.exp(-(t - 0.05) * 160) : 0)) * 1.2) * 0.75
   } } },
 ]
+/** Deadeye's revolver: a sharp crack, a deep boom and a longer tail than the rifle. */
+export const REVOLVER: GunSound = { id: 'revolver', label: 'Revolver', takes: [magnum1, magnum2, magnum3], seconds: 0.42, make: () => { const low = thump(); let lp = 0; return (t, p) => {
+  lp += (noise() - lp) * (0.35 * (1 - p) ** 2 + 0.02)
+  return low(t * 0.7, p) * 1.3 + lp * 2.2 * Math.exp(-t * 11) * (1 - p)
+} } }
 export type GunSoundId = string
 export const isGunSound = (id: unknown): id is GunSoundId => GUN_SOUNDS.some((g) => g.id === id)
 

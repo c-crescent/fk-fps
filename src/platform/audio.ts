@@ -1,4 +1,4 @@
-import { GUN_SOUNDS, RATE, render } from './guns'
+import { GUN_SOUNDS, RATE, render, REVOLVER } from './guns'
 
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
@@ -97,20 +97,20 @@ export class Sound {
           this.buffers.set(name, buffer)
         }
       }
-      this.load()
+      this.load(); this.load(REVOLVER.id)
       void this.ctx.resume()
     } catch { this.ctx = undefined }   // no sound device: play silently
   }
   /** Which rifle sound shot() plays. */
   setGun(id: string): void { this.gunId = id; this.load() }
-  private load(): AudioBuffer[] {
-    const { ctx, gunId } = this, sound = GUN_SOUNDS.find((g) => g.id === gunId)
+  private load(gunId = this.gunId): AudioBuffer[] {
+    const { ctx } = this, sound = [...GUN_SOUNDS, REVOLVER].find((g) => g.id === gunId)
     if (!ctx || !sound) return []
     let all = this.guns.get(gunId)
     if (!all) this.guns.set(gunId, all = render(sound).map((data) => { const b = ctx.createBuffer(1, data.length, RATE); b.copyToChannel(data, 0); return b }))
     return all
   }
-  shot(gain = 0.55): void { const all = this.load(); if (all.length) this.emit(all[this.take++ % all.length]!, gain, 0, 0.04) }
+  shot(gain = 0.55, revolver = false): void { const all = this.load(revolver ? REVOLVER.id : this.gunId); if (all.length) this.emit(all[this.take++ % all.length]!, gain, 0, 0.04) }
   /** A short burst at the rifle's pace, to hear a sound in the menu. */
   async sample(): Promise<void> {
     this.start(); await this.ctx?.resume()

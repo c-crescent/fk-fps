@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Not built yet: everything for Deadeye and Reaver. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility upgrades and the Stats cards. Deadeye is playable with its starting kit. Not built yet: Deadeye's upgrade trees and everything for Reaver. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A cycle is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before each boss.
@@ -10,7 +10,7 @@ Notes for stage 3. Built so far: the offers, all three Vector trees, all Utility
 ## Classes
 Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
 - **Vector**: starts with the Rifle, Dash and Grenade.
-- **Deadeye**: the Revolver class.
+- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Until its trees are built, its Weapon, Special and Movement cards offer plain improvements.
 - **Reaver**: the Shotgun class.
 
 ## Weapon upgrades
@@ -58,6 +58,8 @@ Notes
 - Right click: Sniper zooms, Fanning fans. Golden Bullet leaves it free.
 - Steady hand kicks the aim straight up, and the player pulls the mouse straight down to hold it on target.
 - Every reload places a new Golden Bullet, also an early one. The Revolver's reload has to be slow enough that reloading right after gold is not worth it.
+- Built, the basic Revolver: 70 damage, 6 shots, at most 3.5 per second, one per click, 1.2 s reload. About the same damage over time as the Rifle.
+- Built, basic dual wielding: 5 s, 10 s cooldown. Both guns start loaded, even in the middle of a reload. Holding the trigger fires them in turn, twice as fast as one.
 - Dual wielding: the second gun is a copy with the same upgrades. With Sniper there is no second gun to aim; it doubles the damage while it lasts.
 
 ## Special upgrades
@@ -132,6 +134,7 @@ Notes
 
 Notes
 - Names of the level 2 upgrades are placeholders.
+- Built, the basic roll: about 6 m in 0.35 s, 1.1 s cooldown, from the ground only, in the direction you are moving. You can shoot and reload during it.
 - Reading: the basic roll gives no invulnerability, since Protected adds it. It avoids attacks by moving.
 - Reading: a stun is an effect the player causes, so it does not break the rule against extra damage during enemy openings. Stunned enemies take normal damage and only hold still.
 - Reading: Combat Roll and Launch move Scrappers and Gunners, not big machines, like melee knockback.

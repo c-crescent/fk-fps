@@ -34,6 +34,18 @@ export const DEFAULT_TUNING = {
   magazine: 30,
   reloadTime: 1.1,
 
+  // Deadeye
+  revolverDamage: 70,
+  revolverRate: 3.5,
+  revolverMagazine: 6,
+  revolverReload: 1.2,
+  revolverRecoil: 2.4,
+  rollSpeed: 18,
+  rollTime: 0.35,
+  rollCooldown: 1.1,
+  dualTime: 5,
+  dualCooldown: 10,
+
   health: 100,
   healPerKill: 10,
   meleeDamage: 100,
@@ -164,6 +176,18 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'recoilRecovery', label: 'Recoil recovery', min: 1, max: 25, step: 0.5 },
     { key: 'magazine', label: 'Magazine', min: 5, max: 100, step: 1 },
     { key: 'reloadTime', label: 'Reload time', min: 0.3, max: 3, step: 0.1, unit: 's' },
+  ] },
+  { title: 'Deadeye', fields: [
+    { key: 'revolverDamage', label: 'Revolver damage', min: 10, max: 250, step: 5 },
+    { key: 'revolverRate', label: 'Most shots per second', min: 1, max: 10, step: 0.25, unit: '/s' },
+    { key: 'revolverMagazine', label: 'Cylinder', min: 1, max: 20, step: 1 },
+    { key: 'revolverReload', label: 'Revolver reload', min: 0.3, max: 4, step: 0.1, unit: 's' },
+    { key: 'revolverRecoil', label: 'Revolver kick', min: 0, max: 8, step: 0.1, unit: '°' },
+    { key: 'rollSpeed', label: 'Roll speed', min: 8, max: 45, step: 1, unit: 'm/s' },
+    { key: 'rollTime', label: 'Roll duration', min: 0.1, max: 1.5, step: 0.05, unit: 's' },
+    { key: 'rollCooldown', label: 'Roll cooldown', min: 0, max: 5, step: 0.1, unit: 's' },
+    { key: 'dualTime', label: 'Dual wielding lasts', min: 1, max: 20, step: 0.5, unit: 's' },
+    { key: 'dualCooldown', label: 'Dual wielding cooldown', min: 0, max: 40, step: 0.5, unit: 's' },
   ] },
   { title: 'Health and melee', fields: [
     { key: 'health', label: 'Your health', min: 20, max: 300, step: 5 },

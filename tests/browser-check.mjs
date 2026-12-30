@@ -56,6 +56,18 @@ try {
     assert.equal(await get(() => __game.world.player.dashTimer), 0)
     await page.keyboard.down('ShiftLeft'); await wait(() => __game.world.player.y > 2); await shot('3b-jet'); await page.keyboard.up('ShiftLeft'); await wait(() => __game.world.player.grounded)
   })
+  await step('Deadeye: one shot per click, a roll, a second revolver, and no Vector upgrades', async () => {
+    const menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
+    // Alternates between a fight and the range, so it goes there and back
+    const again = async () => { await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight); await menu(); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight) }
+    await menu(); await page.click('[data-kit=deadeye]'); await shot('4a-deadeye-menu'); assert.equal(await page.isVisible('#s-weapon'), false)
+    await again(); assert.equal(await page.innerText('#rounds'), '6'); assert.equal(await page.innerText('#dash span'), 'Roll'); assert.equal(await page.innerText('#special span'), 'Dual Wield'); assert.equal(await page.isVisible('#alt'), false)
+    await get(() => { const g = __game; g.world.player.teleport(-3.5, 0.05, 8); g.input.yaw = 0; g.input.pitch = -0.08 }); await page.waitForTimeout(300); await shot('4b-revolver')
+    await page.mouse.down(); await wait(() => __game.world.stats.shots === 1); await page.waitForTimeout(700); assert.equal(await get(() => __game.world.stats.shots), 1); await page.mouse.up()
+    await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.moves.stock === 0)
+    await page.keyboard.press('KeyQ'); await wait(() => __game.world.weapon.guns === 2); await page.mouse.down(); await wait(() => __game.world.stats.shots >= 4); await shot('4c-dual'); await page.mouse.up()
+    await wait(() => __game.world.weapon.guns === 1); await menu(); await page.click('[data-kit=vector]'); await again(); assert.equal(await page.innerText('#mag' + 'size'), '/ 30')
+  })
   await step('platform view', async () => { await get(() => { const g = __game; g.world.player.teleport(-19, 3.05, -6); g.input.yaw = -1; g.input.pitch = -0.12 }); await page.waitForTimeout(500); await shot('4-platform') })
   await step('T opens tuning and a change sticks', async () => {
     await page.keyboard.press('KeyT'); await wait(() => __game.mode === 'tuning')

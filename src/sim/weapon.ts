@@ -3,7 +3,7 @@ import type { Tuning } from '../content/tuning'
 import type { EventQueue } from './events'
 import type { Rng } from './rng'
 
-const RAD = Math.PI / 180
+const RAD = Math.PI / 180, PRESS_BUFFER = 0.2
 
 /** Automatic rifle: timing, ammo, spread and recoil. Hit detection lives in World. */
 export class Weapon {
@@ -23,8 +23,28 @@ export class Weapon {
   /** The shot that just left the gun was the last of its burst. */
   lastOfBurst = false
   private left = 0
+  /** One shot per press, for the revolver. With two guns, holding the trigger fires them in turn. */
+  semi = false
+  guns = 1
+  /** The shot that just left came from the second gun. */
+  second = false
+  private pressed = 0
+  private held = false
 
-  constructor(t: Tuning, private rng: Rng) { this.ammo = t.magazine }
+  constructor(t: Tuning, private rng: Rng) { this.ammo = this.size(t) }
+  size(t: Tuning): number { return t.magazine * this.guns }
+
+  /** Turns the held trigger into "wants to fire". A press slightly too early still counts. */
+  trigger(held: boolean, dt: number): boolean {
+    this.pressed = held && !this.held ? PRESS_BUFFER : Math.max(0, this.pressed - dt)
+    this.held = held
+    return this.semi && this.guns === 1 ? this.pressed > 0 : held
+  }
+  /** Takes up a second gun, both fully loaded, or puts it away. */
+  hands(guns: 1 | 2, t: Tuning): void {
+    this.guns = guns; this.second = false
+    if (guns === 2) { this.reloading = 0; this.ammo = this.size(t) } else this.ammo = Math.min(this.ammo, this.size(t))
+  }
 
   /** Returns true if a shot leaves the gun on this step. */
   step(fire: boolean, reload: boolean, t: Tuning, dt: number, events: EventQueue, endless: boolean): boolean {
@@ -41,8 +61,8 @@ export class Weapon {
       this.reloading -= dt
       const done = 1 - this.reloading / t.reloadTime
       if (this.timed && reload && done >= UTILITY.reloadFrom && done <= UTILITY.reloadTo) this.reloading = 0
-      if (this.reloading <= 0) { this.reloading = 0; this.ammo = t.magazine; events.push('reloaded') }
-    } else if ((reload && this.ammo < t.magazine) || (this.ammo <= 0 && !fire)) {
+      if (this.reloading <= 0) { this.reloading = 0; this.ammo = this.size(t); events.push('reloaded') }
+    } else if ((reload && this.ammo < this.size(t)) || (this.ammo <= 0 && !fire)) {
       this.left = 0
       this.startReload(t, events)
     }
@@ -52,7 +72,9 @@ export class Weapon {
       if (this.ammo > 0) {
         shot = true
         if (!endless) this.ammo = Math.max(0, this.ammo - this.cost)
-        const every = 1 / (t.fireRate * this.rate)
+        this.pressed = 0
+        this.second = this.guns === 2 && !this.second
+        const every = 1 / (t.fireRate * this.rate * this.guns)
         if (this.burst) {
           if (this.left <= 0) this.left = this.burst
           this.left = Math.min(this.left - 1, this.ammo)

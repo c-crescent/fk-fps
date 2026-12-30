@@ -1,5 +1,6 @@
 import type { Tuning } from '../content/tuning'
-import { IMPROVEMENTS, LEAST, SHORTEST, statOf, TRADED, TREES, UTILITIES, type Category, type StatId, type TreeNode, type UtilityId } from '../content/upgrades'
+import { KITS, kitNumbers, type Kit, type Tree } from '../content/kits'
+import { LEAST, SHORTEST, statOf, TRADED, UTILITIES, type Category, type StatId, type TreeNode, type UtilityId } from '../content/upgrades'
 import type { Rng } from './rng'
 
 export type Card = { category: Category; title: string } & (
@@ -7,7 +8,6 @@ export type Card = { category: Category; title: string } & (
   | { type: 'tree'; category: Tree; id: string; text: string; /** The variant it builds on. */ from?: string }
   | { type: 'stat'; up: StatId; down?: StatId })
 
-type Tree = keyof typeof TREES
 const ALL: Category[] = ['weapon', 'special', 'movement', 'utility', 'stats']
 export const CARDS = 3
 /** A category may be left out this many times in a row; then it has to come. */
@@ -34,14 +34,17 @@ export class Build {
   /** Nodes already shown at the current level of each tree. */
   private readonly seen: Record<Tree, string[]> = { weapon: [], special: [], movement: [] }
 
-  constructor(private rng: Rng) {}
+  private readonly own = {} as Tuning
+
+  constructor(private rng: Rng, readonly kit: Kit = KITS.vector) {}
 
   has(id: UtilityId): boolean { return this.owned.has(id) }
   path(tree: Tree): readonly string[] { return this.paths[tree] }
   sum(id: StatId): number { return this.sums.get(id) ?? 0 }
 
   /** Fills `out` with the base numbers changed by everything owned. The base can be edited live. */
-  apply(base: Tuning, out: Tuning): void {
+  apply(live: Tuning, out: Tuning): void {
+    const base = kitNumbers(this.kit, live, this.own)
     Object.assign(out, base)
     for (const [id, sum] of this.sums) {
       const s = statOf(id)
@@ -71,7 +74,7 @@ export class Build {
 
   /** What the run has collected so far, for display. */
   summary(): string[] {
-    return [...(Object.keys(TREES) as Tree[]).flatMap((t) => this.walk(t).taken.map((n) => n.title)), ...[...this.owned].map((id) => UTILITIES[id].title),
+    return [...(Object.keys(this.kit.trees) as Tree[]).flatMap((t) => this.walk(t).taken.map((n) => n.title)), ...[...this.owned].map((id) => UTILITIES[id].title),
       ...[...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v))]
   }
 
@@ -82,7 +85,7 @@ export class Build {
   /** What has been taken in a tree and what can come next. */
   private walk(tree: Tree): { taken: TreeNode[]; next: TreeNode[] } {
     const taken: TreeNode[] = []
-    let next = TREES[tree]
+    let next = this.kit.trees[tree]
     for (const id of this.paths[tree]) { const n = next.find((x) => x.id === id)!; taken.push(n); next = n.next ?? [] }
     return { taken, next }
   }
@@ -110,8 +113,8 @@ export class Build {
     }
     const node = this.treeCard(category)
     if (node) return node
-    const list = IMPROVEMENTS[category], free = list.filter((id) => this.canRaise(id))
-    return { type: 'stat', category, title: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }[category], up: this.pick(free.length ? free : list) }
+    const list = this.kit.improvements[category], free = list.filter((id) => this.canRaise(id))
+    return { type: 'stat', category, title: this.kit.names[category], up: this.pick(free.length ? free : list) }
   }
 
   private pick<T>(list: readonly T[]): T { return list[Math.floor(this.rng.next() * list.length)]! }

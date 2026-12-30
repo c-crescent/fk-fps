@@ -202,11 +202,11 @@ export class View {
       const e = events.items[i]!
       switch (e.type) {
         case 'shot':
-          this.gun.fire(tuning)
-          this.muzzle.set(0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld)
+          this.gun.fire(tuning, world.dual ? 2.4 : 1, e.weak)
+          this.muzzle.set(e.weak ? -0.17 : 0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld)
           fx.tracer(this.muzzle, e.x, e.y, e.z)
-          this.blast.position.copy(this.muzzle); this.blast.intensity = 26
-          this.shake = Math.min(1, this.shake + 0.16)
+          this.blast.position.copy(this.muzzle); this.blast.intensity = world.dual ? 45 : 26
+          this.shake = Math.min(1, this.shake + (world.dual ? 0.28 : 0.16))
           break
         case 'return': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.2); break
         case 'jet': fx.burst(e.x, e.y, e.z, 0, -1, 0, 7, 5, 0.07, 0xff8a2a); break
@@ -302,7 +302,7 @@ export class View {
     const by = -Math.abs(Math.sin(this.bobPhase)) * 0.045 * this.bobAmount * t.headBob
     this.dip *= Math.exp(-11 * dt); this.shake *= Math.exp(-9 * dt)
     this.fall += ((world.deadFor >= 0 ? 1 : 0) - this.fall) * (1 - Math.exp(-7 * dt))
-    this.crouch += ((p.dashTimer > 0 && p.grounded ? 0.3 : 0) - this.crouch) * (1 - Math.exp(-14 * dt))
+    this.crouch += ((p.dashTimer > 0 && p.grounded ? (p.moves.roll ? 0.75 : 0.3) : 0) - this.crouch) * (1 - Math.exp(-14 * dt))
     y += by - this.crouch - this.dip - this.fall * 1.2
     const side = p.vx * Math.cos(yaw) - p.vz * Math.sin(yaw)
     this.tilt += (Math.max(-1.6, Math.min(1.6, side / t.runSpeed)) - this.tilt) * (1 - Math.exp(-9 * dt))
@@ -349,6 +349,7 @@ export class View {
     if (showGun && world.deadFor < 0) {
       const inv = dt > 0 ? 1 / dt : 0
       const reload = w.reloading > 0 ? 1 - w.reloading / t.reloadTime + 0.001 : 0
+      this.gun.hold(!!world.dual, !!world.dual?.active)
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
       const foe = world.rifle.turretTarget
       const ty = foe ? Math.atan2(x - foe.x, z - foe.z) - yaw : 0

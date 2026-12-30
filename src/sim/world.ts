@@ -1,6 +1,7 @@
 import { RANGE } from '../content/range'
 import { HAZARD, LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
 import { THREAT } from '../content/machines'
+import { KITS, type KitId } from '../content/kits'
 import type { Tuning } from '../content/tuning'
 import { UTILITY } from '../content/upgrades'
 import { Build, type Card } from './build'
@@ -8,6 +9,7 @@ import type { Command } from './command'
 import { EventQueue } from './events'
 import { Fight } from './fight'
 import { Hazards } from './hazards'
+import { Dual } from './dual'
 import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
@@ -17,7 +19,7 @@ import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
+export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, NEW_ROOM = 3.5, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
@@ -33,6 +35,8 @@ export class World {
   readonly fight: Fight | null = null
   /** The kit's third slot. */
   readonly special: Grenade
+  /** Deadeye's third slot, in place of the grenade. */
+  readonly dual: Dual | null = null
   readonly hazards = new Hazards()
   /** Last firm footing, for coming back out of a pit. */
   private readonly firm = { x: 0, y: 0, z: 0 }
@@ -61,15 +65,17 @@ export class World {
   private readonly byCollider = new Map<number, { target: Target | Machine; weak: boolean }>()
 
   constructor(private base: Tuning, private options: WorldOptions) {
-    const tuning = this.tuning = { ...base }
     this.rng = new Rng(options.seed)
-    this.build = new Build(new Rng(options.seed ^ 0x5bd1e995))
+    const kit = options.kit ?? 'vector', tuning = this.tuning = { ...base }
+    this.build = new Build(new Rng(options.seed ^ 0x5bd1e995), KITS[kit])
+    this.build.apply(base, tuning)
     const wave = options.wave ?? tuning.startWave
     this.room = options.room ?? (options.fight && options.upgrades ? roomOf(wave) : 0)
     this.physics = new Physics(ROOMS[this.room]!)
     this.settle(this.room)
     this.player = new Player(this.physics, tuning, ROOMS[this.room]!.spawn)
     this.weapon = new Weapon(tuning, this.rng)
+    if (kit === 'deadeye') { this.weapon.semi = this.player.moves.roll = true; this.dual = new Dual(this.weapon, this.events) }
     if (options.fight) {
       this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt, wave, this.room)
       for (const s of this.fight.machines) this.register(s)
@@ -135,13 +141,14 @@ export class World {
     this.falls()
     this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurt, this.burn)
     this.physics.step()
-    this.special.step(DT, cmd, tuning)
+    if (this.dual) this.dual.step(DT, cmd, tuning); else this.special.step(DT, cmd, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
     if (cmd.melee && this.meleeCooldown <= 0) this.melee(cmd)
     this.rifle.step(DT, cmd, tuning)
     // The strike takes the gun off target for a moment; reloading carries on
     const striking = this.meleeCooldown > tuning.meleeCooldown - 0.2
-    if (weapon.step(cmd.fire && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
+    const trigger = weapon.trigger(cmd.fire, DT)
+    if (weapon.step(trigger && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
       if (this.offerIn <= 0) {
