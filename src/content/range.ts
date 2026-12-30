@@ -13,15 +13,34 @@ export type TargetSpec =
 const FLOOR = 0xb9bcbd, CLIMB = 0x3f8f95, TRIM = 0x34383c
 export const WALL = 0xd9dad8, COVER = 0x60666b
 
+/** A hole in the floor: its middle and full size. */
+export interface Pit { x: number; z: number; w: number; d: number }
+const DEEP = 0x1c2023, WARN = 0xf2b61c
+
 /** Floor, four walls and a dark skirting, for a room whose inner faces are x and z from the middle. */
-export function shell(x: number, z: number): Box[] {
+export function shell(x: number, z: number, pit?: Pit): Box[] {
   return [
-    { at: [0, -0.5, 0], size: [x * 2, 1, z * 2], color: FLOOR },
+    ...(pit ? around(x, z, pit) : [{ at: [0, -0.5, 0], size: [x * 2, 1, z * 2], color: FLOOR } satisfies Box]),
     ...[-1, 1].flatMap((s): Box[] => [
       { at: [0, 4, s * (z + 0.5)], size: [x * 2 + 2, 9, 1], color: WALL },
       { at: [s * (x + 0.5), 4, 0], size: [1, 9, z * 2], color: WALL },
       { at: [0, 0.2, s * (z - 0.1)], size: [x * 2, 0.4, 0.2], color: TRIM },
       { at: [s * (x - 0.1), 0.2, 0], size: [0.2, 0.4, z * 2], color: TRIM },
+    ]),
+  ]
+}
+/** The floor around a pit, the shaft below it and a yellow rim. */
+function around(x: number, z: number, p: Pit): Box[] {
+  const l = p.x - p.w / 2, r = p.x + p.w / 2, n = p.z - p.d / 2, f = p.z + p.d / 2
+  const slab = (x0: number, x1: number, z0: number, z1: number): Box => ({ at: [(x0 + x1) / 2, -0.5, (z0 + z1) / 2], size: [x1 - x0, 1, z1 - z0], color: FLOOR })
+  return [
+    slab(-x, x, -z, n), slab(-x, x, f, z), slab(-x, l, n, f), slab(r, x, n, f),
+    { at: [p.x, -9, p.z], size: [p.w, 0.2, p.d], color: 0x0d0f11, only: 'visible' },
+    ...[-1, 1].flatMap((s): Box[] => [
+      { at: [p.x + s * (p.w / 2 + 0.5), -5, p.z], size: [1, 8, p.d + 2], color: DEEP },
+      { at: [p.x, -5, p.z + s * (p.d / 2 + 0.5)], size: [p.w, 8, 1], color: DEEP },
+      { at: [p.x + s * (p.w / 2 + 0.15), 0, p.z], size: [0.3, 0.03, p.d + 0.6], color: WARN, only: 'visible' },
+      { at: [p.x, 0, p.z + s * (p.d / 2 + 0.15)], size: [p.w, 0.03, 0.3], color: WARN, only: 'visible' },
     ]),
   ]
 }

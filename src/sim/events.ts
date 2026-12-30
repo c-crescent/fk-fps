@@ -2,7 +2,7 @@ export type EventType =
   | 'shot' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'airjump' | 'land' | 'dash'
   | 'melee' | 'meleeHit' | 'hurt' | 'heal' | 'death' | 'wave' | 'waveClear' | 'spawn' | 'windup' | 'lunge'
   | 'charge' | 'bolt' | 'boltWall' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'rev' | 'rush' | 'crash'
-  | 'room' | 'won' | 'stick' | 'spread' | 'return' | 'jetStart' | 'jet'
+  | 'arm' | 'shock' | 'fell' | 'room' | 'won' | 'stick' | 'spread' | 'return' | 'jetStart' | 'jet'
   | 'rail' | 'altReady' | 'lock' | 'lockEnd' | 'turret' | 'launch' | 'pop'
   | 'block' | 'revive' | 'shieldUp' | 'shieldDown'
   | 'load' | 'lob' | 'whistle' | 'shellLand'

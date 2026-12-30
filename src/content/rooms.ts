@@ -1,4 +1,4 @@
-import { beams, BEAM_GAP, COVER, RANGE, ramp, shell, WALL, type Box } from './range'
+import { beams, BEAM_GAP, COVER, RANGE, ramp, shell, WALL, type Box, type Pit } from './range'
 
 export interface Room {
   boxes: Box[]
@@ -6,7 +6,13 @@ export interface Room {
   walls: { x: number; z: number }
   spawn: [number, number, number]
   enemySpawns: [number, number, number][]
+  pits?: Pit[]
+  tiles?: Tile[]
 }
+/** A shock tile: middle of its top, width and depth. Always on level floor. */
+export interface Tile { at: [number, number, number]; size: [number, number] }
+/** `height`: feet above this are safe, so a jump clears it. */
+export const HAZARD = { delay: 0.8, live: 0.35, rest: 2.5, damage: 15, machineDamage: 60, height: 0.6, fall: 25, fallSafe: 1 }
 /** A run is 3 rooms of 3 waves. */
 export const WAVES_PER_ROOM = 3
 /** The machines get bolder: this many more may attack at once in each following room. */
@@ -17,6 +23,8 @@ const mirror = (f: (s: number) => Box[]): Box[] => [-1, 1].flatMap(f)
 
 /** An island in the middle, ramps at both ends, and an open ring to run around it. */
 const island: Room = {
+  // The narrow parts of the ring, the top of the island and the foot of both ramps
+  tiles: [{ at: [-11.5, 0, 0], size: [4, 4] }, { at: [11.5, 0, 0], size: [4, 4] }, { at: [0, 3, 0], size: [4, 4] }, { at: [0, 0, 15.2], size: [4, 3] }, { at: [0, 0, -15.2], size: [4, 3] }],
   walls: { x: 26, z: 25 }, spawn: [0, 0.05, 20],
   boxes: [
     ...shell(26, 25),
@@ -40,11 +48,15 @@ const island: Room = {
   ],
 }
 
-/** Two long terraces above a middle lane, joined by two bridges: high and low ground cross everywhere. */
+/** Two long terraces above a middle lane with a pit in it, joined by two bridges: high and low ground cross everywhere. */
+const PIT: Pit = { x: 0, z: 0, w: 9, d: 9 }
 const terraces: Room = {
+  pits: [PIT],
+  // On both bridges and both terraces: the high ground is not a place to camp
+  tiles: [{ at: [0, 3, 7], size: [4, 3.6] }, { at: [0, 3, -7], size: [4, 3.6] }, { at: [-15.5, 3, 0], size: [4, 4] }, { at: [15.5, 3, 0], size: [4, 4] }],
   walls: { x: 23, z: 30 }, spawn: [0, 0.05, 25],
   boxes: [
-    ...shell(23, 30),
+    ...shell(23, 30, PIT),
     ...mirror((s) => [
       { at: [s * 18, 1.5, 0], size: [10, 3, 26], color: MOSS },
       ramp(s * 18, 6, 21, 13, 3, MOSS), ramp(s * 18, 6, -21, -13, 3, MOSS),
@@ -52,14 +64,14 @@ const terraces: Room = {
       { at: [0, 2.9, s * 7], size: [26, 0.2, 4], color: MOSS },
       { at: [s * 19.5, 3.6, 0], size: [1.2, 1.2, 4], color: COVER },
       { at: [s * 6, 0.6, 15], size: [4, 1.2, 1.2], color: COVER }, { at: [s * 6, 0.6, -15], size: [4, 1.2, 1.2], color: COVER },
-      { at: [s * 6.5, 1.25, 0], size: [2, 2.5, 2], color: COVER },
+      { at: [s * 10.5, 1.25, 0], size: [2, 2.5, 2], color: COVER },
       { at: [s * 5, 1, s * 20], size: [3, 2, 1.5], color: COVER },
       { at: [s * 9, 4, 22], size: [1.6, 8, 1.6], color: WALL }, { at: [s * 9, 4, -22], size: [1.6, 8, 1.6], color: WALL },
     ]),
     ...beams(23, 24, BEAM_GAP),
   ],
   enemySpawns: [
-    [-19, 0, -26], [-6, 0, -26], [6, 0, -26], [19, 0, -26], [-19, 0, 26], [19, 0, 26], [-18, 3, -8], [18, 3, -8], [-18, 3, 8], [18, 3, 8], [0, 0, -12], [0, 0, 2], [-10, 0, 10], [10, 0, -10],
+    [-19, 0, -26], [-6, 0, -26], [6, 0, -26], [19, 0, -26], [-19, 0, 26], [19, 0, 26], [-18, 3, -8], [18, 3, -8], [-18, 3, 8], [18, 3, 8], [0, 0, -12], [0, 0, 11], [-10, 0, 10], [10, 0, -10],
   ],
 }
 

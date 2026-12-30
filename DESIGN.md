@@ -57,6 +57,11 @@ Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2
 2. **Island** (52 x 50 m): high ground in the middle with a ramp at each end, and an open ring to run around it.
 3. **Terraces** (46 x 60 m): two long terraces over a middle lane, joined by two bridges.
 
+### Hazards
+Room 1 has none. Numbers are in `HAZARD` in `src/content/rooms.ts`.
+- **Shock tiles** (rooms 2 and 3, five and four of them): only the player sets one off. It fills up, blinks and ticks for 0.8 s, then shocks everything standing on it: 15 damage to the player, 60 to machines. Running across or jumping avoids it. It rests for 2.5 s afterwards.
+- **Pit** (room 3, in the middle lane under the bridges): falling in costs 25 health and puts the player back on the last firm ground. Machines walk around it. Scrappers can lunge into it, and small machines can be knocked into it; those count as kills. Big machines never fall in.
+
 Picking a card after waves 3 and 6 takes you to the next room. Build, health and ammunition come along; anything in the air does not. The first wave there starts after 3.5 seconds, so you can look around. Clearing wave 9 wins the run until the boss exists.
 
 ## Stages

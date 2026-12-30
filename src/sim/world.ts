@@ -1,5 +1,5 @@
 import { RANGE } from '../content/range'
-import { LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
+import { HAZARD, LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
 import { THREAT } from '../content/machines'
 import type { Tuning } from '../content/tuning'
 import { UTILITY } from '../content/upgrades'
@@ -7,6 +7,7 @@ import { Build, type Card } from './build'
 import type { Command } from './command'
 import { EventQueue } from './events'
 import { Fight } from './fight'
+import { Hazards } from './hazards'
 import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
@@ -32,6 +33,9 @@ export class World {
   readonly fight: Fight | null = null
   /** The kit's third slot. */
   readonly special: Grenade
+  readonly hazards = new Hazards()
+  /** Last firm footing, for coming back out of a pit. */
+  private readonly firm = { x: 0, y: 0, z: 0 }
   /** Which of the rooms you are in, from 0. */
   room: number
   /** Seconds since the last wave of the run was cleared, or -1. */
@@ -63,6 +67,7 @@ export class World {
     const wave = options.wave ?? tuning.startWave
     this.room = options.room ?? (options.fight && options.upgrades ? roomOf(wave) : 0)
     this.physics = new Physics(ROOMS[this.room]!)
+    this.settle(this.room)
     this.player = new Player(this.physics, tuning, ROOMS[this.room]!.spawn)
     this.weapon = new Weapon(tuning, this.rng)
     if (options.fight) {
@@ -84,7 +89,7 @@ export class World {
     this.rifle.configure(this.build)
     this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,
       machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
-      burn: (m, amount) => { const f = m.flash; if (m.damage(amount)) this.killed(m, 0, 0.4, 0, false); else m.flash = Math.max(f, 0.3) } })
+      burn: this.burn })
     this.special.learn(this.build.path('special'))
     this.physics.step()
   }
@@ -126,6 +131,8 @@ export class World {
         if (this.fight.wave === LAST_WAVE) this.safeFor = CLEAR_TIME + 1
       }
     }
+    this.falls()
+    this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurt, this.burn)
     this.physics.step()
     this.special.step(DT, cmd, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
@@ -160,10 +167,25 @@ export class World {
     if (this.fight && this.fight.wave % WAVES_PER_ROOM === 0 && roomOf(this.fight.wave + 1) !== this.room) this.enter(roomOf(this.fight.wave + 1))
   }
 
+  private settle(room: number): void { const [x, y, z] = ROOMS[room]!.spawn; Object.assign(this.firm, { x, y, z }); this.hazards.enter(ROOMS[room]!.tiles ?? []) }
+  /** Pits: they cost you health and put you back; machines do not come back. */
+  private falls(): void {
+    const p = this.player
+    if (!this.physics.pits.length) return
+    if (p.grounded && !this.physics.inPit(p.x, p.z, 1)) { this.firm.x = p.x; this.firm.y = p.y; this.firm.z = p.z }
+    if (p.y < -3.5) {
+      this.events.push('fell')
+      this.hurt(HAZARD.fall, p.x, p.z)
+      if (this.deadFor < 0) { p.putBack(this.firm.x, this.firm.y, this.firm.z); this.safeFor = Math.max(this.safeFor, HAZARD.fallSafe) }
+    }
+    for (const m of this.fight?.machines ?? []) if (m.alive && m.y < -3) { m.damage(1e9); this.killed(m, 0, 1, 0, false) }
+  }
+
   /** On to the next room. Health, build and ammunition come along; anything still flying does not. */
   enter(room: number): void {
     this.room = room
     this.physics.enter(ROOMS[room]!)
+    this.settle(room)
     this.fight?.enter(room)
     this.special.clear(); this.rifle.clear()
     this.player.teleport(...ROOMS[room]!.spawn)
@@ -269,6 +291,12 @@ export class World {
     events.push('meleeHit', best.x, best.y + 0.7, best.z, fx, 0.3, fz)
     const finish = 'kind' in best && best.ripe
     if (best.damage(finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
+  }
+
+  /** Damage without hit sparks: acid and shock tiles. */
+  private readonly burn = (m: Machine, amount: number): void => {
+    const f = m.flash
+    if (m.damage(amount)) this.killed(m, 0, 0.4, 0, false); else m.flash = Math.max(f, 0.3)
   }
 
   private readonly wound = (t: Foe, amount: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dx: number, dy: number, dz: number, weak: boolean): void => {

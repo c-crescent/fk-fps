@@ -170,6 +170,9 @@ export abstract class Machine {
     this.goX = nav.x[to]! - this.x; this.goZ = nav.z[to]! - this.z
   }
 
+  /** Knocked or leaping: the only ways a machine ends up in a pit. Big ones never do. */
+  protected get reckless(): boolean { return this.shoved > 0 }
+
   /** Moves towards the wished velocity, keeping apart from other machines and out of the player's body. */
   protected move(wx: number, wz: number, grip: number, dt: number, ctx: FightContext, crowd = true): void {
     const p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
@@ -196,6 +199,13 @@ export abstract class Machine {
     this.vy -= GRAVITY * dt
     const { want, moved } = this
     want.x = this.vx * dt; want.y = this.grounded && this.vy <= 0 ? 0 : this.vy * dt; want.z = this.vz * dt
+    if (this.physics.pits.length && (this.shape.halfWidth || !this.reckless)) {
+      const edge = 0.25 + (this.shape.halfWidth ?? 0) * 0.5, pit = (x: number, z: number) => this.physics.inPit(x, z, edge)
+      if (!pit(this.x, this.z)) {
+        if (pit(this.x + want.x, this.z)) want.x = this.vx = 0
+        if (pit(this.x + want.x, this.z + want.z)) want.z = this.vz = 0
+      }
+    }
     const kcc = this.physics.botController
     kcc.computeColliderMovement(this.torso, want, undefined, GROUP.enemyMoves)
     kcc.computedMovement(moved)

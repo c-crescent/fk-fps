@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
+import type { Pit } from '../content/range'
 import type { Room } from '../content/rooms'
 
 export const STEP_HZ = 120
@@ -27,6 +28,9 @@ export class Physics {
 
   /** Inner faces of the current room's walls. */
   walls: Room['walls'] = { x: 0, z: 0 }
+  pits: readonly Pit[] = []
+  /** Whether a point is over a hole in the floor, or within `grow` metres of one. */
+  inPit(x: number, z: number, grow = 0): boolean { return this.pits.some((p) => Math.abs(x - p.x) < p.w / 2 + grow && Math.abs(z - p.z) < p.d / 2 + grow) }
   private fixed: RAPIER.Collider[] = []
 
   constructor(room: Room) {
@@ -37,7 +41,7 @@ export class Physics {
   /** Replaces the room. Rays see the new one after the next step(). */
   enter(room: Room): void {
     for (const c of this.fixed) this.world.removeCollider(c, false)
-    this.fixed = []; this.walls = room.walls
+    this.fixed = []; this.walls = room.walls; this.pits = room.pits ?? []
     for (const b of room.boxes) {
       if (b.only === 'visible') continue
       const d = RAPIER.ColliderDesc.cuboid(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2).setTranslation(...b.at)

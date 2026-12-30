@@ -18,9 +18,9 @@ const count = (w: World, type: string) => w.events.items.slice(0, w.events.count
 const SPOTS: [number, number, number][][] = [
   [[0, 0, 20], [-19, 3, -10], [19, 3, -12], [9, 0, -18]],
   [[0, 0, 20], [0, 3, 3], [-6, 3, -3], [23, 0, 0], [-22, 0, -21], [0, 0, -20]],
-  [[0, 0, 25], [-18, 3, 0], [18, 3, 10], [0, 3, 7], [0, 3, -7], [0, 0, 0], [0, 0, 7], [19, 0, -27]],
+  [[0, 0, 25], [-18, 3, 0], [18, 3, 10], [0, 3, 7], [0, 3, -7], [7, 0, 0], [0, 0, 7], [19, 0, -27]],
 ]
-const inside = (w: World, a: { x: number; y: number; z: number }) => a.y > -0.1 && a.y < 11 && Math.abs(a.x) < ROOMS[w.room]!.walls.x && Math.abs(a.z) < ROOMS[w.room]!.walls.z
+const inside = (w: World, a: { x: number; y: number; z: number }) => a.y > (w.room === 2 ? -4 : -0.1) && a.y < 11 && Math.abs(a.x) < ROOMS[w.room]!.walls.x && Math.abs(a.z) < ROOMS[w.room]!.walls.z
 
 describe.each([0, 1, 2])('room %i', (room) => {
   it('connects every spawn point to every part of it, for small and big machines', () => {
@@ -112,5 +112,48 @@ describe('a run', () => {
     const w = new World({ ...DEFAULT_TUNING }, { seed: 11, fight: true, upgrades: true, wave: 9 }); w.player.hp = 1
     run(w, 90, {}, () => { for (const m of w.fight!.machines) if (m.alive) m.damage(1e6); w.player.hp = 1; return count(w, 'waveClear') > 0 })
     w.fight!.bolts.fire(w.player.x, 1, w.player.z - 6, w.player, w.tuning, w.events); run(w, 2); expect(w.deadFor).toBe(-1); expect(w.wonFor).toBeGreaterThan(0)
+  })
+})
+
+describe('hazards', () => {
+  const at = (room: number, x: number, y: number, z: number, tuning = {}, extra = {}) => { const w = new World({ ...DEFAULT_TUNING, ...tuning }, { seed: 5, fight: true, room, ...extra }); w.fight!.nextIn(1e9); w.player.teleport(x, y + 0.05, z); return w }
+  const tile = (w: World, i = 0) => w.hazards.tiles[i]!
+  it('room 1 has none; every tile lies on level floor that machines can reach', () => {
+    expect(ROOMS[0]!.tiles ?? []).toEqual([]); expect(ROOMS[0]!.pits ?? []).toEqual([])
+    for (const room of [1, 2]) for (const t of ROOMS[room]!.tiles!) { const w = at(room, ...ROOMS[room]!.spawn)
+      for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) expect(1 - w.physics.wallDistance(t.at[0] + sx * t.size[0] * 0.49, t.at[1] + 1, t.at[2] + sz * t.size[1] * 0.49, 0, -1, 0, 5), `${t.at}`).toBeCloseTo(0, 2)
+      expect(pathsOf(room).nav.nodeAt(...t.at)).toBeGreaterThanOrEqual(0); expect(Math.hypot(t.at[0] - ROOMS[room]!.spawn[0], t.at[2] - ROOMS[room]!.spawn[2])).toBeGreaterThan(3.5) }
+  })
+  it('a tile warns for 0.8 s, hits once, then rests', () => {
+    const w = at(1, -11.5, 0, 0); const armed = run(w, 1, {}, () => tile(w).state === 'armed'); expect(armed).toBeLessThan(0.3); expect(w.player.hp).toBe(100)
+    const wait = run(w, 2, {}, () => w.player.hp < 100); expect(wait).toBeCloseTo(0.8, 1); expect(w.player.hp).toBe(85); run(w, 2); expect(w.player.hp).toBe(85); expect(count(w, 'shock')).toBe(1); run(w, 2.5); expect(w.player.hp).toBe(70)
+  })
+  it.each([['walking off', { forward: 1 }, 0], ['a normal jump at the right time', {}, 0.72]] as const)('%s avoids it', (_n, cmd, jump) => {
+    const w = at(1, -11.5, 0, 0); run(w, 1, {}, () => tile(w).state === 'armed'); if (jump) { run(w, jump); run(w, 0.55, { jump: true }) } else run(w, 1.5, cmd); expect(count(w, 'shock')).toBe(1); expect(w.player.hp).toBe(100)
+  })
+  it('running straight across never hurts, and machines alone never set it off', () => {
+    const w = at(1, -11.5, 0, 6); run(w, 2.5, { forward: 1 }); expect(count(w, 'shock')).toBe(1); expect(w.player.hp).toBe(100)
+    const m = at(1, 0, 0, 20); m.fight!.scrappers[0]!.spawn(-11.5, 0, 0, m.tuning); run(m, 0.6); expect(tile(m).state).toBe('idle')
+  })
+  it('machines on it are hit too, and count as your kills', () => {
+    const w = at(1, -11.5, 0, 0, { health: 1000, scrapperSpeed: 0 }), s = w.fight!.scrappers[0]!; run(w, 0.2); s.spawn(-12.8, 0, 1, w.tuning); s.step = () => {}; run(w, 1.5); expect(s.alive).toBe(false); expect(w.stats.kills).toBe(1)
+  })
+  it('the pit costs 25 health and puts you back beside it, without recharging anything', () => {
+    const w = at(2, 0, 0, 6.5); run(w, 0.2); w.special.stock = 0; w.player.moves.stock = 0; w.player.dashJumpCooldown = 99; run(w, 0.5, { forward: 1 }); run(w, 3, {}, () => w.player.hp < 100)
+    expect(w.player.hp).toBe(75); expect(w.player.moves.stock).toBe(0); expect(w.physics.inPit(w.player.x, w.player.z)).toBe(false); run(w, 0.3); expect(w.player.grounded).toBe(true); expect(Math.abs(w.player.z)).toBeLessThan(7); run(w, 2); expect(w.player.hp).toBe(75); expect(count(w, 'fell')).toBe(1)
+  })
+  it('a last fall is a normal death, and a Dash Jump clears the pit', () => {
+    const w = at(2, 0, 0, 6.5); w.player.hp = 10; run(w, 0.5, { forward: 1 }); run(w, 2); expect(w.deadFor).toBeGreaterThan(0)
+    const j = at(2, 0, 0, 7, {}, { movement: ['dashJump'] }); run(j, 0.2); run(j, 0.08, { movement: true }); run(j, 1.2, { jump: true }); expect(j.player.z).toBeLessThan(-4.5); expect(count(j, 'fell')).toBe(0)
+  })
+  it('machines walk around the pit; only a knock or a lunge takes a small one down', () => {
+    const w = at(2, 0, 0, 6.8, { health: 1e6, scrapperDamage: 0 }), f = w.fight!; [f.gunners[0]!, f.gunners[1]!, f.rams[0]!, f.stompers[0]!].forEach((m, i) => m.spawn(-9 + i * 6, 0, -13, w.tuning)); run(w, 30); expect(f.machines.filter((m) => m.alive).length).toBe(4)
+    const k = at(2, 0, 0, 20), s = k.fight!.gunners[0]!; s.spawn(0, 0, 5.2, k.tuning); s.shove(0, -14, 0.4); run(k, 2); expect(s.alive).toBe(false); expect(k.stats.kills).toBe(1)
+  })
+  it('a mortar shells the edge, not the void, when you are over the pit', () => {
+    const w = at(2, 0, 0, 9); w.fight!.shells.fire(0, 3, 20, { x: 1, y: 1, z: 3, vx: 0, vz: 0 }, 0, w.tuning); const s = w.fight!.shells.items[0]!; expect(s.y).toBeCloseTo(0, 1); expect(w.physics.inPit(s.x, s.z)).toBe(false)
+  })
+  it('Hover carries you over the pit', () => {
+    const w = at(2, 0, 0, 8, {}, { movement: ['jetPack', 'jetHover'] }); run(w, 0.2); run(w, 1, { movement: true, movementHeld: true }); run(w, 2.6, { movementHeld: true, forward: 1 }); expect(count(w, 'fell')).toBe(0); expect(w.player.z).toBeLessThan(-4.5)
   })
 })

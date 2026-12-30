@@ -205,6 +205,9 @@ async function start(): Promise<void> {
         case 'heal': sound.play('heal', 0.35); hud.heal(); break
         case 'death': sound.play('death', 0.8, 0, 0); break
         case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(`Wave ${e.value}`); break
+        case 'arm': sound.play('arm', 0.35 + near * 0.35, 0, 0); break
+        case 'shock': sound.play('zap', 0.3 + near * 0.6, pan * 0.6); break
+        case 'fell': sound.play('leap', 0.7, 0, 0.02); break
         case 'room': sound.play('wave', 0.5, 0, 0); hud.arrive(e.value); input.yaw = input.pitch = 0; break
         case 'won': sound.play('revive', 0.8, 0, 0); break
         case 'stick': sound.play('smack', 0.35 * near + 0.1, pan); break

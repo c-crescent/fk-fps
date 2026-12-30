@@ -33,6 +33,13 @@ export class Shells {
     let x = Math.max(-mx, Math.min(mx, p.x + p.vx * k)), z = Math.max(-mz, Math.min(mz, p.z + p.vz * k)), y = this.floor(x, from, z)
     // Ahead is inside something solid: aim at the player instead
     if (y > from - 0.05) { x = p.x; z = p.z; y = this.floor(x, from, z) }
+    // Over a pit there is no floor to mark: land on its nearest edge
+    const pit = this.physics.pits.find((q) => y < -1 && Math.abs(x - q.x) <= q.w / 2 && Math.abs(z - q.z) <= q.d / 2)
+    if (pit) {
+      const ex = pit.w / 2 + 0.8 - Math.abs(x - pit.x), ez = pit.d / 2 + 0.8 - Math.abs(z - pit.z)
+      if (ex < ez) x += ex * (x < pit.x ? -1 : 1); else z += ez * (z < pit.z ? -1 : 1)
+      y = this.floor(x, 1, z)
+    }
     const slope = this.physics.slopeAt(x, y, z)
     Object.assign(s, { on: true, x, y, z, slopeX: slope.x, slopeZ: slope.z, sx, sy, sz, t: 0, time: t.shellTime, radius: t.shellRadius, whistled: false })
   }

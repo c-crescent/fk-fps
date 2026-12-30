@@ -67,6 +67,12 @@ export class Player {
     this.body.setTranslation(this.want, true)
     this.body.setNextKinematicTranslation(this.want)
   }
+  /** Back on solid ground after a fall. Unlike teleport(), nothing recharges. */
+  putBack(x: number, y: number, z: number): void {
+    this.x = this.px = x; this.y = this.py = y; this.z = this.pz = z
+    this.vx = this.vy = this.vz = 0
+    this.moves.halt(); this.place(x, y, z)
+  }
   /** Puts the player somewhere on the next step, without ordinary movement. */
   place(x: number, y: number, z: number): void {
     this.x = x; this.y = y; this.z = z; this.grounded = false

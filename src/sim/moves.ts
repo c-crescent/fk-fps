@@ -46,6 +46,8 @@ export class Moves {
     this.trail.length = 0
   }
 
+  /** Ends whatever is going on, without giving anything back. */
+  halt(): void { this.p.dashTimer = this.returnFor = this.flight = 0; this.climbing = this.returning = this.thrusting = false; this.trail.length = 0 }
   private has(id: string): boolean { return this.nodes.has(id) }
   get most(): number { return this.has('leapCharge') || this.has('farCharge') ? 2 : 1 }
   private get jet(): boolean { return this.has('jetPack') }
@@ -232,7 +234,7 @@ export class Moves {
     if (!this.timed && (this.fuel = Math.max(0, this.fuel - dt / (t.jetFuel * (hover ? MOVES.hoverFuel : 1)))) === 0) this.dry = true
     // Rises to a ceiling, so nobody leaves the fight; Hover settles a few metres above whatever is below
     let climb = p.y > MOVES.ceiling ? 0 : t.jetClimb
-    if (hover) climb = Math.max(-2, Math.min(3.5, (MOVES.hoverHeight + 0.5 - this.physics.wallDistance(p.x, p.y + 0.5, p.z, 0, -1, 0, 20)) * 3))
+    if (hover) climb = Math.max(-2, Math.min(3.5, (MOVES.hoverHeight + 0.5 - Math.min(p.y + 0.5, this.physics.wallDistance(p.x, p.y + 0.5, p.z, 0, -1, 0, 20))) * 3))
     if (p.vy < climb) p.vy = Math.min(climb, p.vy + MOVES.thrust * dt); else p.vy = Math.max(climb, p.vy - t.gravity * dt)
     const top = t.jetSpeed * (hover ? MOVES.hoverSpeed : 1), v = Math.hypot(p.vx, p.vz)
     if (v > top) { const k = Math.max(top, v - 6 * dt) / v; p.vx *= k; p.vz *= k }

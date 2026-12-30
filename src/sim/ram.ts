@@ -49,6 +49,8 @@ export class Ram extends Machine {
     const s = Math.sin(yaw), c = Math.cos(yaw)
     let d = most
     for (const o of [0, -0.7, 0.7]) d = Math.min(d, ctx.physics.wallDistance(this.x + c * o, this.y + 0.8, this.z - s * o, s, 0, c, d))
+    // A pit ends the lane like a wall does
+    if (ctx.physics.pits.length) for (let q = 1; q < d; q += 0.25) if (ctx.physics.inPit(this.x + s * q, this.z + c * q, 0.4)) return q
     return d
   }
 
