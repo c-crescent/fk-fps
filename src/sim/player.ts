@@ -8,6 +8,14 @@ import { GROUP, type Physics } from './physics'
 export const PLAYER = { radius: 0.4, height: 1.8, eye: 1.62 }
 const COYOTE = 0.09, JUMP_BUFFER = 0.12, DASH_BUFFER = 0.2
 
+/** An upright box the player cannot walk into. */
+export interface Obstacle {
+  readonly blocks: boolean
+  readonly x: number; readonly y: number; readonly z: number; readonly yaw: number
+  readonly shape: { height: number; radius: number; halfWidth?: number; halfLength?: number }
+}
+const GAP = 0.03, MAX_PUSH = 0.16
+
 /** `x,y,z` is the feet position. */
 export class Player {
   x = 0; y = 0; z = 0
@@ -21,6 +29,8 @@ export class Player {
   hp: number
   /** Pushing through small machines right now. */
   crowded = false
+  /** Big machines, set by the fight. */
+  obstacles: readonly Obstacle[] = []
   /** Hides the sudden height change of stairs from the camera; decays to zero. */
   stepOffset = 0; prevStepOffset = 0
 
@@ -142,6 +152,31 @@ export class Player {
     if (after > cap) { this.vx *= cap / after; this.vz *= cap / after }
   }
 
+  /**
+   * Bends this step's movement so it ends outside a big machine. Done here rather than by the physics library, which
+   * refuses all movement once two moving bodies touch. Works from any starting point, so it can never hold the player.
+   */
+  private makeWay(o: Obstacle): void {
+    const { want } = this, foot = this.y + want.y
+    if (foot > o.y + o.shape.height || foot + PLAYER.height < o.y) return
+    const s = Math.sin(o.yaw), c = Math.cos(o.yaw), dx = this.x + want.x - o.x, dz = this.z + want.z - o.z
+    const side = dx * c - dz * s, along = dx * s + dz * c       // in the machine's own directions
+    const hw = o.shape.halfWidth ?? o.shape.radius, hl = o.shape.halfLength ?? o.shape.radius, reach = PLAYER.radius + GAP
+    const outS = Math.abs(side) - hw, outA = Math.abs(along) - hl
+    let nS = 0, nA = 0, push: number
+    if (outS > 0 || outA > 0) {
+      const eS = Math.max(0, outS), eA = Math.max(0, outA), d = Math.hypot(eS, eA)
+      push = reach - d
+      if (push <= 0) return
+      nS = (eS / d) * Math.sign(side); nA = (eA / d) * Math.sign(along)
+    } else if (outS > outA) { nS = side < 0 ? -1 : 1; push = reach - outS } else { nA = along < 0 ? -1 : 1; push = reach - outA }
+    push = Math.min(push, MAX_PUSH)
+    const nx = nS * c + nA * s, nz = nA * c - nS * s
+    want.x += nx * push; want.z += nz * push
+    const into = this.vx * nx + this.vz * nz
+    if (into < 0) { this.vx -= into * nx; this.vz -= into * nz }
+  }
+
   private move(t: Tuning, dt: number, events: EventQueue): void {
     const { want, moved } = this
     const wasGrounded = this.grounded, fallSpeed = -this.vy
@@ -149,8 +184,10 @@ export class Player {
     const kcc = this.physics.playerController
     // Pressing down into the floor makes the controller drop a step now and then; its ground snap already holds us down
     if (wasGrounded && this.vy <= 0) want.y = 0
+    for (const o of this.obstacles) if (o.blocks) this.makeWay(o)
     kcc.computeColliderMovement(this.collider, want, undefined, GROUP.playerMoves)
     kcc.computedMovement(moved)
+    moved.y = this.physics.keepAbove(this.x + moved.x, this.y, this.z + moved.z, moved.y)
 
     // Remove speed into walls we actually stopped against (steps we climbed do not count)
     for (let i = 0, n = kcc.numComputedCollisions(); i < n; i++) {

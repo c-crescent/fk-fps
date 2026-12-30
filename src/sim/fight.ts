@@ -8,6 +8,7 @@ import type { FightContext, Machine } from './machine'
 import { Nav } from './nav'
 import { DT, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
+import { Ram } from './ram'
 import type { Rng } from './rng'
 import { Scrapper } from './scrapper'
 import { Shocks } from './shocks'
@@ -20,6 +21,7 @@ export class Fight {
   readonly scrappers: Scrapper[]
   readonly gunners: Gunner[]
   readonly stompers: Stomper[]
+  readonly rams: Ram[]
   readonly machines: Machine[]
   readonly shocks = new Shocks()
   readonly bolts: Bolts
@@ -37,13 +39,16 @@ export class Fight {
   private navNode = -2
   private bigGap = 0
   private heavyGap = 0
+  private lastHeavy: MachineKind | null = null
   private readonly ctx: FightContext
 
   constructor(physics: Physics, private rng: Rng, t: Tuning, player: Player, events: EventQueue, hurt: FightContext['hurt']) {
     this.scrappers = Array.from({ length: 14 }, (_, i) => new Scrapper(physics, rng, i))
     this.gunners = Array.from({ length: 8 }, (_, i) => new Gunner(physics, rng, 14 + i))
     this.stompers = Array.from({ length: 3 }, (_, i) => new Stomper(physics, rng, 22 + i))
-    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers]
+    this.rams = Array.from({ length: 2 }, (_, i) => new Ram(physics, rng, 25 + i))
+    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers, ...this.rams]
+    player.obstacles = [...this.stompers, ...this.rams]
     this.bolts = new Bolts(physics)
     this.ctx = { tick: 0, t, nav: this.nav, bigNav: this.bigNav, physics, player, machines: this.machines, events, hurt,
       fire: (x, y, z) => this.bolts.fire(x, y, z, player, t, events),
@@ -66,7 +71,7 @@ export class Fight {
     }
 
     this.bigGap -= DT
-    if (this.bigGap <= 0 && this.stompers.some((s) => s.alive)) { this.bigNav.aim(p.x, p.y, p.z); this.bigGap = 0.25 }
+    if (this.bigGap <= 0 && this.machines.some((m) => m.alive && ROLES[m.kind] === 'heavy')) { this.bigNav.aim(p.x, p.y, p.z); this.bigGap = 0.25 }
 
     // Attacks take turns: a limited number at once, never two of a kind starting on the same beat
     this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT
@@ -74,15 +79,17 @@ export class Fight {
     for (const s of this.scrappers) if (s.attacking) melee++
     for (const g of this.gunners) if (g.attacking) shots++
     let heavies = 0
-    for (const s of this.stompers) if (s.attacking) heavies++
+    for (const m of this.machines) if (m.attacking && ROLES[m.kind] === 'heavy') heavies++
+    // Big kinds alternate: the kind that went last gives the other a moment to go first
+    const mixed = this.stompers.some((m) => m.alive) && this.rams.some((m) => m.alive)
     p.crowded = false
     for (const m of this.machines) {
       if (!m.alive) continue
       const role = ROLES[m.kind], was = m.attacking
-      m.step(DT, ctx, role === 'heavy' ? this.heavyGap <= 0 && heavies < 1
+      m.step(DT, ctx, role === 'heavy' ? heavies < 1 && this.heavyGap <= (mixed && m.kind === this.lastHeavy ? -2.5 : 0)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns : this.meleeGap <= 0 && melee < t.scrapperTurns)
       if (!was && m.attacking) {
-        if (role === 'heavy') { heavies++; this.heavyGap = t.stomperWindup + 0.9 }
+        if (role === 'heavy') { heavies++; this.lastHeavy = m.kind; this.heavyGap = (m.kind === 'ram' ? t.ramWindup : t.stomperWindup) + 0.9 }
         else if (role === 'ranged') { shots++; this.shotGap = t.gunnerGap } else { melee++; this.meleeGap = 0.22 }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
@@ -102,7 +109,7 @@ export class Fight {
     }
     this.spawnGap -= DT
     if (this.queue.length && this.spawnGap <= 0) {
-      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers }[this.queue[0]!]
+      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams }[this.queue[0]!]
       const free = pool.find((m) => !m.alive)
       if (free) {
         const at = this.spawnPoint(p)

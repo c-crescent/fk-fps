@@ -58,6 +58,15 @@ export const DEFAULT_TUNING = {
   shockRange: 17,
   shockDamage: 25,
 
+  ramHealth: 600,
+  ramSpeed: 5,
+  ramTurn: 130,
+  ramWindup: 1,
+  ramRest: 1.5,
+  rushSpeed: 22,
+  rushRange: 28,
+  rushDamage: 30,
+
   grenadeDamage: 120,
   grenadeRadius: 4.5,
   grenadeCooldown: 6,
@@ -139,6 +148,16 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'shockSpeed', label: 'Ring speed', min: 4, max: 40, step: 1, unit: 'm/s' },
     { key: 'shockRange', label: 'Ring range', min: 5, max: 40, step: 1, unit: 'm' },
     { key: 'shockDamage', label: 'Damage', min: 0, max: 100, step: 1 },
+  ] },
+  { title: 'Ram', fields: [
+    { key: 'ramHealth', label: 'Health', min: 100, max: 3000, step: 50 },
+    { key: 'ramSpeed', label: 'Drive speed', min: 1, max: 12, step: 0.5, unit: 'm/s' },
+    { key: 'ramTurn', label: 'Turning', min: 30, max: 360, step: 10, unit: '°/s' },
+    { key: 'ramWindup', label: 'Wind-up', min: 0.4, max: 2.5, step: 0.05, unit: 's' },
+    { key: 'ramRest', label: 'Rest between charges', min: 0, max: 8, step: 0.1, unit: 's' },
+    { key: 'rushSpeed', label: 'Charge speed', min: 8, max: 45, step: 1, unit: 'm/s' },
+    { key: 'rushRange', label: 'Charge range', min: 8, max: 50, step: 1, unit: 'm' },
+    { key: 'rushDamage', label: 'Damage', min: 0, max: 100, step: 1 },
   ] },
   { title: 'Grenade', fields: [
     { key: 'grenadeDamage', label: 'Damage', min: 10, max: 400, step: 10 },

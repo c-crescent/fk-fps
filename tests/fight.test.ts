@@ -268,7 +268,111 @@ describe('stomper', () => {
   })
 })
 
+/** One ram and no waves. */
+function bull(sx: number, sy: number, sz: number, px: number, py: number, pz: number, tuning = {}) {
+  const w = make(tuning); (w.fight as unknown as { pause: number }).pause = 1e9
+  w.player.teleport(px, py, pz)
+  const r = w.fight!.rams[0]!; r.spawn(sx, sy, sz, w.tuning)
+  return { w, r }
+}
+describe('ram', () => {
+  it('hits a player who stays put, after a full warning', () => {
+    const { w } = bull(0, 0, 6, 0, 0, 20); let rev = -1, i = 0
+    run(w, 8, {}, () => { i++; if (rev < 0 && count(w, 'rev')) rev = i; return w.player.hp < 100 })
+    expect(w.player.hp).toBe(70); expect((i - rev) / STEP_HZ).toBeGreaterThan(1.3)
+  })
+  it.each([2, 4, 8, 14, 22])('running sideways dodges it from %s m, even starting after it locks on', (far) => {
+    for (const right of [-1, 1]) {
+      let late = 0
+      for (let wait = 0; wait < 1; wait += 0.05) {
+        const { w, r } = bull(0, 0, 24 - far, 0, 0, 24, { ramRest: 99 }); let since = -1
+        run(w, 5, {}, (c) => { if (r.state === 'aim' && r.time > 1 - 0.3 && since < 0) since = 0; if (since >= 0) { c.right = since >= wait ? right : 0; since += 1 / STEP_HZ } return since > 2.5 })
+        expect(count(w, 'rush')).toBe(1)
+        if (w.player.hp === 100) late = wait; else break
+      }
+      if (right === 1) process.stdout.write(`ram from ${far} m: can wait ${late.toFixed(2)} s after it locks\n`)
+      expect(late).toBeGreaterThanOrEqual(0.05)
+    }
+  })
+  it('goes exactly where the lane said', () => {
+    const { w, r } = bull(3, 0, 4, 0, 0, 20); let yaw = 0, ox = 0, oz = 0, off = 0, seen = 0
+    run(w, 6, { right: 1 }, () => {
+      if (r.state === 'aim') { yaw = r.yaw; ox = r.x; oz = r.z }
+      if (r.state === 'rush') { seen++; expect(r.yaw).toBe(yaw); off = Math.max(off, Math.abs((r.x - ox) * Math.cos(yaw) - (r.z - oz) * Math.sin(yaw))) }
+    })
+    expect(seen).toBeGreaterThan(20); expect(off).toBeLessThan(0.1)
+  })
+  it('crashes into walls with its nose still inside the room, then recovers', () => {
+    const { w, r } = bull(0, 0, 12, 0, 0, 26, { rushDamage: 0 }); let nose = 0
+    run(w, 9, {}, () => { nose = Math.max(nose, Math.abs(r.z + Math.cos(r.yaw) * 1.3), Math.abs(r.x + Math.sin(r.yaw) * 1.3) + 4) })
+    expect(count(w, 'crash')).toBeGreaterThan(0); expect(nose).toBeLessThan(28.05); expect(count(w, 'rev')).toBeGreaterThan(1)
+  })
+  it('never charges at a player behind cover', () => {
+    const { w, r } = bull(0, 0, -9, 0, 0, -1.5)
+    run(w, 12, {}, () => { if (r.state === 'aim' && r.time < 0.01) expect(w.physics.sees(r.x, 0.8, r.z, w.player.x, 0.8, w.player.z)).toBe(true); return w.player.hp < 100 })
+    expect(w.player.hp).toBeLessThan(100)
+  })
+  it.each([['across the room', 0, 0, -12, 0, 0, 20], ['up the ramp', 0, 0, 14, -19, 3, -15], ['up the stairs', 0, 0, 14, 20, 3, -15], ['past the pillars', 14, 0, -9, -12, 0, 17], ['from a corner', -20, 0, -25, 20, 0, 25], ['down from a platform', -20, 3, -16, 0, 0, 20]])(
+    'gets to you: %s', (_n, sx, sy, sz, px, py, pz) => {
+      const { w } = bull(sx, sy, sz, px, py, pz)
+      expect(run(w, 26, {}, () => w.player.hp < 100)).toBeLessThan(25)
+    })
+  it('gets to a still player from anywhere to anywhere', () => {
+    const spots = [[-12, 17], [12, 6.5], [0, -1.5], [-22.5, 26.5], [23, 0], [-7, 4], [8.5, 17], [-10, 8.5]] as const, late: string[] = []; let slowest = 0
+    for (const [px, pz] of spots) for (const from of [[-20, 0, -25], [21, 0, 12], [0, 0, -12], [-12, 0, -4]] as const) {
+      const { w } = bull(from[0], from[1], from[2], px, 0, pz), took = run(w, 40, {}, () => w.player.hp < 100)
+      slowest = Math.max(slowest, took); if (took >= 40) late.push(`${from} to ${px},${pz}`)
+    }
+    process.stdout.write(`ram reaching a still player: slowest ${slowest.toFixed(1)} s\n`); expect(late).toEqual([])
+  }, 60000)
+  it('has its engine at the back only', () => {
+    const shot = (behind: boolean) => {
+      const { w, r } = bull(0, 0, 14, 0, 0, 20, { rushDamage: 0, ramWindup: 99 }); run(w, 1)
+      if (behind) w.player.teleport(0, 0, 8)
+      run(w, 1 / STEP_HZ); const hp = r.hp, gap = Math.abs(r.z - w.player.z) - (behind ? 1.7 : 1.3)
+      run(w, 1 / STEP_HZ, { fire: true, yaw: behind ? Math.PI : 0, pitch: Math.atan2(0.95 - 1.62, gap) }); return hp - r.hp
+    }
+    expect(shot(false)).toBe(20); expect(shot(true)).toBe(50)
+  })
+  it('never traps or drags a player who hugs it', () => {
+    for (const [forward, right] of [[1, 0.6], [1, 0], [1, -1]] as const) {
+      const { w, r } = bull(0, 0, 10, 0, 0, 20, { rushDamage: 0 })
+      run(w, 25, { forward, right }, (c) => { c.yaw = Math.atan2(w.player.x - r.x, w.player.z - r.z); expect(Math.abs(w.player.x)).toBeLessThan(24); expect(w.player.y).toBeGreaterThan(-0.1) })
+      const x = w.player.x, z = w.player.z; run(w, 1, {}, (c) => { c.yaw = Math.atan2(w.player.x - r.x, w.player.z - r.z); c.forward = -1; c.right = 0.5 })
+      expect(Math.hypot(w.player.x - x, w.player.z - z), `${forward},${right}`).toBeGreaterThan(2)
+    }
+  })
+  it('no big machine can hold a player, in 60 messy close encounters', () => {
+    const steer: [number, number][] = [[1, 0], [1, 0.3], [1, 0.6], [1, -1], [1, -0.3], [1, 1.5]]; let worst = 0
+    for (let k = 0; k < 60; k++) {
+      const rnd = (n: number) => { const v = Math.sin(k * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v) }
+      const w = make({ rushDamage: 0, shockDamage: 0 }, k + 1); (w.fight as unknown as { pause: number }).pause = 1e9
+      w.player.teleport(-8 + 16 * rnd(1), 0.05, 14 + 8 * rnd(2))
+      const m = k % 3 === 2 ? w.fight!.stompers[0]! : w.fight!.rams[0]!; m.spawn(-6 + 12 * rnd(3), 0, -1 + 8 * rnd(4), w.tuning); let still = 0
+      run(w, 12, {}, (c) => {
+        const p = w.player; still = Math.hypot(p.x - p.px, p.z - p.pz) * STEP_HZ < 0.3 ? still + 1 : 0
+        // Pushes at it until stopped for a moment, then tries to leave
+        const [f, r] = still > 40 ? ([[-1, 0.5], [-1, -0.5], [0, 1], [0, -1]] as const)[Math.floor(still / 40) % 4]! : steer[k % 6]!
+        c.forward = f; c.right = r; c.yaw = Math.atan2(p.x - m.x, p.z - m.z); worst = Math.max(worst, still)
+        expect(Math.abs(p.x)).toBeLessThan(24); expect(Math.abs(p.z)).toBeLessThan(28); expect(p.y).toBeGreaterThan(-0.1)
+      })
+    }
+    process.stdout.write(`close encounters: longest stop ${(worst / STEP_HZ).toFixed(2)} s\n`); expect(worst).toBeLessThan(130)
+  }, 60000)
+  it('cannot be stood on, and lets go of a player who lands on it', () => {
+    const { w, r } = bull(0, 0, 10, 0, 0, 24, { ramWindup: 99 }); run(w, 0.7); w.player.teleport(r.x, 3, r.z); run(w, 1.2)
+    expect(w.player.y).toBeLessThan(0.1); expect(Math.hypot(w.player.x - r.x, w.player.z - r.z)).toBeGreaterThan(1.1)
+  })
+  it('takes turns with the stomper', () => {
+    const w = make({ health: 1e6 }); (w.fight as unknown as { pause: number }).pause = 1e9
+    w.fight!.stompers[0]!.spawn(-8, 0, 8, w.tuning); w.fight!.rams.forEach((r, i) => r.spawn(4 + i * 6, 0, 4, w.tuning)); let most = 0
+    run(w, 25, {}, () => { most = Math.max(most, [...w.fight!.stompers, ...w.fight!.rams].filter((m) => m.attacking).length) })
+    expect(most).toBe(1); expect(count(w, 'stomp')).toBeGreaterThan(1); expect(count(w, 'rush')).toBeGreaterThan(1)
+  })
+})
+
 describe('waves', () => {
+  it('bring the first ram in wave 5', () => { expect(waveGroup(4).ram).toBe(0); expect(waveGroup(5).ram).toBe(1) })
   it('bring the first stomper in wave 3, with small machines around it', () => {
     expect(waveGroup(2).stomper).toBe(0); expect(waveGroup(3).stomper).toBe(1)
     const order = arrivalOrder(waveGroup(3)); expect(order[0]).not.toBe('stomper'); expect(order.at(-1)).not.toBe('stomper')

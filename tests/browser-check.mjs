@@ -98,6 +98,11 @@ try {
     await wait(() => __game.world.fight.stompers[0].state === 'raise'); await wait(() => __game.world.fight.shocks.items.some((s) => s.on))
     await get(() => { __game.tuning.health = 100; __game.world.player.hp = 100; __game.world.fight.stompers[0].damage(1e6) })
   })
+  await step('ram marks a lane, charges and stops', async () => {
+    await get(() => { const f = __game.world.fight; __game.tuning.health = __game.world.player.hp = 5000; f.rams[0].spawn(0, 0, 6, __game.tuning); __game.world.player.teleport(0, 0, 20) })
+    await wait(() => __game.world.fight.rams[0].state === 'aim'); await wait(() => ['crash', 'brake'].includes(__game.world.fight.rams[0].state))
+    await get(() => { __game.tuning.health = 100; __game.world.player.hp = 100; __game.world.fight.rams[0].damage(1e6) })
+  })
   await step('Esc pauses the fight', async () => {
     await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu'); await shot('6-paused')
     const a = await get(() => __game.world.tick); await page.waitForTimeout(400); assert.equal(await get(() => __game.world.tick), a)

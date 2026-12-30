@@ -10,7 +10,7 @@ import type { Rng } from './rng'
 const GRAVITY = 27
 export const THINK_EVERY = 10
 
-export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number; halfWidth?: number }
+export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number; halfWidth?: number; halfLength?: number }
 
 /** What a machine can see and use during a fight. */
 export interface FightContext {
@@ -54,6 +54,8 @@ export abstract class Machine {
   private grounded = false
   /** Rooted to the spot: only gravity moves it. */
   protected planted = false
+  /** Makes room for other big machines. */
+  protected loose = true
   /** Seconds spent pushing against something without getting anywhere. */
   protected blockedFor = 0
   private checkX = 0; private checkZ = 0; private checkTime = 0
@@ -75,6 +77,8 @@ export abstract class Machine {
   /** `mayAttack` is the director's permission to start an attack now. */
   abstract step(dt: number, ctx: FightContext, mayAttack: boolean): void
 
+  /** Whether the player has to walk around it. */
+  get blocks(): boolean { return this.alive && !!this.shape.halfWidth }
   /** Height of the body's centre, where aimed attacks should go. */
   get centerY(): number { return this.y + this.shape.height * 0.58 }
   private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on) }
@@ -138,7 +142,7 @@ export abstract class Machine {
   protected move(wx: number, wz: number, grip: number, dt: number, ctx: FightContext, crowd = true): void {
     const p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     // Big machines ignore small ones but never stand inside each other
-    if (!this.planted) {
+    if (!this.planted && this.loose) {
       for (const o of ctx.machines) {
         if (o === this || !o.alive || (!crowd && !o.shape.halfWidth)) continue
         const ox = this.x - o.x, oz = this.z - o.z, d2 = ox * ox + oz * oz, room = (this.shape.halfWidth ?? this.shape.radius) + (o.shape.halfWidth ?? o.shape.radius) + 0.3
@@ -148,7 +152,7 @@ export abstract class Machine {
       }
     }
     const touch = PLAYER.radius + this.shape.radius + 0.06
-    if (dist < touch && dy > -1.7 && dy < this.shape.height) {
+    if (!this.shape.halfWidth && dist < touch && dy > -1.7 && dy < this.shape.height) {
       const push = (touch - dist) * 40
       wx = -(dx / dist) * push; wz = -(dz / dist) * push; grip = 60
     }
@@ -161,6 +165,7 @@ export abstract class Machine {
     const kcc = this.physics.botController
     kcc.computeColliderMovement(this.torso, want, undefined, GROUP.enemyMoves)
     kcc.computedMovement(moved)
+    moved.y = this.physics.keepAbove(this.x + moved.x, this.y, this.z + moved.z, moved.y)
     this.grounded = this.vy <= 0 && kcc.computedGrounded()
     if (this.grounded) this.vy = 0
     else if (this.vy > 0 && moved.y < want.y * 0.5) this.vy = 0
@@ -169,6 +174,13 @@ export abstract class Machine {
     this.stride += went
     this.blockedFor = went < 0.4 * Math.hypot(wx, wz) * dt ? this.blockedFor + dt : 0
     this.sync(false)
+  }
+
+  /** How deep the player would be inside this machine's box at a given place and heading; 0 when clear. */
+  protected overlap(p: Player, x: number, z: number, yaw: number): number {
+    if (p.y > this.y + this.shape.height || p.y + PLAYER.height < this.y) return 0
+    const dx = p.x - x, dz = p.z - z, s = Math.sin(yaw), c = Math.cos(yaw), room = PLAYER.radius + 0.03, halfLength = this.shape.halfLength ?? this.shape.radius
+    return Math.max(0, Math.min((this.shape.halfWidth ?? this.shape.radius) + room - Math.abs(dx * c - dz * s), halfLength + room - Math.abs(dx * s + dz * c)))
   }
 
   protected face(angle: number, dt: number, rate = 12): void {

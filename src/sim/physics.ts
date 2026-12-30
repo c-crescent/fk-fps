@@ -8,8 +8,8 @@ export const DT = 1 / STEP_HZ
 export const GROUP = {
   player: (2 << 16) | 0xffff,
   enemy: (4 << 16) | 0xffff,
-  heavy: (8 << 16) | 0xffff,                    // big machines: solid to the player
-  playerMoves: (2 << 16) | (0xffff & ~4),        // small machines slow you down but never trap you
+  heavy: (8 << 16) | 0xffff,                    // big machines: they push the player out, see Player.makeWay
+  playerMoves: (2 << 16) | (0xffff & ~(8 | 4)),  // machines slow you down or push you aside but never trap you
   enemyMoves: (4 << 16) | (0xffff & ~(8 | 4 | 2)),
   wallsOnly: (0xffff << 16) | (0xffff & ~(8 | 4 | 2)),
   notPlayer: (0xffff << 16) | (0xffff & ~2),
@@ -76,6 +76,12 @@ export class Physics {
     const { origin: o, dir: d } = this.ray
     o.x = ox; o.y = oy; o.z = oz; d.x = dx; d.y = dy; d.z = dz
     return this.world.castRay(this.ray, max, true, undefined, GROUP.wallsOnly)?.timeOfImpact ?? max
+  }
+  /** Undoes the character controller's rare habit of snapping feet slightly into the floor. Returns the corrected fall. */
+  keepAbove(x: number, y: number, z: number, fall: number): number {
+    if (fall > -0.01) return fall
+    const floor = y + 0.9 - this.wallDistance(x, y + 0.9, z, 0, -1, 0, 1.5)
+    return floor > y - 0.6 && y + fall < floor + 0.01 ? Math.min(0, floor + 0.02 - y) : fall
   }
   sees(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
     const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz) || 1

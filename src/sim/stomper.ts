@@ -1,10 +1,10 @@
 import type { Tuning } from '../content/tuning'
 import { Machine, type FightContext, type Shape } from './machine'
 import { GROUP, type Physics } from './physics'
-import { PLAYER, type Player } from './player'
+import type { Player } from './player'
 import type { Rng } from './rng'
 
-const SHAPE: Shape = { radius: 0.95, height: 2.5, headY: 1.5, headRadius: 0.38, headForward: 0.9, halfWidth: 1.45 }
+const SHAPE: Shape = { radius: 0.95, height: 2.5, headY: 1.5, headRadius: 0.38, headForward: 0.9, halfWidth: 1.45, halfLength: 0.95 }
 /** The wide body: middle height, half height and half depth. */
 const HULL = { y: 1.3, h: 0.95, d: 0.75 }
 /** Where the two front feet come down, ahead of the middle. */
@@ -30,7 +30,7 @@ export class Stomper extends Machine {
   /** Radians the body leans back; negative while the front is dipped after a slam. */
   tilt = 0; ptilt = 0
 
-  constructor(physics: Physics, rng: Rng, index: number) { 
+  constructor(physics: Physics, rng: Rng, index: number) {
     super(physics, rng, index, SHAPE)
     this.hull = physics.addBox(this.body, SHAPE.halfWidth!, HULL.h, HULL.d, GROUP.heavy)
     this.hull.setEnabled(false)
@@ -82,6 +82,7 @@ export class Stomper extends Machine {
     }
     // Up on two legs it cannot step or turn: rooted until it has recovered
     this.planted = this.state === 'raise' || this.state === 'recover'
+    if (this.overlap(p, this.x + wx * dt, this.z + wz * dt, this.yaw) > this.overlap(p, this.x, this.z, this.yaw)) wx = wz = 0
     this.move(wx, wz, 7, dt, ctx, false)
     this.lean(t.stomperWindup, dt)
     if (turn > 0) this.turn(Math.hypot(wx, wz) > 0.1 && dist > 14 ? Math.atan2(wx, wz) : Math.atan2(dx, dz), dt, turn, p)
@@ -89,11 +90,9 @@ export class Stomper extends Machine {
 
   /** Turns, unless that would swing the wide body into the player. */
   private turn(angle: number, dt: number, rate: number, p: Player): void {
-    const before = this.yaw
+    const before = this.yaw, was = this.overlap(p, this.x, this.z, before)
     this.face(angle, dt, rate)
-    if (Math.abs(p.y - this.y) > SHAPE.height) return
-    const dx = p.x - this.x, dz = p.z - this.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), room = PLAYER.radius + 0.03
-    if (Math.abs(dx * c - dz * s) < SHAPE.halfWidth! + room && Math.abs(dx * s + dz * c) < HULL.d + room) this.yaw = before
+    if (this.overlap(p, this.x, this.z, this.yaw) > was) this.yaw = before
   }
 
   /** Up fast, hang in the air, then down in the last instant. */

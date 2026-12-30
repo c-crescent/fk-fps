@@ -40,7 +40,7 @@ Upgrades improve a slot or swap it for a variant in the same family. A slot hold
 | Scrapper | Melee | Buffer and pressure | Small wind-up, then a short melee lunge. Easy to kite | Head |
 | Gunner | Ranged | Towers over the crowd; makes you strafe | Winds up, then fires a fast but dodgeable projectile | Head |
 | Stomper | Heavy | Makes you jump | Rears up on its hind legs, then slams down and sends a ring along the floor that a normal jump clears | Core on the front |
-| Ram | Heavy | Makes you sidestep | Straight charge | Engine on the back |
+| Ram | Heavy | Makes you sidestep | Marks a lane on the floor, locks its heading, then charges straight down it. Crashes into walls | Engine on the back |
 | Mortar | Heavy | Makes you relocate | Shells marked floor | Ammo drum on top |
 
 ## Stages
