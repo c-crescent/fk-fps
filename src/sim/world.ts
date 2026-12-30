@@ -6,7 +6,7 @@ import type { Tuning } from '../content/tuning'
 import { REAP } from '../content/reaver'
 import { UTILITY } from '../content/upgrades'
 import { Build, type Card } from './build'
-import type { Command } from './command'
+import { newCommand, type Command } from './command'
 import { EventQueue } from './events'
 import { Fight } from './fight'
 import { Hazards } from './hazards'
@@ -23,6 +23,7 @@ import { Shotgun } from './shotgun'
 import { Rifle, type Foe } from './rifle'
 import { Grenade } from './special'
 import { Target } from './targets'
+import { PULL_DOWN } from './traps'
 import { Weapon } from './weapon'
 
 export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Random cards already taken, for a start further on. */ cards?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
@@ -89,7 +90,7 @@ export class World {
     if (options.fight) {
       this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt, wave, this.room)
       for (const s of this.fight.machines) this.register(s)
-      this.fight.boom = this.boom
+      this.fight.boom = this.boom; this.fight.zap = this.zap
       this.fight.bolts.strike = (m, x, y, z, vx, vz) => {
         const l = Math.hypot(vx, vz) || 1
         this.events.push('hitTarget', x, y, z, -vx / l, 0, -vz / l, RETURN_DAMAGE)
@@ -147,6 +148,12 @@ export class World {
       player.px = player.x; player.py = player.y; player.pz = player.z; player.prevStepOffset = player.stepOffset
       weapon.step(false, false, tuning, DT, this.events, true)
       return
+    }
+    if (player.stunFor > 0) {
+      // Only looking around still works, and nobody hangs in the air
+      cmd = { ...newCommand(), yaw: cmd.yaw, pitch: cmd.pitch }
+      player.stunFor = Math.max(0, player.stunFor - DT); player.vx = player.vz = 0
+      if (!player.grounded) player.vy = Math.min(player.vy, -PULL_DOWN)
     }
     player.step(cmd, tuning, DT, this.events)
     this.roll.step(DT, tuning)
@@ -285,6 +292,16 @@ export class World {
       this.events.push('revive', p.x, p.y + 1, p.z)
     }
     if (p.hp <= 0) { this.deadFor = 0; this.events.push('death', p.x, p.y, p.z) }
+  }
+
+  /** Caught by a shock trap: hurt, held for a moment, and pulled out of the air. */
+  private readonly zap = (x: number, z: number): boolean => {
+    const p = this.player
+    if (this.deadFor >= 0 || this.safeFor > 0 || p.moves.safe) return false
+    this.hurt(this.tuning.trapDamage, x, z)
+    p.moves.halt(); p.jumpBuffer = 0; p.stunFor = this.tuning.trapStun
+    this.events.push('zapped', p.x, p.y + 1, p.z)
+    return true
   }
 
   /** Explosion: full damage at the centre, half at the edge, stopped by walls. */

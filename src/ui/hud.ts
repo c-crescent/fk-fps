@@ -20,7 +20,7 @@ export class Hud {
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
   private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), room: $('room'), wave: $('wave'), fade: $('fade'), deadTitle: $('dead-title'), left: $('left'), dead: $('dead'), deadText: $('dead-text'), goOn: $('go-on') }
   private readonly scopeBox = $('scope'); private readonly chargeBar = this.scopeBox.querySelector('div')!; private scope = 0; private charge = -1
-  private readonly bossBox = $('boss'); private readonly bossName = this.bossBox.querySelector('span')!; private readonly bossFill = this.bossBox.querySelector('b')!; private boss = -2
+  private readonly bossBox = $('boss'); private readonly bossName = this.bossBox.querySelector('span')!; private readonly bossFills = [...this.bossBox.querySelectorAll('b')]; private boss = -2; private boss2 = -2
   private readonly arrows = Array.from({ length: 10 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
   private nextArrow = 0
   private hp = -1; private red = 0; private redShown = -1; private bannerTime = 0; private bannerShown = -1; private healTime = 0
@@ -90,8 +90,9 @@ export class Hud {
     if (!f) return
     this.updatePerks(world)
     b.hud.classList.toggle('boss', world.room >= BOSS_ROOM)
-    const boss = f.boss ? Math.ceil((f.boss.hp / f.boss.maxHp) * 200) / 200 : -1
-    if (boss !== this.boss) { this.boss = boss; this.bossBox.hidden = boss < 0; if (boss >= 0) this.text(this.bossName, ROOMS[world.room]!.name ?? ''); this.bossFill.style.transform = `scaleX(${Math.max(0, boss)})` }
+    const share = (b: { hp: number; maxHp: number } | undefined) => b && f.boss ? Math.max(0, Math.ceil((b.hp / b.maxHp) * 200) / 200) : -1, boss = share(f.bosses[0]), boss2 = share(f.bosses[1])
+    if (boss !== this.boss) { this.boss = boss; this.bossBox.hidden = boss < 0; if (boss >= 0) this.text(this.bossName, ROOMS[world.room]!.name ?? ''); this.bossFills[0]!.style.transform = `scaleX(${Math.max(0, boss)})` }
+    if (boss2 !== this.boss2) { this.boss2 = boss2; this.bossFills[1]!.parentElement!.hidden = boss2 < 0; this.bossBox.classList.toggle('two', boss2 >= 0); this.bossFills[1]!.style.transform = `scaleX(${Math.max(0, boss2)})` }
     if (f.boss) this.bossBox.classList.toggle('charged', f.boss.charged)
     if ($('reloadzone').hidden === world.weapon.timed) $('reloadzone').hidden = !world.weapon.timed
     this.fade = Math.max(0, this.fade - dt * 1.8)

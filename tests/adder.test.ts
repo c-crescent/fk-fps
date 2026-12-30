@@ -15,12 +15,14 @@ function run(w: World, seconds: number, cmd: Partial<Command> = {}, each?: (c: C
   return seconds
 }
 const count = (w: World, type: string) => w.events.items.slice(0, w.events.count).filter((e) => e.type === type).length
-/** Only the Adder, no helpers. */
+/** Only the Adder: no helpers, no shock traps. */
 function duel(x = 0, z = 0, tuning = {}, seed = 3): { w: World; a: Adder } {
-  const w = new World({ ...DEFAULT_TUNING, health: 1e6, ...tuning }, { seed, fight: true, room: DEN }), a = w.fight!.adders[0]!
+  const w = new World({ ...DEFAULT_TUNING, health: 1e6, trapEvery: 1e9, ...tuning }, { seed, fight: true, room: DEN }), a = w.fight!.adders[0]!
   w.fight!.nextIn(1e9); w.player.teleport(x, 0.05, z); a.spawn(0, 0, z > 0 ? -18 : 18, w.tuning)
   return { w, a }
 }
+/** Both halves, or the whole snake. */
+const alive = (w: World) => w.fight!.adders.filter((a) => a.alive)
 const lost = (w: World) => w.tuning.health - w.player.hp
 const until = (w: World, a: Adder, state: ChainState, seconds = 60): Chain => { let c: Chain | undefined; const t = run(w, seconds, {}, () => !!(c = a.chains.find((q) => q.state === state && q.time >= 0))); expect(t, `never reached ${state}`).toBeLessThan(seconds); w.player.hp = w.tuning.health; return c! }
 const SPOTS: [number, number][] = [[0, 0], [0, 20], [8, 10.2], [-10.3, 8], [23, 23], [-23, 0], [8, 0], [-8, -10.3]]
@@ -28,14 +30,14 @@ const SPOTS: [number, number][] = [[0, 0], [0, 20], [8, 10.2], [-10.3, 8], [23, 
 describe('Adder: body', () => {
   it.each(SPOTS)('player at %d, %d: keeps attacking and stays in one piece, clear of walls and pillars', (x, z) => {
     for (const hp of [FULL, FULL * 0.2]) {
-      const { w, a } = duel(x, z); a.hp = hp; let attacks = 0, was = false, idle = 0, longest = 0, near = 99, gap = 0; const seen = new Set<string>()
+      const { w, a } = duel(x, z); a.hp = hp; let attacks = 0, was = false, idle = 0, longest = 0, near = 99, gap = 0; const seen = new Set<string>(), any = () => alive(w).some((q) => q.attacking)
       run(w, 40, {}, () => {
-        if (a.attacking && !was) attacks++; was = a.attacking; if (a.rising <= 0) idle = was ? 0 : idle + 1; longest = Math.max(longest, idle)
-        for (const c of a.chains) { seen.add(c.state); c.segs.forEach((s, i) => { if (i) gap = Math.max(gap, Math.abs(Math.hypot(s.x - c.segs[i - 1]!.x, s.z - c.segs[i - 1]!.z) - 2)) }) }
-        for (const s of a.segments) { if (Math.abs(s.x) > 22.7 || Math.abs(s.z) > 22.7 || !Number.isFinite(s.x)) throw new Error('left the arena'); for (const b of w.physics.towers) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(s.x - b.x) - b.hx), Math.max(0, Math.abs(s.z - b.z) - b.hz))) }
+        if (any() && !was) attacks++; was = any(); if (a.rising <= 0) idle = was ? 0 : idle + 1; longest = Math.max(longest, idle)
+        for (const c of alive(w).flatMap((q) => q.chains)) { seen.add(c.state); c.segs.forEach((s, i) => { if (i) gap = Math.max(gap, Math.abs(Math.hypot(s.x - c.segs[i - 1]!.x, s.z - c.segs[i - 1]!.z) - 2)) }) }
+        for (const s of alive(w).flatMap((q) => q.chains[0]!.segs)) { if (Math.abs(s.x) > 22.7 || Math.abs(s.z) > 22.7 || !Number.isFinite(s.x)) throw new Error('left the arena'); for (const b of w.physics.towers) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(s.x - b.x) - b.hx), Math.max(0, Math.abs(s.z - b.z) - b.hz))) }
       })
       process.stdout.write(`adder ${hp < FULL ? 'halves' : 'whole'} vs ${x},${z}: ${attacks} attacks, longest pause ${(longest / 120).toFixed(1)} s, gap off by ${gap.toFixed(2)}, pillars ${near.toFixed(2)} m, ${lost(w).toFixed(0)} damage in 40 s standing still, ${[...seen]}\n`)
-      expect(attacks).toBeGreaterThan(8); expect(longest / 120).toBeLessThan(8); expect(near).toBeGreaterThan(0.8); expect(gap, "neighbours 2 m apart, closer only in the tightest turns").toBeLessThan(1.15); expect(a.chains.length).toBe(hp < FULL ? 2 : 1)
+      expect(attacks).toBeGreaterThan(7); expect(longest / 120).toBeLessThan(8); expect(near).toBeGreaterThan(0.8); expect(gap, "neighbours 2 m apart, closer only in the tightest turns").toBeLessThan(1.15); expect(alive(w).length).toBe(hp < FULL ? 2 : 1)
     }
   }, 60000)
   it('stuns and launches do nothing to it, and a Protected roll goes through its bite', () => {
@@ -110,32 +112,86 @@ describe('Adder: attacks', () => {
 })
 
 describe('Adder: split', () => {
-  it('at 30% health it becomes two snakes of four that share the rest', () => {
-    const { w, a } = duel(0, 0); run(w, 5); a.hp = FULL * (SPLIT_AT + 0.01); run(w, 6); expect(a.chains.length).toBe(1); a.hp = FULL * (SPLIT_AT - 0.01); run(w, 15, {}, () => a.chains.length === 2); expect(a.chains.map((c) => c.segs.map((s) => s.index))).toEqual([[0, 1, 2, 3], [4, 5, 6, 7]]); expect(count(w, 'split')).toBe(1); expect(a.charged).toBe(true)
-    const from = { ...a.segments[4]! }; run(w, 0.02); expect(Math.hypot(a.segments[4]!.x - from.x, a.segments[4]!.z - from.z)).toBeLessThan(0.5)
+  const halves = (x = 0, z = 0) => { const { w, a } = duel(x, z); run(w, 5); a.hp = FULL * (SPLIT_AT - 0.01); run(w, 0.05); return { w, a, b: w.fight!.adders[1]! } }
+  it('at 30% health it becomes two snakes of four at once, each with its own half of the rest', () => {
+    const { w, a } = duel(0, 0); run(w, 5); a.hp = FULL * (SPLIT_AT + 0.01); run(w, 3); expect(alive(w)).toEqual([a])
+    const was = a.segments.map((s) => [s.x, s.z] as const); a.hp = FULL * (SPLIT_AT - 0.01); run(w, 0.02); const b = w.fight!.adders[1]!
+    expect(alive(w)).toEqual([a, b]); expect(count(w, 'split')).toBe(1); expect(a.charged && b.charged).toBe(true)
+    for (const q of [a, b]) { expect(q.chains[0]!.segs.length).toBe(4); expect(q.hp).toBeCloseTo(FULL * (SPLIT_AT - 0.01) / 2, 0); expect(q.maxHp).toBe(q.hp) }
+    b.chains[0]!.segs.forEach((s, i) => expect(Math.hypot(s.x - was[4 + i]![0], s.z - was[4 + i]![1])).toBeLessThan(0.5))
+  })
+  it('each half is hurt and destroyed by itself, and the other fights on', () => {
+    for (const first of [0, 1]) {
+      const { w, a, b } = halves(), [one, other] = first ? [b, a] : [a, b], hp = other.hp; one.damage(500); expect(one.hp).toBeCloseTo(one.maxHp - 500); expect(other.hp).toBe(hp)
+      one.damage(1e6); let hits = 0; run(w, 20, {}, () => { if (other.attacking) hits++ }); expect(one.alive).toBe(false); expect(other.alive).toBe(true); expect(hits).toBeGreaterThan(100)
+      const s = one.chains[0]!.segs[1]!; expect(s.blocks).toBe(false); expect(w.physics.castPast(s.x, 3, s.z, 0, -1, 0, 2.5)?.collider.handle).not.toBe(one.torso.handle)
+    }
+  })
+  it('a shot counts for the half it hits', () => {
+    const { w, a, b } = halves(); run(w, 2); a.step = b.step = () => {}
+    for (const [q, i] of [[a, 1], [a, 3], [b, 1], [b, 3]] as const) {
+      const s = q.segments[i]!, p = w.player, d = Math.sin(s.yaw) ** 2 > 0.5 ? [0, 1.6] : [1.6, 0], from = [a.hp, b.hp]; p.teleport(s.x + d[0]!, 0.05, s.z + d[1]!); w.tuning.spread = 0; run(w, 0.3)
+      run(w, 0.05, { yaw: Math.atan2(p.x - s.x, p.z - s.z), pitch: Math.atan2(VENT.y - p.y - 1.62, 1.6), fire: true }); expect(q.hp, `${q === a ? 'front' : 'tail'} ${i}`).toBeLessThan(from[q === a ? 0 : 1]!); expect((q === a ? b : a).hp).toBe(from[q === a ? 1 : 0])
+    }
   })
   it('never coils then, strikes from both heads one after the other, and fires six shots at a time', () => {
-    const { w, a } = duel(0, 0); a.hp = FULL * 0.2; let both = 0, starts: number[] = [], shots = 0, burst = 0; const was = new Map<Chain, string>()
-    run(w, 60, {}, () => { expect(a.zone?.on ?? false).toBe(false); for (const c of a.chains) { if (c.state === 'strike' && was.get(c) !== 'strike') starts.push(w.tick / 120); if (c.state === 'guns') { burst = Math.max(burst, c.shots); shots++ } was.set(c, c.state) } })
+    const { w } = halves(); let both = 0, shots = 0, burst = 0; const starts: number[] = [], was = new Map<Chain, string>()
+    run(w, 60, {}, () => { for (const q of alive(w)) { expect(q.zone?.on ?? false).toBe(false); for (const c of q.chains) { if (c.state === 'strike' && was.get(c) !== 'strike') starts.push(w.tick / 120); if (c.state === 'guns') { burst = Math.max(burst, c.shots); shots++ } was.set(c, c.state) } } })
     for (let i = 1; i < starts.length; i++) { const gap = starts[i]! - starts[i - 1]!; if (gap < 1) { both++; expect(gap).toBeGreaterThan(0.55) } }
     process.stdout.write(`halves: ${starts.length} strikes, ${both} pairs in 60 s\n`); expect(both).toBeGreaterThan(2); expect(shots).toBeGreaterThan(0); expect(burst).toBeLessThanOrEqual(6)
   })
 })
 
+describe('Adder: shock traps', () => {
+  const field = (x: number, z: number, y = 0.05, extra = {}) => { const w = new World({ ...DEFAULT_TUNING, health: 1000, ...extra }, { seed: 3, fight: true, room: DEN }); w.fight!.nextIn(1e9); w.player.teleport(x, y, z); return { w, traps: w.fight!.traps, p: w.player } }
+  const plant = (w: World, x: number, z: number) => w.fight!.traps.plant(x, z, w.tuning, w.events)
+  it('are planted along its way every few seconds, never while it stands still, and run out', () => {
+    const { w, a } = duel(0, 0, { trapSpeed: 0, trapEvery: DEFAULT_TUNING.trapEvery }); let most = 0, planted = 0, still = 0
+    run(w, 60, {}, () => { w.player.stunFor = 0; const n = w.fight!.traps.items.filter((i) => i.on).length; most = Math.max(most, n); for (let i = 0; i < w.events.count; i++) if (w.events.items[i]!.type === 'plant') { planted++; if (a.chains[0]!.state !== 'crawl') still++ } w.events.clear() })
+    process.stdout.write(`traps: ${planted} in 60 s, at most ${most} at once\n`); expect(planted).toBeGreaterThan(6); expect(still).toBe(0); expect(most).toBeLessThanOrEqual(6)
+    const { w: v, traps } = field(20, 20); plant(v, -10, 0); run(v, DEFAULT_TUNING.trapArm + DEFAULT_TUNING.trapLife - 0.1); expect(traps.items.some((i) => i.on)).toBe(true); run(v, 0.2); expect(traps.items.some((i) => i.on)).toBe(false)
+  })
+  it('do nothing until armed, then creep towards you slowly, round pillars', () => {
+    const { w, traps, p } = field(0, 0); plant(w, 0, 0); run(w, 0.75); expect(p.hp).toBe(1000); expect(p.stunFor).toBe(0); run(w, 0.1); expect(p.hp).toBe(988); expect(p.stunFor).toBeGreaterThan(0.7); expect(traps.items.some((i) => i.on)).toBe(false)
+    const far = field(0, 10), i = (plant(far.w, 0, 0), far.traps.items[0]!); run(far.w, 0.75); expect(i.z).toBe(0); run(far.w, 3.05); expect(i.z).toBeCloseTo(5.4, 0)
+    const b = w.physics.towers[0]!, s = field(b.x + 6, b.z), j = (plant(s.w, b.x - 6, b.z), s.traps.items[0]!); run(s.w, 9, {}, () => { expect(Math.max(Math.abs(j.x - b.x) - b.hx, Math.abs(j.z - b.z) - b.hz)).toBeGreaterThan(0) })
+  })
+  it('stun: no walking, jumping, dashing or shooting for a moment, looking around still works; then no other trap for a while', () => {
+    const { w, p } = field(0, 0); plant(w, 0, 0); plant(w, 0, 0); run(w, 1, {}, () => p.stunFor > 0); const ammo = w.weapon.ammo, hp = p.hp
+    run(w, 0.6, { forward: 1, fire: true }, (c) => { c.jump = c.movement = true }); expect(Math.hypot(p.x, p.z)).toBeLessThan(0.05); expect(p.y).toBeLessThan(0.1); expect(w.weapon.ammo).toBe(ammo)
+    run(w, 0.4, { forward: 1, fire: true }); expect(p.stunFor).toBe(0); expect(p.z).toBeLessThan(-0.3); expect(w.weapon.ammo).toBeLessThan(ammo); expect(p.hp).toBe(hp)
+  })
+  it('catch you in the air as well, and pull you down', () => {
+    for (const y of [1.5, 3, 6]) {
+      const { w, p, traps } = field(0, 6); plant(w, 0, 0); run(w, 0.9); const i = traps.items[0]!; p.teleport(i.x, y, i.z); run(w, 0.02); expect(p.stunFor, `at ${y} m`).toBeGreaterThan(0); run(w, 0.25); expect(p.y).toBeLessThan(0.1); expect(p.grounded).toBe(true)
+    }
+  })
+  it('jumping straight over one gets you caught; walking round does not', () => {
+    const go = (x: number) => { const { w, p } = field(x, 5); plant(w, 0, 0); run(w, 0.8); run(w, 1.2, { forward: 1 }, (c) => { c.jump = p.grounded && p.z < 3.2 && p.z > 2 }); return p }
+    expect(go(0).hp).toBe(988); const p = go(3); expect(p.hp).toBe(1000); expect(p.z).toBeLessThan(-3)
+  })
+  it('are gone after the fight and in the next room', () => { const { w, traps } = field(20, 20); plant(w, 0, 0); w.fight!.enter(0); expect(traps.items.some((i) => i.on)).toBe(false) })
+  it('nothing starts a big attack on you while you are stunned', () => {
+    const { w } = duel(0, 0); let begun = 0, was = false; run(w, 30, {}, () => { w.player.stunFor = 0.5; const now = alive(w).some((q) => q.attacking); if (now && !was) begun++; was = now }); expect(begun).toBe(0)
+  })
+})
+
 describe('the second boss fight', () => {
   const boss = (tuning = {}, seed = 5, extra = {}) => new World({ ...DEFAULT_TUNING, health: 1e6, ...tuning }, { seed, fight: true, upgrades: true, wave: 2 * LAST_WAVE, ...extra })
-  it('brings two Scrappers and a Squib at a time, and ends when the Adder falls', () => {
-    const w = boss(), f = w.fight!; let most = 0; const seen = new Set<string>()
-    run(w, 40, {}, () => { let n = 0; for (const m of f.machines) if (m.alive) { seen.add(m.kind); if (m.kind !== 'adder') n++ } most = Math.max(most, n) }); expect(ROOMS[w.room]!.name).toBe('Adder'); expect(most).toBe(3); expect([...seen].sort()).toEqual(['adder', 'scrapper', 'squib'])
-    f.boss!.damage(1e9); run(w, 0.05); expect(f.boss).toBeNull(); expect(f.aliveCount).toBe(0); run(w, 2); expect(w.wonFor).toBeGreaterThan(0); expect(count(w, 'won')).toBe(1)
+  it('sends group after group, some of which shoot, whether or not you deal with them, and ends when both halves fall', () => {
+    const w = boss(), f = w.fight!; let most = 0, came = 0, last = 0, quiet = 0; const seen = new Set<string>()
+    run(w, 60, {}, () => { let n = 0; for (const m of f.machines) if (m.alive) { seen.add(m.kind); if (m.kind !== 'adder') n++ } most = Math.max(most, n); if (n > last) { came += n - last; quiet = 0 } quiet += 1 / 120; last = n; if (w.tick % 2400 === 0) for (const m of f.machines) if (m.alive && m.kind !== 'adder') { m.damage(1e9); last = 0 } })
+    expect(ROOMS[w.room]!.name).toBe('Adder'); process.stdout.write(`adder helpers: ${came} in 60 s, at most ${most} at once\n`); expect(came).toBeGreaterThan(12); expect(most).toBeLessThanOrEqual(7); expect(most).toBeGreaterThan(4); expect([...seen].sort()).toEqual(['adder', 'gunner', 'lancer', 'scrapper', 'squib'])
+    f.adders[0]!.hp = 5000; run(w, 0.05); expect(f.bosses.length).toBe(2); f.adders[0]!.damage(1e9); run(w, 1); expect(f.boss).toBe(f.adders[1]); expect(w.wonFor).toBe(-1); expect(f.aliveCount).toBeGreaterThan(1)
+    f.boss!.damage(1e9); run(w, 0.05); expect(f.boss).toBeNull(); expect(f.aliveCount).toBe(0); expect(f.traps.items.some((i) => i.on)).toBe(false); run(w, 2); expect(w.wonFor).toBeGreaterThan(0); expect(count(w, 'won')).toBe(1)
   })
   it('replays identically', () => { const go = () => { const w = boss(); let i = 0; run(w, 25, {}, (c) => { c.yaw = i++ / 200; c.forward = 1; c.fire = i % 3 === 0 }); return w.hash() }; expect(go()).toBe(go()) })
   it('a simple player who strafes and shoots can win: how long does it take?', () => {
     const out: string[] = []
     for (const [name, weak, power] of [['body only', 0, 2.5], ['vents, a third misses', 1, 2.5], ['no upgrades, vents, a third misses', 1, 1]] as const) {
       const w = boss({ damage: 20 * power }, 8), a = w.fight!.adders[0]!; let i = 0
-      const t = run(w, 240, {}, (c) => { i++; const p = w.player, eye = p.y + 1.62; let s = a.segments[1]!, best = 99; for (const q of a.segments) if (armed(q.index)) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < best && w.physics.sees(p.x, eye, p.z, q.x, VENT.y, q.z)) { best = d; s = q } }
-        c.yaw = Math.atan2(p.x - s.x, p.z - s.z) + (weak && Math.floor(i / 30) % 3 === 0 ? 0.12 : 0); c.pitch = Math.atan2((weak ? VENT.y : 0.5) - eye, Math.hypot(s.x - p.x, s.z - p.z)); c.fire = a.alive; c.right = Math.sin(i / 260) > 0 ? 1 : -1; c.forward = best > 12 ? 1 : 0; c.reload = w.weapon.ammo === 0; c.jump = i % 200 === 0; return w.wonFor >= 0 })
+      const t = run(w, 240, {}, (c) => { i++; const p = w.player, eye = p.y + 1.62; let s = a.segments[1]!, best = 99; for (const q of alive(w).flatMap((h) => h.chains[0]!.segs)) if (armed(q.index)) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < best && w.physics.sees(p.x, eye, p.z, q.x, VENT.y, q.z)) { best = d; s = q } }
+        c.yaw = Math.atan2(p.x - s.x, p.z - s.z) + (weak && Math.floor(i / 30) % 3 === 0 ? 0.12 : 0); c.pitch = Math.atan2((weak ? VENT.y : 0.5) - eye, Math.hypot(s.x - p.x, s.z - p.z)); c.fire = !!w.fight!.boss; c.right = Math.sin(i / 260) > 0 ? 1 : -1; c.forward = best > 12 ? 1 : 0; c.reload = w.weapon.ammo === 0; c.jump = i % 200 === 0; return w.wonFor >= 0 })
       out.push(`${name}: ${t.toFixed(0)} s, ${lost(w).toFixed(0)} damage taken`)
     }
     process.stdout.write(`adder: ${out.join('; ')}\n`)

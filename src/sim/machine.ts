@@ -39,6 +39,8 @@ export interface FightContext {
   fire(x: number, y: number, z: number, at: Aim, damage?: number, speed?: number): void
   /** A Squib's blast, which hurts other machines. */
   boom(x: number, y: number, z: number): void
+  /** Leaves a shock trap on the floor. */
+  plant: (x: number, z: number) => void
   /** Drops a cluster bomb. */
   bomb(x: number, y: number, z: number, at: Aim): void
   stomp(x: number, y: number, z: number, range: number): void

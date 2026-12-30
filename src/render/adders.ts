@@ -6,7 +6,7 @@ import { SHOT_COLOR } from './gunners'
 import { box, CrowdView, flat, HEAD, HOT, lerp, WHITE } from './rig'
 
 export const ADDER_COLOR = 0x2f7d4f
-const BODY = new THREE.Color(ADDER_COLOR), BAND = new THREE.Color(0xe9a23b), LIVE = new THREE.Color(5, 1.2, 0.4), STEEL = new THREE.Color(0x4a5257)
+const BODY = new THREE.Color(ADDER_COLOR), BAND = new THREE.Color(0xe9a23b), LIVE = new THREE.Color(5, 1.2, 0.4), TAIL = new THREE.Color(0x19b5dd), TAIL_LIVE = new THREE.Color(0.4, 2.6, 5), STEEL = new THREE.Color(0x4a5257)
 const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.index ? g.toNonIndexed() : g
 const HIDDEN = 0.0001
 
@@ -56,13 +56,18 @@ export class AdderView extends CrowdView {
     }
   }
 
-  update(a: Adder, gunWindup: number, burst: number, windup: number, alpha: number, dt: number): void {
-    let n = 0
+  update(all: readonly Adder[], gunWindup: number, burst: number, windup: number, alpha: number, dt: number): void {
     this.clock += dt
     for (const s of this.strips) s.base.visible = s.fill.visible = false
-    if (!a.alive) { this.finish(0); return }
+    let n = 0
+    // The second one is the tail half after the split: blue, like its health bar
+    all.forEach((a, which) => { if (a.alive) n = this.draw(a, which, n, gunWindup, burst, windup, alpha) })
+    this.finish(n)
+  }
+  private draw(a: Adder, which: number, n: number, gunWindup: number, burst: number, windup: number, alpha: number): number {
+    const band = which ? TAIL : BAND, live = which ? TAIL_LIVE : LIVE
     const hot = a.charged ? 0.6 + 0.4 * Math.sin(this.clock * 19) : a.splitting > 0 ? 1 : 0
-    a.chains.forEach((c, which) => {
+    a.chains.forEach((c) => {
       const guns = c.segs.filter((s) => armed(s.index)).reverse(), rear = c.state === 'rear' && c.time > 0 ? Math.min(1, c.time / windup) : 0
       const shaking = a.splitting > 0 ? 0.07 : 0
       if (rear) {
@@ -92,14 +97,14 @@ export class AdderView extends CrowdView {
         const g = guns.indexOf(s), at = c.state === 'guns' && g >= 0 ? c.time : -1, first = (g / guns.length) * gunWindup, done = gunWindup + ((g + 1) / 4) * burst
         const glow = at < first || at > done ? 0 : Math.min(1, 0.35 + (at - first) / gunWindup)
         this.hull.setColorAt(n, this.color.copy(BODY).lerp(WHITE, a.flash * 0.5)); this.face.setColorAt(n, this.color)
-        this.band.setColorAt(n, this.color.copy(BAND).lerp(LIVE, hot))
+        this.band.setColorAt(n, this.color.copy(band).lerp(live, hot))
         this.vent.setColorAt(n, this.color.copy(HEAD).lerp(HOT, glow * 0.8))
         this.guns.setColorAt(n, this.color.copy(STEEL).lerp(HOT, glow))
-        this.eyes.setColorAt(n, this.color.copy(BAND).lerp(HOT, strike ? 1 : e))
+        this.eyes.setColorAt(n, this.color.copy(band).lerp(HOT, strike ? 1 : e))
         n++
       })
     })
-    this.finish(n)
+    return n
   }
 
   override dispose(): void { super.dispose(); for (const s of this.strips) for (const m of [s.base, s.fill]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() } }

@@ -32,6 +32,8 @@ export class Player {
   /** Temporary extra health, spent before anything else. */
   over = 0
   shield = 0
+  /** Seconds left stunned by a shock trap: no moving, jumping or shooting. */
+  stunFor = 0
   /** Speed at which something drags the player along, for one step. */
   pullX = 0; pullZ = 0
   /** Pushing through small machines right now. */
@@ -68,7 +70,7 @@ export class Player {
   teleport(x: number, y: number, z: number): void {
     this.x = this.px = x; this.y = this.py = y; this.z = this.pz = z
     this.vx = this.vy = this.vz = this.stepOffset = this.prevStepOffset = 0
-    this.moves.reset()
+    this.moves.reset(); this.stunFor = 0
     this.want.x = x; this.want.y = y + PLAYER.height / 2; this.want.z = z
     this.body.setTranslation(this.want, true)
     this.body.setNextKinematicTranslation(this.want)

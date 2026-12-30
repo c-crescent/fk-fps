@@ -26,6 +26,7 @@ import { StatusView } from './status'
 import { ShotView } from './shots'
 import { ADDER_COLOR, AdderView } from './adders'
 import { STOMPER_COLOR, StomperView } from './stompers'
+import { TrapView } from './traps'
 import { ZoneView } from './zones'
 import { KINDS, ROLES } from '../content/machines'
 
@@ -49,6 +50,7 @@ export class View {
   private readonly shots = new ShotView()
   private readonly rings = new RingView()
   private readonly zones = new ZoneView()
+  private readonly traps = new TrapView()
   private readonly marks = new MarkView()
   private readonly hazards = new HazardView()
   private readonly status = new StatusView()
@@ -88,7 +90,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.shells.group, this.status.group, this.rifts.group, this.hazards.group, this.marks.mesh)
+    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.rifts.group, this.hazards.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -307,6 +309,7 @@ export class View {
           this.shake = Math.min(1, this.shake + Math.max(0, 0.95 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 20))
           break
         case 'surge': fx.burst(e.x, e.y + 0.7, e.z, 0, 0, 0, 60, 9, 0.08, 0x5fe6ff); this.shake = Math.min(1, this.shake + 0.4); break
+        case 'zapped': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 40, 8, 0.09, 0xffe95c); this.shake = Math.max(this.shake, 0.7); break
         case 'split': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 90, 10, 0.16, ADDER_COLOR); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 40, 12, 0.08, 0xff8a2a); this.shots.explode(e.x, e.y, e.z, 2.5); this.shake = 1; break
         case 'beam': this.shake = Math.min(1, this.shake + 0.35); break
         case 'rush': fx.burst(e.x, e.y - 0.6, e.z, 0, 0.6, 0, 22, 5, 0.1, 0x8a8f94); break
@@ -405,11 +408,12 @@ export class View {
       this.crowd.squibs.update(world.fight.squibs, t.squibFuse, alpha)
       this.crowd.lancers.update(world.fight.lancers, t.lancerAim, alpha)
       this.crowd.magnets.update(world.fight.magnets, t.magnetWindup, t.magnetRange, alpha)
-      this.crowd.adders.update(world.fight.adders[0]!, t.adderGunWindup, t.adderBurst, t.strikeWindup, alpha, dt)
+      this.crowd.adders.update(world.fight.adders, t.adderGunWindup, t.adderBurst, t.strikeWindup, alpha, dt)
     }
     this.shots.update(world, alpha, dt)
     this.marks.update(world, alpha, cam)
     this.zones.update(world.fight?.machines)
+    this.traps.update(world.fight?.traps.items, t, alpha, dt)
     this.rings.update(world.fight?.shocks.items, alpha)
     this.hazards.update(world.hazards.tiles)
     this.status.update(world, alpha, dt)

@@ -36,7 +36,7 @@ export interface Segment extends Obstacle {
   body: RAPIER.RigidBody
 }
 export type ChainState = 'crawl' | 'guns' | 'rear' | 'strike' | 'settle' | 'coil' | 'curled'
-/** One snake: all of it at first, one of the two halves later. The first segment leads, the others follow its exact path. */
+/** The snake's path and what it is doing. The first segment leads, the others follow its exact path. */
 export interface Chain {
   segs: Segment[]
   state: ChainState
@@ -58,15 +58,21 @@ export interface Chain {
 export class Adder extends Machine {
   readonly kind = 'adder'
   boss = true
-  /** It has split. */
+  /** This is one of the two halves. */
   charged = false
   readonly segments: Segment[] = []
   chains: Chain[] = []
+  /** The machine that becomes the other half when it splits. */
+  mate: Adder | null = null
+  /** What it starts from when it is that other half. */
+  private from: { segs: readonly Segment[]; trail: number[]; hp: number; side: number } | null = null
+  private readonly owners: number[] = []
+  /** Seconds and metres of crawling since the last shock trap. */
+  private trapIn = 0; private crawled = 0
   /** Seconds left of coming up out of the floor, and of splitting. */
   rising = 0; splitting = 0
   private rest = 0
   private turnNo = 0
-  private gunner = 0
   private blind = 0
   private readonly centre = { x: 0, z: 0 }
   private readonly aimed = { x: 0, y: 0, z: 0, vx: 0, vz: 0 }
@@ -83,13 +89,13 @@ export class Adder extends Machine {
       let body = this.body
       if (i !== 1) {
         body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
-        const part = (c: RAPIER.Collider, y: number, weak: boolean) => { c.setTranslationWrtParent({ x: 0, y: y - SHAPE.height / 2, z: 0 }); c.setEnabled(false); this.parts.push({ collider: c, weak }) }
+        const part = (c: RAPIER.Collider, y: number, weak: boolean) => { c.setTranslationWrtParent({ x: 0, y: y - SHAPE.height / 2, z: 0 }); c.setEnabled(false); this.parts.push({ collider: c, weak }); this.owners.push(i) }
         part(physics.addBox(body, SEG.halfWidth, SEG.height / 2 - 0.05, SEG.halfLength, GROUP.heavy), SEG.height / 2, false)
         if (armed(i)) part(physics.addBall(body, VENT.radius, 0, GROUP.heavy), VENT.y, true)
       }
       const seg: Segment = { index: i, body, shape, x: 0, y: -50, z: 0, yaw: 0, px: 0, py: -50, pz: 0, pyaw: 0,
         // While its snake strikes, it passes through the player instead of pinning them
-        get blocks() { return adder.alive && adder.rising <= 0 && !adder.chains.some((c) => c.state === 'strike' && c.segs.includes(seg)) } }
+        get blocks() { return adder.alive && adder.rising <= 0 && adder.chains.some((c) => c.state !== 'strike' && c.segs.includes(seg)) } }
       this.segments.push(seg)
     }
   }
@@ -99,11 +105,31 @@ export class Adder extends Machine {
   override shove(): void {}
   override stun(): void {}
   override toss(): void {}
-  override nearest(x: number, z: number): Segment { return this.segments.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)) }
+  override nearest(x: number, z: number): Segment { return (this.chains[0]?.segs ?? this.segments).reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)) }
+
+  override spawn(x: number, y: number, z: number, t: Tuning): void {
+    super.spawn(x, y, z, t)
+    // Only what belongs to it is solid
+    const own = this.chains[0]!.segs.length
+    this.parts.forEach((p, i) => p.collider.setEnabled(this.owners[i]! < own))
+    for (const s of this.segments.slice(own)) this.bury(s)
+  }
+  private bury(s: Segment): void { s.y = s.py = -50; this.settleBody(s, true) }
 
   protected begin(t: Tuning): void {
+    this.trapIn = t.trapEvery; this.crawled = 0
+    if (this.from) {
+      const { segs, trail, hp, side } = this.from, own = this.segments.slice(0, segs.length)
+      this.from = null
+      this.hp = hp; this.charged = true; this.rising = 0; this.splitting = SPLIT_TIME; this.y = 0
+      this.rest = 1.6; this.turnNo = this.done = 1; this.blind = 0
+      own.forEach((s, i) => { const o = segs[i]!; s.x = o.x; s.y = o.y; s.z = o.z; s.yaw = o.yaw })
+      this.chains = [this.chain(own, trail)]; this.chains[0]!.side = side
+      this.lay(); for (const s of own) { s.px = s.x; s.py = s.y; s.pz = s.z; s.pyaw = s.yaw; this.settleBody(s, true) }
+      return
+    }
     this.hp = t.adderHealth; this.charged = false; this.rising = RISE; this.splitting = 0
-    this.rest = 1; this.turnNo = this.gunner = this.blind = 0
+    this.rest = 1; this.turnNo = this.done = this.blind = 0
     // Comes up lying along the wall, its middle where it was put
     const half = ((SEGMENTS - 1) * SPACING) / 2, trail: number[] = []
     for (let d = -half - 1; d <= half; d += 0.25) trail.push(this.x + d, this.z, Math.PI / 2)
@@ -123,9 +149,10 @@ export class Adder extends Machine {
     if (this.splitting > 0) { this.splitting -= dt; this.lay(); return }
     if (this.shouldThink(ctx.tick)) this.blind = this.chains.some((c) => this.sees(c.segs[0]!, p)) ? 0 : this.blind + 10 / 120
 
+    // Whatever it was doing
+    if (!this.charged && this.hp <= this.maxHp * SPLIT_AT) { this.split(ctx); return }
     if (this.chains.every((c) => c.state === 'crawl')) {
       this.rest -= dt * this.tempo
-      if (!this.charged && this.hp <= this.maxHp * SPLIT_AT) { this.split(ctx); return }
       if (this.rest <= 0 && mayAttack) this.choose(ctx, at)
     }
     for (const c of this.chains) {
@@ -135,6 +162,7 @@ export class Adder extends Machine {
     }
     if (this.zone?.on) this.zone.fill = Math.min(1, this.zone.fill + (dt * this.tempo) / t.coilTime)
     this.lay()
+    this.plant(dt, ctx)
     for (const c of this.chains) if (c.state === 'strike') this.bite(c, ctx)
     if (this.chains.every((c) => c.state === 'crawl') && this.rest <= 0 && this.turnNo !== this.done) { this.done = this.turnNo; this.rest = t.adderRest * (this.charged ? 0.5 : 1) * this.rng.range(0.9, 1.15); events.push('hiss', this.x, 1, this.z) }
   }
@@ -149,11 +177,11 @@ export class Adder extends Machine {
     if (this.blind > HIDING && next !== 'pincer') next = 'strike'   // it comes round the pillar for you
     if (next === 'coil' && !this.place(at, t.coilRadius)) next = 'strike'
     // No head gets a clear run at you: shoot instead
-    if ((next === 'strike' || next === 'pincer') && this.rest < -2 * PATIENCE && !this.chains.some((c) => this.inReach(c, at, t) && this.sees(c.segs[0]!, p))) next = 'guns'
+    if ((next === 'strike' || next === 'pincer') && this.rest < -2 * PATIENCE && !this.ready(at, t, p)) next = 'guns'
     if (next === 'guns') {
-      const c = this.chains[this.gunner % this.chains.length]!
+      const c = this.chains[0]!
       if (!c.segs.some((s) => armed(s.index) && this.sees(s, p))) return
-      this.gunner++; c.shots = 0; this.enter(c, 'guns'); events.push('spin', this.x, 1, this.z)
+      c.shots = 0; this.enter(c, 'guns'); events.push('spin', this.x, 1, this.z)
     } else if (next === 'coil') {
       const c = this.chains[0]!, h = c.segs[0]!
       if (Math.hypot(h.x - this.centre.x, h.z - this.centre.z) > 13) return
@@ -161,12 +189,31 @@ export class Adder extends Machine {
       c.side = Math.sin(h.yaw - Math.atan2(h.x - this.centre.x, h.z - this.centre.z)) >= 0 ? 1 : -1
       this.mark(this.centre.x, 0, this.centre.z, t.coilRadius); this.enter(c, 'coil'); events.push('coil', this.centre.x, 0.5, this.centre.z, 0, 0, 0, t.coilTime / this.tempo)
     } else {
-      const ready = this.chains.filter((c) => this.inReach(c, at, t) && this.sees(c.segs[0]!, p)).sort((a, b) => this.dist(a, at) - this.dist(b, at))
-      if (!ready.length || (next === 'pincer' && ready.length < 2 && this.rest > -PATIENCE)) return
+      const c = this.chains[0]!, mate = next === 'pincer' && this.mate?.alive ? this.mate : null, both = !!mate && mate.splitting <= 0 && mate.chains[0]!.state === 'crawl' && mate.ready(at, t, p)
+      if (!this.ready(at, t, p) || (mate && !both && this.rest > -1.7 * PATIENCE)) return
+      this.enter(c, 'rear')
       // One after the other, each with its own full warning
-      ready.forEach((c, i) => { this.enter(c, 'rear', -i * PINCER_GAP) })
+      if (both) mate.join()
     }
     this.turnNo++
+  }
+  private ready(at: Aim, t: Tuning, p: Player): boolean {
+    const c = this.chains[0]!, h = c.segs[0]!
+    // With room to strike in, not right in front of a pillar
+    return this.inReach(c, at, t) && this.sees(h, p) && this.free(h, Math.atan2(at.x - h.x, at.z - h.z), 3) > 1
+  }
+  /** Strikes right after the other half. */
+  private join(): void { this.enter(this.chains[0]!, 'rear', -PINCER_GAP); this.turnNo++; this.rest = 0 }
+  /** Leaves shock traps behind at its tail, as long as it keeps moving. */
+  private plant(dt: number, ctx: FightContext): void {
+    const { t } = ctx, c = this.chains[0]!, tail = c.segs.at(-1)!
+    this.trapIn -= dt * this.tempo
+    if (c.state !== 'crawl') return
+    this.crawled += Math.hypot(tail.x - tail.px, tail.z - tail.pz)
+    if (this.trapIn > 0 || this.crawled < 4) return
+    // Two halves plant about as many as one whole
+    this.trapIn = t.trapEvery * (this.charged && this.mate?.alive ? 2 : 1) * this.rng.range(0.85, 1.15); this.crawled = 0
+    ctx.plant(tail.x, tail.z)
   }
   private coming(turn: number): Attack { const order = this.charged ? HALVES : WHOLE; return order[turn % order.length]! }
   private dist(c: Chain, at: Aim): number { return Math.hypot(at.x - c.segs[0]!.x, at.z - c.segs[0]!.z) }
@@ -226,7 +273,7 @@ export class Adder extends Machine {
       }
       case 'settle':
         // Stopped by a wall or pillar: draws back along its own path, to have room to turn
-        if (c.lane < t.strikeRange) this.back(c, BACK * dt)
+        if (c.lane < t.strikeRange) { this.back(c, BACK * dt); this.steer(c, this.neck(c), TURN * dt) }
         if (c.time >= SETTLE) this.enter(c, 'crawl')
         break
       case 'coil': {
@@ -251,9 +298,17 @@ export class Adder extends Machine {
     const c = this.chains[0]!, half = SEGMENTS / 2, back = c.segs.splice(half), points = c.trail.length / 3
     // The second half leads from where it is now: its path ends there
     const cut = Math.max(1, points - Math.round((half * SPACING) / STEP))
-    const other = this.chain(back, c.trail.slice(0, cut * 3)); other.side = -c.side
-    this.chains = [c, other]; this.charged = true; this.splitting = SPLIT_TIME; this.turnNo = this.done = 0; this.rest = 0.6
+    const trail = c.trail.slice(0, cut * 3)
+    if (this.zone) this.zone.on = false
+    this.enter(c, 'crawl')
+    this.charged = true; this.splitting = SPLIT_TIME; this.turnNo = this.done = 0; this.rest = 0.6
+    // Each half has its own health from here on
+    this.hp = this.maxHp = Math.max(1, this.hp / 2)
+    this.parts.forEach((p, i) => { if (this.owners[i]! >= half) p.collider.setEnabled(false) })
+    const mate = this.mate
+    if (mate) { mate.mate = this; mate.from = { segs: back.map((s) => ({ ...s, blocks: false })), trail, hp: this.hp, side: -c.side }; mate.spawn(back[1]!.x, 0, back[1]!.z, ctx.t) }
     ctx.events.push('split', back[0]!.x, 1, back[0]!.z)
+    for (const o of back) this.bury(o)
   }
 
   private steer(c: Chain, angle: number, most: number): void {

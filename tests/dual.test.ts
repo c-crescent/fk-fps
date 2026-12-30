@@ -93,7 +93,7 @@ describe('Executioner', () => {
     m.hp = 400; run(w, 0.1); expect(hit()).toBeCloseTo(70); dual(w); expect(hit()).toBeCloseTo(70 * DUAL.hurtDamage); m.hp = 900; expect(hit()).toBeCloseTo(70)
   })
   it('Execute: finishes what it leaves below the limit, and bosses at a lower one', () => {
-    const go = (hp: number, boss: boolean) => { const w = arena(['executioner', 'execFinish']), m = put(w, 0, 8, 0, 10000, boss ? 'kestrels' : 'stompers'); if (boss) (m as unknown as { boss: boolean }).boss = true; w.fight!.boss = null; m.hp = hp; dual(w)
+    const go = (hp: number, boss: boolean) => { const w = arena(['executioner', 'execFinish']), m = put(w, 0, 8, 0, 10000, boss ? 'kestrels' : 'stompers'); if (boss) (m as unknown as { boss: boolean }).boss = true; w.fight!.bosses.length = 0; m.hp = hp; dual(w)
       const h = { x: m.x, y: m.centerY, z: m.z, nx: 0, ny: 0, nz: 1, d: 8, foe: m, weak: false, solid: true }; w.rifle['f'].wound(m, w.dual!.sharpen(m, 100, h), m.x, m.centerY, m.z, 0, 0, 1, 0, 0, -1, false); return m.alive }
     expect(go(2200, false)).toBe(true); expect(go(2100, false)).toBe(false); expect(go(2100, true)).toBe(true); expect(go(700, true)).toBe(false)
   })

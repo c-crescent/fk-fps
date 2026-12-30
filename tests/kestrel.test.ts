@@ -149,10 +149,12 @@ describe('Kestrel: being hit', () => {
 
 describe('the boss fight', () => {
   const boss = (tuning = {}, seed = 5) => new World({ ...DEFAULT_TUNING, health: 1e6, ...tuning }, { seed, fight: true, upgrades: true, wave: LAST_WAVE })
-  it('brings Scrappers again and again, never a crowd', () => {
-    const w = boss(), f = w.fight!; let most = 0, came = 0, was = 0
-    run(w, 70, {}, () => { const n = f.scrappers.filter((s) => s.alive).length; most = Math.max(most, n); if (n > was) came += n - was; was = n; if (w.tick % 900 === 0) for (const s of f.scrappers) if (s.alive) s.damage(1e6) })
-    expect(w.room).toBe(BOSS_ROOM); expect(f.boss?.alive).toBe(true); expect(came).toBeGreaterThanOrEqual(9); expect(most).toBe(3)
+  it('sends group after group, some of which shoot, whether or not you deal with them, never a crowd', () => {
+    const w = boss(), f = w.fight!; let most = 0, came = 0, was = 0; const seen = new Set<string>(), others = () => f.machines.filter((m) => m.alive && m.kind !== 'kestrel')
+    run(w, 40, {}, () => { const now = others(); for (const m of now) seen.add(m.kind); most = Math.max(most, now.length); if (now.length > was) came += now.length - was; was = now.length })
+    expect(most).toBeGreaterThan(4); expect(most).toBeLessThanOrEqual(7); expect([...seen].sort()).toEqual(['gunner', 'scrapper'])
+    run(w, 40, {}, () => { const now = others(); if (now.length > was) came += now.length - was; was = now.length; if (w.tick % 900 === 0) for (const m of now) m.damage(1e6) })
+    expect(w.room).toBe(BOSS_ROOM); expect(f.boss?.alive).toBe(true); expect(came).toBeGreaterThanOrEqual(18)
   })
   it('ends when the Kestrel falls: Scrappers fall too, nothing stays in the air, and the run is won', () => {
     const w = boss({ health: 100 }), f = w.fight!; run(w, 12, {}, () => { w.player.hp = 100 }); w.player.hp = 1; f.boss!.damage(1e9); run(w, 0.05); expect(f.boss).toBeNull(); expect(f.aliveCount).toBe(0); expect(f.bolts.items.some((b) => b.on) || f.shells.items.some((s) => s.on)).toBe(false)

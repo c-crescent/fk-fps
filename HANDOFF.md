@@ -18,7 +18,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Built and on main, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
 | Cycle 2 | First playable version, on main: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
 
-With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed.
+With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed. With the Adder changes below: 551 tests.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
@@ -41,6 +41,8 @@ Open question: should shock tiles react to machines as well? They react only to 
 - Deadeye's numbers are first guesses, set so that damage over time matches the rifle (147 and 149 per second). All of them are in the tuning panel (T).
 
 - Cycle 2 was built from a design the owner has not approved, so every rule and number in it is a first guess. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
+- After the owner's first playtest of the Adder: its halves are two machines with their own health and health bar (`mate` in `src/sim/adder.ts`, `bosses` in `src/sim/fight.ts`), and it splits the moment it falls to 30%, breaking off its attack. It plants shock traps (`src/sim/traps.ts`) that creep towards the player, stun, hurt at any height and pull you out of the air.
+- Helpers keep coming in both boss fights, up to 7 at once, and some of them shoot. The owner asked for this after outrunning the old, melee-only ones. Trap and helper numbers are first guesses; all are in the tuning panel (T).
 - The Adder's body follows the exact path of its head. Its head can only turn so far from its neck and backs out when wedged, or segments would overlap. `tests/adder.test.ts` measures this and prints how long the fight takes.
 
 ## Rules that are easy to break
