@@ -185,7 +185,7 @@ Notes
 - Protected: covers the whole roll and everything that hurts, and you pass through a charging Ram.
 - Combat Roll: 2.4 m around you all along the roll, once per machine. Afterguard: half damage for 1.5 s.
 - Reading: Free Reload counts as a reload, so it ends a Killing Spree if the gun was not full.
-- Slam: straight down at 32 m/s, 4 m around you, half the damage at the edge. 40 damage plus 20 for every metre fallen, up to 5 m. Reading: weapon damage upgrades do not change it. It uses the roll, and the cooldown starts on landing.
+- Slam: straight down at 32 m/s, 4 m around you, half the damage at the edge. 60 damage plus 20 for every metre fallen, up to 5 m. A slam out of an ordinary jump destroys every Scrapper it reaches. Reading: weapon damage upgrades do not change it. It uses the roll, and the cooldown starts on landing.
 - Launch: about 3 m up. Machines can do nothing until they land. Slow: half speed for 3 s, big machines too.
 - Rebound: 1 s after the slam to press again. A press just before landing counts.
 

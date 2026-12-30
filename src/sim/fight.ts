@@ -25,7 +25,7 @@ const FIRST_BREAK = 1.5, BREAK = 2.5
 /** Path maps take a moment to build, so each room's are kept. */
 const maps: { nav: Nav; bigNav: Nav }[] = []
 export const pathsOf = (room: number): { nav: Nav; bigNav: Nav } =>
-  (maps[room] ??= { nav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls), bigNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 1.35, 2.5) })
+  (maps[room] ??= { nav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls), bigNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 1.35, 2.5, ROOMS[room]!.pits, 0.95) })
 
 /** Runs the fight: waves, whose turn it is to attack, shots in the air and the shared path map. */
 export class Fight {
