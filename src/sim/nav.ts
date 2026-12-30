@@ -94,6 +94,16 @@ export class Nav {
     return best
   }
 
+  /** The closest floor on this level from which the player can be reached, however far. -1 if there is none. */
+  closest(x: number, y: number, z: number): number {
+    let best = -1, bestD = Infinity
+    for (let n = 0; n < this.count; n++) {
+      const d = Math.hypot(this.x[n]! - x, this.z[n]! - z)
+      if (d < bestD && Math.abs(this.y[n]! - y) < 0.6 && this.next[n]! >= 0) { bestD = d; best = n }
+    }
+    return best
+  }
+
   /** Recomputes the map towards a point. If it cannot be reached, leads to the floor around it instead. */
   aim(x: number, y: number, z: number): void {
     const start = this.nodeAt(x, y, z)

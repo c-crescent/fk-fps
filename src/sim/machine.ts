@@ -26,6 +26,8 @@ export interface FightContext {
   nav: Nav
   /** Paths wide enough for big machines. */
   bigNav: Nav
+  /** For slim machines too tall to pass under a ramp. */
+  tallNav: Nav
   physics: Physics
   player: Player
   /** Where the player was a moment ago; Afterimage makes machines aim there. */
@@ -185,9 +187,13 @@ export abstract class Machine {
     if (this.detour > 0) return
     if (dist < 14 && Math.abs(p.y - this.y) < 1.5 && nav.clear(this.x, this.y, this.z, p.x, p.z)) { this.goX = dx; this.goZ = dz; return }
     const here = nav.nodeAt(this.x, this.y, this.z)
-    if (here < 0) { this.goX = -this.x; this.goZ = -this.z; return }
-    let to = nav.next[here]!
-    if (to < 0) { this.goX = dx; this.goZ = dz; return }
+    let to = here < 0 ? -1 : nav.next[here]!
+    if (to < 0) {
+      // Pushed somewhere it does not fit, such as under a ramp: back to the closest floor with a way to the player
+      const n = nav.closest(this.x, this.y, this.z)
+      this.goX = n < 0 ? dx : nav.x[n]! - this.x; this.goZ = n < 0 ? dz : nav.z[n]! - this.z
+      return
+    }
     // Look a little further ahead when the way is straight, which rounds off the grid's corners
     for (let i = 0; i < 3; i++) {
       const further = nav.next[to]!

@@ -28,9 +28,10 @@ const HELPERS: MachineKind[][] = [['scrapper', 'scrapper', 'scrapper'], ['scrapp
 const FIRST_BREAK = 1.5, BREAK = 2.5
 
 /** Path maps take a moment to build, so each room's are kept. */
-const maps: { nav: Nav; bigNav: Nav }[] = []
-export const pathsOf = (room: number): { nav: Nav; bigNav: Nav } =>
-  (maps[room] ??= { nav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls), bigNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 1.35, 2.5) })
+interface Maps { nav: Nav; tallNav: Nav; bigNav: Nav }
+const maps: Maps[] = []
+export const pathsOf = (room: number): Maps =>
+  (maps[room] ??= { nav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls), tallNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 0.4, 2.65), bigNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 1.35, 2.5) })
 
 /** Runs the fight: waves, whose turn it is to attack, shots in the air and the shared path map. */
 export class Fight {
@@ -56,6 +57,8 @@ export class Fight {
   readonly shocks = new Shocks()
   readonly bolts: Bolts
   nav!: Nav
+  /** For slim machines too tall to pass under a ramp. */
+  tallNav!: Nav
   bigNav!: Nav
   /** Which of the rooms this is, from 0. */
   room = 0
@@ -74,6 +77,7 @@ export class Fight {
   private shotGap = 0
   private navGap = 0
   private navNode = -2
+  private tallGap = 0
   private bigGap = 0
   private heavyGap = 0
   /** Where the player was a second ago. */
@@ -106,7 +110,7 @@ export class Fight {
     this.bolts.machines = this.machines
     this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
     const maps = pathsOf(room)
-    this.ctx = { tick: 0, t, nav: maps.nav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
+    this.ctx = { tick: 0, t, nav: maps.nav, tallNav: maps.tallNav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
       fire: (x, y, z, at, damage, speed) => this.bolts.fire(x, y, z, at, t, events, damage, speed),
       boom: (x, y, z) => this.boom(x, y, z),
       bomb: (x, y, z, at) => this.shells.drop(x, y, z, at, t),
@@ -117,9 +121,9 @@ export class Fight {
 
   /** Moves on to another room: new paths, nothing left in the air. */
   enter(room: number): void {
-    const { nav, bigNav } = pathsOf(room)
-    this.room = room; this.nav = this.ctx.nav = nav; this.bigNav = this.ctx.bigNav = bigNav
-    this.navNode = -2; this.navGap = this.bigGap = 0; this.past.length = 0
+    const { nav, tallNav, bigNav } = pathsOf(room)
+    this.room = room; this.nav = this.ctx.nav = nav; this.tallNav = this.ctx.tallNav = tallNav; this.bigNav = this.ctx.bigNav = bigNav
+    this.navNode = -2; this.navGap = this.tallGap = this.bigGap = 0; this.past.length = 0
     this.bolts.clear(); this.shells.clear(); this.shocks.clear()
     this.boss = null
   }
@@ -145,6 +149,8 @@ export class Fight {
       if (node !== this.navNode) { this.navNode = node; this.nav.aim(p.x, p.y, p.z); this.navGap = 0.12 }
     }
 
+    this.tallGap -= DT
+    if (this.tallGap <= 0 && this.machines.some((m) => m.alive && ROLES[m.kind] === 'ranged')) { this.tallNav.aim(p.x, p.y, p.z); this.tallGap = 0.2 }
     this.bigGap -= DT
     if (this.bigGap <= 0 && this.machines.some((m) => m.alive && ROLES[m.kind] === 'heavy')) { this.bigNav.aim(p.x, p.y, p.z); this.bigGap = 0.25 }
 
