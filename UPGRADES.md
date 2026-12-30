@@ -106,3 +106,25 @@ Notes
 - Reading: melee knockback moves Scrappers and Gunners, not big machines.
 
 ## Stats upgrades
+Shared across all classes. Every card is a trade-off: it raises one thing and lowers another. Cards stack.
+The list and its numbers are proposals, not confirmed.
+
+| Card | Raises | Lowers |
+|---|---|---|
+| **Glass Cannon** | Weapon damage +20% | Max health -15 |
+| **Heavy Plating** | Max health +30 | Run speed -6% |
+| **Light Frame** | Run speed +10% | Max health -10 |
+| **Scavenger** | Health per kill +40% | Max health -10 |
+| **Deep Magazine** | Magazine size +35% | Reload speed -15% |
+| **Quick Hands** | Reload speed +25% | Magazine size -15% |
+| **Hair Trigger** | Fire rate +25% | Weapon damage -10% |
+| **Heavy Rounds** | Weapon damage +25% | Fire rate -10% |
+| **Sharpshooter** | Weak point damage +30% | Damage elsewhere -10% |
+| **Restless** | Movement skill cooldown -20% | Special cooldown +15% |
+| **Demolitionist** | Special cooldown -20% | Movement skill cooldown +15% |
+| **Brawler** | Melee damage and reach +35% | Reload speed -10% |
+
+Notes
+- Reading: the gain is always bigger than the loss, so taking a card is never a step back.
+- Reading: every stat has a floor, so stacking one card cannot break a run. Max health stops at 50, above the hardest single hit (30).
+- Statistics improvements from finished Weapon, Special and Movement Skill trees have no downside. Only this category trades.
