@@ -56,7 +56,7 @@ Notes
 - Reading: the cylinder holds 6, since the Golden Bullet can never be the 6th with Silver Bullet.
 - Names of the level 2 upgrades are placeholders.
 - Right click: Sniper zooms, Fanning fans. Golden Bullet leaves it free.
-- Reading: Steady hand kicks the aim straight up, and the player pulls the mouse straight down to hold it on target.
+- Steady hand kicks the aim straight up, and the player pulls the mouse straight down to hold it on target.
 - Every reload places a new Golden Bullet, also an early one. The Revolver's reload has to be slow enough that reloading right after gold is not worth it.
 - Dual wielding: the second gun is a copy with the same upgrades. With Sniper there is no second gun to aim; it doubles the damage while it lasts.
 
