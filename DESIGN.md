@@ -32,7 +32,7 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 | 2 | Revolver | Dodge Roll | Brief dual wielding |
 | 3 | Shotgun | Short Blink | Damage resistance and life steal |
 
-Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack.
+Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack. Ideas are collected in [UPGRADES.md](UPGRADES.md).
 
 ## Machines
 | Machine | Role | Job | Attack | Weak point |
