@@ -8,8 +8,10 @@ Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpr
 - No category goes 3 waves without being offered.
 
 ## Classes
-Each kit is a class with its own upgrade tree. Focus: finish the Rifle class first; Revolver and Shotgun come later.
-- Rifle class: **Vanguard** (name proposed, not confirmed). Starts with the Rifle, Dash and Grenade.
+Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
+- **Vector**: starts with the Rifle, Dash and Grenade.
+- **Deadeye**: the Revolver class.
+- The Shotgun class has no name yet.
 
 ## Weapon upgrades
 Every weapon has 3 variants, all straight upgrades. Each variant branches into 3 more.
@@ -39,7 +41,7 @@ Notes
 ## Special upgrades
 Same shape as weapons: 3 variants, each branching into 3 more.
 
-### Vanguard: Grenade
+### Vector: Grenade
 | Level 1 | What it does | Level 2: one of |
 |---|---|---|
 | **Sticky** | Sticks, and slows enemy movement | **Frost**: also slows enemy attacks |
@@ -60,7 +62,7 @@ Notes
 ## Movement Skill upgrades
 Same shape as weapons: 3 variants, each branching into 3 more.
 
-### Vanguard: Dash
+### Vector: Dash
 The basic Dash only dashes. The Dash Jump becomes an upgrade.
 
 | Level 1 | What it does | Level 2: one of |
@@ -68,7 +70,7 @@ The basic Dash only dashes. The Dash Jump becomes an upgrade.
 | **Dash Jump** | A jump cancels the dash into a high leap | **Second charge** |
 | | | **Air dash**: triggers another horizontal dash while already in the air |
 | | | **Jump after dash**: allows another jump after the leap that cancels the dash. 3 jumps in total with the double jump upgrade: leap, extra jump, double jump |
-| **Farther Dash** | The dash covers more ground and can go up walls | **Vector Dash**: can change direction while dashing |
+| **Farther Dash** | The dash covers more ground and can go up walls | **Steered Dash**: can change direction while dashing |
 | | | **Backwards Dash**: a second press returns you to where the dash started |
 | | | **Second charge** |
 | **Jet Pack** | Replaces the dash with flight that burns fuel | **Burst start**: activating it gives a higher initial velocity |
@@ -76,7 +78,7 @@ The basic Dash only dashes. The Dash Jump becomes an upgrade.
 | | | **Hover**: slower, but stays up longer |
 
 Notes
-- The game today steers the dash with the movement keys. That becomes Vector Dash, so the basic Dash goes straight.
+- The game today steers the dash with the movement keys. That becomes Steered Dash, so the basic Dash goes straight.
 - Today's dash lasts 1 second and covers 15 m. The basic Dash has to be shorter for Farther Dash to matter.
 - The playable build keeps the Dash Jump until upgrades exist.
 - Reading: Weapon's card rules (one variant shown, a different one next time, statistics after level 2) apply here too.
