@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions; items under "Open" need an answer.
+Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A run is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before the boss.
@@ -91,7 +91,7 @@ Shared across all classes. These have no levels or branches.
 | **Double jump** | A second jump in the air |
 | **Melee knockback** | Melee pushes enemies back |
 | **Finisher** | Melee finishes off low-health enemies and heals you more |
-| **Revive** | On death, return to 1 health and be invulnerable for 3 seconds |
+| **Revive** | On death, return to 1 health and be invulnerable for 3 seconds. Works once per run |
 | **Momentum** | Kills reduce the movement skill's cooldown |
 | **Overhealth** | Using the movement skill grants temporary extra health |
 | **Shield** | A shield that recharges independently of health |
@@ -102,8 +102,5 @@ Notes
 - Reading: each can be owned once, and all of them can be owned together.
 - Reading: Finisher's "low health" means the enemy's health, not yours.
 - Reading: melee knockback moves Scrappers and Gunners, not big machines.
-
-Open
-- Revive: once per run, or once per room?
 
 ## Stats upgrades
