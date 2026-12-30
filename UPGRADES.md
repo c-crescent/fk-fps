@@ -45,7 +45,7 @@ Notes
 | **Sniper** | Slower, long range, more damage. Inaccurate unless zoomed in; gets a scope | **Charged shot**: damage grows the longer you stay zoomed in, up to a limit |
 | | | **Quick scope**: zooms in faster, and reloads faster after zoomed shots |
 | | | **Combat rifle**: firing from the hip becomes more accurate |
-| **Fanning** | Right click fires all remaining bullets at once in a cone | **Tighter cone** |
+| **Fanning** | Right click fires all remaining bullets at once in a cone | **Steady hand**: no random cone. The recoil is a straight vertical line instead, so the player can control it and stay accurate |
 | | | **Ricochet**: fanned bullets bounce once |
 | | | **Tightest cone**: much tighter still, but fanned bullets can no longer hit weak points |
 | **Golden Bullet** | One bullet in each magazine does significantly more damage. You do not know which one | **Silver Bullet**: firing the Golden Bullet turns the next one silver: less damage than gold, more than normal. The Golden Bullet is never the 6th |
@@ -56,9 +56,9 @@ Notes
 - Reading: the cylinder holds 6, since the Golden Bullet can never be the 6th with Silver Bullet.
 - Names of the level 2 upgrades are placeholders.
 - Right click: Sniper zooms, Fanning fans. Golden Bullet leaves it free.
-- Open: Tighter cone and Tightest cone do nearly the same thing.
-- Open: does reloading early place a new Golden Bullet? If so, firing until gold and then reloading beats emptying the cylinder.
-- Open: which gun does the second hand get while dual wielding, and does it copy the upgrade?
+- Reading: Steady hand kicks the aim straight up, and the player pulls the mouse straight down to hold it on target.
+- Every reload places a new Golden Bullet, also an early one. The Revolver's reload has to be slow enough that reloading right after gold is not worth it.
+- Dual wielding: the second gun is a copy with the same upgrades. With Sniper there is no second gun to aim; it doubles the damage while it lasts.
 
 ## Special upgrades
 Same shape as weapons: 3 variants, each branching into 3 more.
