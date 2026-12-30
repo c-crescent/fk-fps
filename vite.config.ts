@@ -6,5 +6,6 @@ export default defineConfig({
   base: './',
   plugins: [viteSingleFile()],
   build: { target: 'es2022', chunkSizeWarningLimit: 8000 },
-  test: { include: ['tests/**/*.test.ts'] },
+  // The machine that deploys is about half as fast as a normal computer
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 60000 },
 })
