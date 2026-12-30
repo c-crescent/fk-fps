@@ -2,7 +2,7 @@
 
 A roguelike FPS in the browser. The design and roadmap are in [DESIGN.md](DESIGN.md).
 
-So far: waves of melee and ranged machines (Scrappers and Gunners), the Rifle kit, a target range, a live tuning panel and a frame-rate stress test.
+So far: waves of melee and ranged machines (Scrappers and Gunners), a big one (Stomper), the Rifle kit, a target range, a live tuning panel and a frame-rate stress test.
 TypeScript, Three.js, Rapier and Vite. No server and no network calls.
 
     npm install

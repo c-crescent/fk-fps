@@ -1,11 +1,11 @@
 import type { Box } from '../content/range'
 
-const CELL = 1, RADIUS = 0.4, CLEARANCE = 1.3, STEP = 0.45, CLIMB = 0.47, EDGE = 0.3, DROP = 5.5
+const CELL = 1, STEP = 0.45, CLIMB = 0.47, EDGE = 0.3, DROP = 5.5
 const STRAIGHT = 5, DIAGONAL = 7, RING = 8
 
 /**
  * Walkable grid with several floors per cell (under and on top of the bridge), plus one shared
- * "which way to the player" map. One map serves any number of machines, so crowds are cheap.
+ * "which way to the player" map. One map serves any number of machines of similar size, so crowds are cheap.
  */
 export class Nav {
   readonly count: number
@@ -19,7 +19,7 @@ export class Nav {
   private readonly inFrom: Int32Array; private readonly inNode: Int32Array; private readonly inCost: Uint8Array
   private readonly ring: number[][] = Array.from({ length: RING }, () => [])
 
-  constructor(boxes: readonly Box[], bounds: { x: number; z: number }) {
+  constructor(boxes: readonly Box[], bounds: { x: number; z: number }, radius = 0.4, clearance = 1.3) {
     const solid = boxes.filter((b) => b.only !== 'visible')
     this.minX = -bounds.x; this.minZ = -bounds.z
     this.w = Math.round((bounds.x * 2) / CELL); this.h = Math.round((bounds.z * 2) / CELL)
@@ -33,9 +33,9 @@ export class Nav {
       for (const y of tops) {
         if (y - last < 0.05) continue
         const blocked = solid.some((b) => {
-          if (!covers(b, x, z, RADIUS)) return false
+          if (!covers(b, x, z, radius)) return false
           const top = topAt(b, z), bottom = top - thickness(b)
-          return top > y + STEP && bottom < y + CLEARANCE
+          return top > y + STEP && bottom < y + clearance
         })
         // Stay off the very edge of platforms, where a machine's feet would slip
         const supported = [[EDGE, 0], [-EDGE, 0], [0, EDGE], [0, -EDGE]].every(([ox, oz]) =>

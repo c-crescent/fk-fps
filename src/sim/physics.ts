@@ -8,9 +8,10 @@ export const DT = 1 / STEP_HZ
 export const GROUP = {
   player: (2 << 16) | 0xffff,
   enemy: (4 << 16) | 0xffff,
+  heavy: (8 << 16) | 0xffff,                    // big machines: solid to the player
   playerMoves: (2 << 16) | (0xffff & ~4),        // small machines slow you down but never trap you
-  enemyMoves: (4 << 16) | (0xffff & ~(4 | 2)),
-  wallsOnly: (0xffff << 16) | (0xffff & ~(4 | 2)),
+  enemyMoves: (4 << 16) | (0xffff & ~(8 | 4 | 2)),
+  wallsOnly: (0xffff << 16) | (0xffff & ~(8 | 4 | 2)),
   notPlayer: (0xffff << 16) | (0xffff & ~2),
 }
 
@@ -49,8 +50,8 @@ export class Physics {
     return { body, collider }
   }
 
-  addBall(body: RAPIER.RigidBody, radius: number, y: number, group = 0xffffffff): RAPIER.Collider {
-    return this.world.createCollider(RAPIER.ColliderDesc.ball(radius).setTranslation(0, y, 0).setCollisionGroups(group), body)
+  addBall(body: RAPIER.RigidBody, radius: number, y: number, group = 0xffffffff, z = 0): RAPIER.Collider {
+    return this.world.createCollider(RAPIER.ColliderDesc.ball(radius).setTranslation(0, y, z).setCollisionGroups(group), body)
   }
 
   castRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number,

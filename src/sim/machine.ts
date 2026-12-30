@@ -10,19 +10,22 @@ import type { Rng } from './rng'
 const GRAVITY = 27
 export const THINK_EVERY = 10
 
-export interface Shape { radius: number; height: number; headY: number; headRadius: number }
+export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number }
 
 /** What a machine can see and use during a fight. */
 export interface FightContext {
   tick: number
   t: Tuning
   nav: Nav
+  /** Paths wide enough for big machines. */
+  bigNav: Nav
   physics: Physics
   player: Player
   machines: readonly Machine[]
   events: EventQueue
   hurt(amount: number, x: number, z: number): void
   fire(x: number, y: number, z: number): void
+  stomp(x: number, y: number, z: number): void
 }
 
 /** Everything machines share: body, health, path following, keeping apart. Subclasses decide what to do. */
@@ -50,13 +53,15 @@ export abstract class Machine {
   /** Seconds spent pushing against something without getting anywhere. */
   protected blockedFor = 0
   private checkX = 0; private checkZ = 0; private checkTime = 0
+  private readonly spin = { x: 0, y: 0, z: 0, w: 1 }
   private readonly want = { x: 0, y: 0, z: 0 }
   private readonly moved = { x: 0, y: 0, z: 0 }
 
   constructor(protected physics: Physics, protected rng: Rng, protected index: number, readonly shape: Shape) {
-    const made = physics.addCapsule(shape.radius, shape.height, GROUP.enemy)
+    const heavy = shape.radius > 0.7, group = heavy ? GROUP.heavy : GROUP.enemy
+    const made = physics.addCapsule(shape.radius, shape.height, group)
     this.body = made.body; this.torso = made.collider
-    this.head = physics.addBall(made.body, shape.headRadius, shape.headY - shape.height / 2, GROUP.enemy)
+    this.head = physics.addBall(made.body, shape.headRadius, shape.headY - shape.height / 2, group, shape.headForward ?? 0)
     this.solid(false)
   }
 
@@ -160,14 +165,19 @@ export abstract class Machine {
     this.sync(false)
   }
 
-  protected face(angle: number, dt: number): void {
+  protected face(angle: number, dt: number, rate = 12): void {
     const turn = angle - this.yaw
-    this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 12)
+    this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * rate)
   }
 
   private sync(jump: boolean): void {
     this.want.x = this.x; this.want.y = this.y + this.shape.height / 2; this.want.z = this.z
     if (jump) this.body.setTranslation(this.want, true)
     this.body.setNextKinematicTranslation(this.want)
+    if (this.shape.headForward) {
+      // The weak point sits off-centre, so the body has to turn with the machine
+      this.spin.y = Math.sin(this.yaw / 2); this.spin.w = Math.cos(this.yaw / 2)
+      this.body.setNextKinematicRotation(this.spin)
+    }
   }
 }

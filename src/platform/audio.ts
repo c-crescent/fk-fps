@@ -1,6 +1,6 @@
 type SoundName = 'shot' | 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap'
+  | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -42,6 +42,10 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   specialReady: [0.2, () => (t) => (Math.sin(TAU * 740 * t) + (t > 0.07 ? Math.sin(TAU * 1110 * t) : 0)) * 0.22 * Math.exp(-t * 16)],
   dash: [0.2, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * (0.1 + 0.4 * (1 - p)); return lp * Math.sin(Math.PI * p ** 0.5) * 0.7 } }],
   leap: [0.45, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * (0.06 + 0.3 * Math.sin(p * Math.PI)); return lp * Math.sin(Math.PI * p ** 0.6) * 0.95 } }],
+  // Low grinding rise, far below the other two warnings
+  raise: [0.85, () => { let ph = 0, lp = 0; return (t, p) => { ph += (48 + 62 * p) / 44100; lp += (noise() - lp) * 0.05; return Math.tanh((((ph % 1) * 2 - 1) * 0.7 + lp * 1.5) * (0.6 + 0.4 * Math.sin(TAU * 17 * t))) * 0.75 * Math.min(1, p * 5) } }],
+  stomp: [0.8, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.3 * (1 - p) ** 3 + 0.015); ph += (30 + 80 * Math.exp(-t * 20)) / 44100; return Math.tanh((lp * 2 * Math.exp(-t * 8) + Math.sin(ph * TAU) * 1.7 * Math.exp(-t * 6)) * 1.5) * 0.9 * (1 - p) } }],
+  bigKill: [1.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.4 * (1 - p) ** 3 + 0.02); ph += (120 * (1 - p) ** 2 + 26) / 44100; return Math.tanh((lp * 2.4 * Math.exp(-t * 3) + Math.sin(ph * TAU) * Math.exp(-t * 2.5)) * 1.7) * 0.85 * (1 - p) } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],
 }

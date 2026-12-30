@@ -50,6 +50,14 @@ export const DEFAULT_TUNING = {
   boltSpeed: 28,
   boltDamage: 14,
 
+  stomperHealth: 800,
+  stomperSpeed: 3,
+  stomperWindup: 0.9,
+  stomperRest: 2,
+  shockSpeed: 14,
+  shockRange: 17,
+  shockDamage: 25,
+
   grenadeDamage: 120,
   grenadeRadius: 4.5,
   grenadeCooldown: 6,
@@ -122,6 +130,15 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'gunnerGap', label: 'Gap between shots', min: 0, max: 2, step: 0.05, unit: 's' },
     { key: 'boltSpeed', label: 'Shot speed', min: 8, max: 80, step: 1, unit: 'm/s' },
     { key: 'boltDamage', label: 'Damage', min: 0, max: 60, step: 1 },
+  ] },
+  { title: 'Stomper', fields: [
+    { key: 'stomperHealth', label: 'Health', min: 100, max: 3000, step: 50 },
+    { key: 'stomperSpeed', label: 'Walk speed', min: 0.5, max: 10, step: 0.25, unit: 'm/s' },
+    { key: 'stomperWindup', label: 'Wind-up', min: 0.2, max: 2.5, step: 0.05, unit: 's' },
+    { key: 'stomperRest', label: 'Rest between stomps', min: 0, max: 8, step: 0.1, unit: 's' },
+    { key: 'shockSpeed', label: 'Ring speed', min: 4, max: 40, step: 1, unit: 'm/s' },
+    { key: 'shockRange', label: 'Ring range', min: 5, max: 40, step: 1, unit: 'm' },
+    { key: 'shockDamage', label: 'Damage', min: 0, max: 100, step: 1 },
   ] },
   { title: 'Grenade', fields: [
     { key: 'grenadeDamage', label: 'Damage', min: 10, max: 400, step: 10 },

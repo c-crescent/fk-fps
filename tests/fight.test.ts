@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { hasFoundation, waveGroup } from '../src/content/machines'
+import { arrivalOrder, hasFoundation, waveGroup } from '../src/content/machines'
 import { RANGE } from '../src/content/range'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
@@ -170,7 +170,69 @@ describe('gunner', () => {
   })
 })
 
+/** One stomper and no waves. */
+function giant(sx: number, sy: number, sz: number, px: number, py: number, pz: number, tuning = {}) {
+  const w = make(tuning)
+  ;(w.fight as unknown as { pause: number }).pause = 1e9
+  w.player.teleport(px, py, pz)
+  const s = w.fight!.stompers[0]!
+  s.spawn(sx, sy, sz, w.tuning)
+  return { w, s }
+}
+describe('stomper', () => {
+  it('hits a player who stays on the floor, after a long warning', () => {
+    const { w } = giant(0, 0, 10, 0, 0, 20); let raised = -1, i = 0
+    run(w, 6, {}, () => { i++; if (raised < 0 && count(w, 'raise')) raised = i; return w.player.hp < 100 })
+    expect(w.player.hp).toBe(75); expect((i - raised) / STEP_HZ).toBeGreaterThan(1.2)
+  })
+  it.each([14, 9, 3])('one normal jump clears the ring from %s m away, with time to spare', (far) => {
+    let safe = 0
+    for (let lead = 0; lead <= 0.7; lead += 0.05) {
+      const { w, s } = giant(0, 0, 20 - far, 0, 0, 20, { stomperSpeed: 0.01, stomperRest: 99 }); let jumped = false
+      run(w, 4, {}, (c) => {
+        const r = w.fight!.shocks.items[0]!
+        // Close up, the jump has to start before the foot lands
+        const until = r.on ? (Math.hypot(r.x, 20 - r.z) - r.r) / 14 : s.state === 'raise' ? 0.9 - s.time + (far - 1.75) / 14 : 9
+        if (!jumped && until < lead) { jumped = true; c.jump = true }
+      })
+      if (jumped && w.player.hp === 100) safe++
+    }
+    process.stdout.write(`ring from ${far} m: jump window about ${(safe * 0.05).toFixed(2)} s\n`)
+    expect(safe).toBeGreaterThanOrEqual(7)
+  })
+  it('the ring does not reach players on a platform', () => {
+    const { w } = giant(-10, 0, -10, -16, 3, -10); w.fight!.shocks.fire(-10, 0, -10); run(w, 1.2); expect(w.player.hp).toBe(100)
+  })
+  it.each([['across the room', 0, 0, -12, 0, 0, 20], ['up the ramp', 0, 0, 14, -19, 3, -15], ['up the stairs', 0, 0, 14, 20, 3, -15], ['around cover', 0, 0, -9, 0, 0, -1.5], ['past the pillars', 14, 0, -9, -12, 0, 17]])(
+    'walks to you: %s', (_n, sx, sy, sz, px, py, pz) => {
+      const { w } = giant(sx, sy, sz, px, py, pz)
+      expect(run(w, 28, {}, () => w.player.hp < 100)).toBeLessThan(27)
+    })
+  it('has its weak point on the front only', () => {
+    const aim = (behind: boolean) => {
+      const { w, s } = giant(0, 0, 14, 0, 0, 20, { stomperSpeed: 0.01, shockDamage: 0 }); run(w, 1.5)
+      if (behind) { w.player.teleport(0, 0, 8); run(w, 1 / STEP_HZ) }
+      const hp = s.hp; run(w, 1 / STEP_HZ, { fire: true, yaw: behind ? Math.PI : 0, pitch: Math.atan2(1.5 - 1.62, 5) }); return hp - s.hp
+    }
+    expect(aim(false)).toBe(50); expect(aim(true)).toBe(20)
+  })
+  it('is solid to the player', () => {
+    const { w, s } = giant(0, 0, 14, 0, 0, 20, { stomperSpeed: 0.01, shockDamage: 0 }); run(w, 0.3); run(w, 1.5, { forward: 1 })
+    expect(w.player.z).toBeGreaterThan(s.z + 0.9)
+  })
+  it('only one attacks at a time', () => {
+    const w = make({ health: 1e6 }); (w.fight as unknown as { pause: number }).pause = 1e9
+    w.fight!.stompers.forEach((s, i) => s.spawn(-8 + i * 8, 0, 8, w.tuning)); let most = 0
+    run(w, 14, {}, () => { most = Math.max(most, w.fight!.stompers.filter((s) => s.attacking).length) })
+    expect(most).toBe(1); expect(count(w, 'stomp')).toBeGreaterThan(4)
+  })
+})
+
 describe('waves', () => {
+  it('bring the first stomper in wave 3, with small machines around it', () => {
+    expect(waveGroup(2).stomper).toBe(0); expect(waveGroup(3).stomper).toBe(1)
+    const order = arrivalOrder(waveGroup(3)); expect(order[0]).not.toBe('stomper'); expect(order.at(-1)).not.toBe('stomper')
+  })
   it('always pair at least one melee with one ranged machine', () => {
     for (let n = 1; n <= 60; n++) expect(hasFoundation(waveGroup(n)), `wave ${n}`).toBe(true)
   })

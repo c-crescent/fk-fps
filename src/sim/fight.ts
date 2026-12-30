@@ -1,4 +1,4 @@
-import { waveGroup, type MachineKind } from '../content/machines'
+import { arrivalOrder, ROLES, waveGroup, type MachineKind } from '../content/machines'
 import { RANGE } from '../content/range'
 import type { Tuning } from '../content/tuning'
 import { Bolts } from './bolts'
@@ -10,6 +10,8 @@ import { DT, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
 import type { Rng } from './rng'
 import { Scrapper } from './scrapper'
+import { Shocks } from './shocks'
+import { Stomper } from './stomper'
 
 const FIRST_BREAK = 1.5, BREAK = 2.5
 
@@ -17,9 +19,12 @@ const FIRST_BREAK = 1.5, BREAK = 2.5
 export class Fight {
   readonly scrappers: Scrapper[]
   readonly gunners: Gunner[]
+  readonly stompers: Stomper[]
   readonly machines: Machine[]
+  readonly shocks = new Shocks()
   readonly bolts: Bolts
-  readonly nav = new Nav(RANGE.boxes, { x: 24, z: 28 })
+  readonly nav = new Nav(RANGE.boxes, RANGE.walls)
+  readonly bigNav = new Nav(RANGE.boxes, RANGE.walls, 0.95, 2.5)
   wave = 0
   seconds = 0
   /** Machines of this wave that have not appeared yet. */
@@ -30,15 +35,19 @@ export class Fight {
   private shotGap = 0
   private navGap = 0
   private navNode = -2
+  private bigGap = 0
+  private heavyGap = 0
   private readonly ctx: FightContext
 
   constructor(physics: Physics, private rng: Rng, t: Tuning, player: Player, events: EventQueue, hurt: FightContext['hurt']) {
     this.scrappers = Array.from({ length: 14 }, (_, i) => new Scrapper(physics, rng, i))
     this.gunners = Array.from({ length: 8 }, (_, i) => new Gunner(physics, rng, 14 + i))
-    this.machines = [...this.scrappers, ...this.gunners]
+    this.stompers = Array.from({ length: 3 }, (_, i) => new Stomper(physics, rng, 22 + i))
+    this.machines = [...this.scrappers, ...this.gunners, ...this.stompers]
     this.bolts = new Bolts(physics)
-    this.ctx = { tick: 0, t, nav: this.nav, physics, player, machines: this.machines, events, hurt,
-      fire: (x, y, z) => this.bolts.fire(x, y, z, player, t, events) }
+    this.ctx = { tick: 0, t, nav: this.nav, bigNav: this.bigNav, physics, player, machines: this.machines, events, hurt,
+      fire: (x, y, z) => this.bolts.fire(x, y, z, player, t, events),
+      stomp: (x, y, z) => this.shocks.fire(x, y, z) }
   }
 
   get aliveCount(): number { let n = 0; for (const m of this.machines) if (m.alive) n++; return n }
@@ -56,41 +65,44 @@ export class Fight {
       if (node !== this.navNode) { this.navNode = node; this.nav.aim(p.x, p.y, p.z); this.navGap = 0.12 }
     }
 
+    this.bigGap -= DT
+    if (this.bigGap <= 0 && this.stompers.some((s) => s.alive)) { this.bigNav.aim(p.x, p.y, p.z); this.bigGap = 0.25 }
+
     // Attacks take turns: a limited number at once, never two of a kind starting on the same beat
-    this.meleeGap -= DT; this.shotGap -= DT
+    this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT
     let melee = 0, shots = 0
     for (const s of this.scrappers) if (s.attacking) melee++
     for (const g of this.gunners) if (g.attacking) shots++
+    let heavies = 0
+    for (const s of this.stompers) if (s.attacking) heavies++
     p.crowded = false
     for (const m of this.machines) {
       if (!m.alive) continue
-      const ranged = m.kind === 'gunner', was = m.attacking
-      m.step(DT, ctx, ranged ? this.shotGap <= 0 && shots < t.gunnerTurns : this.meleeGap <= 0 && melee < t.scrapperTurns)
-      if (!was && m.attacking) { if (ranged) { shots++; this.shotGap = t.gunnerGap } else { melee++; this.meleeGap = 0.22 } }
-      if (Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
+      const role = ROLES[m.kind], was = m.attacking
+      m.step(DT, ctx, role === 'heavy' ? this.heavyGap <= 0 && heavies < 1
+        : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns : this.meleeGap <= 0 && melee < t.scrapperTurns)
+      if (!was && m.attacking) {
+        if (role === 'heavy') { heavies++; this.heavyGap = t.stomperWindup + 0.9 }
+        else if (role === 'ranged') { shots++; this.shotGap = t.gunnerGap } else { melee++; this.meleeGap = 0.22 }
+      }
+      if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
     }
     this.bolts.step(DT, p, t, events, ctx.hurt)
+    this.shocks.step(DT, p, t, ctx.hurt)
   }
 
   private direct(t: Tuning, p: Player, events: EventQueue): void {
     if (this.pause > 0) {
       this.pause -= DT
       if (this.pause <= 0) {
-        const size = waveGroup(++this.wave)
-        // Spread the Gunners evenly through the wave, so the push and the pull arrive together
-        const total = size.scrapper + size.gunner
-        for (let i = 0, g = 0; i < total; i++) {
-          const gunner = Math.floor(((i + 1) * size.gunner) / total) > g
-          if (gunner) g++
-          this.queue.push(gunner ? 'gunner' : 'scrapper')
-        }
+        this.queue.push(...arrivalOrder(waveGroup(++this.wave)))
         events.push('wave', 0, 0, 0, 0, 0, 0, this.wave)
       }
       return
     }
     this.spawnGap -= DT
     if (this.queue.length && this.spawnGap <= 0) {
-      const pool: Machine[] = this.queue[0] === 'gunner' ? this.gunners : this.scrappers
+      const pool: Machine[] = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers }[this.queue[0]!]
       const free = pool.find((m) => !m.alive)
       if (free) {
         const at = this.spawnPoint(p)

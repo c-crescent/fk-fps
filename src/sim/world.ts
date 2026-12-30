@@ -94,14 +94,15 @@ export class World {
   private readonly blast = (x: number, y: number, z: number, radius: number, damage: number): void => {
     for (const m of this.fight?.machines ?? this.targets) {
       if (!m.alive) continue
-      const cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = m.x - x, dz = m.z - z, d = Math.hypot(dx, cy - y, dz)
+      const cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = m.x - x, dz = m.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
+      const d = Math.max(0, Math.hypot(dx, cy - y, dz) + 0.4 - wide)
       if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, m.x, cy, m.z)) continue
       if (m.damage(damage * (1 - 0.5 * Math.min(1, d / radius)))) this.killed(m, dx / (d || 1), 0.4, dz / (d || 1), false)
     }
   }
 
   private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean): void {
-    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m && m.kind === 'gunner' ? 1 : 0, weak)
+    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2 }[m.kind] : 0, weak)
     this.reward()
   }
 
