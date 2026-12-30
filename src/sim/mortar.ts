@@ -2,7 +2,7 @@ import type { Tuning } from '../content/tuning'
 import { Machine, type FightContext, type Shape } from './machine'
 import type { Nav } from './nav'
 import { GROUP, type Physics } from './physics'
-import type { Player } from './player'
+import { PLAYER, type Player } from './player'
 import type { Rng } from './rng'
 
 const SHAPE: Shape = { radius: 0.85, height: 1.75, headY: 2.05, headRadius: 0.4, headForward: 0.1, halfWidth: 1.05, halfLength: 1.05 }
@@ -63,7 +63,8 @@ export class Mortar extends Machine {
           const near = Math.hypot(p.x - this.x, p.z - this.z)
           this.backing = near < NEAR + 3
           if (this.backing) this.backOff(ctx.bigNav, p, near)
-          else if (dist > FAR) this.followPath(ctx.bigNav, p)
+          // The last one standing comes out of hiding, so that you never have to look for it
+          else if (dist > FAR || (ctx.machines.every((m) => m === this || !m.alive) && !this.physics.sees(this.x, this.y + 1.5, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z))) this.followPath(ctx.bigNav, p)
           else this.goX = this.goZ = 0
         }
         const l = Math.hypot(this.goX, this.goZ)

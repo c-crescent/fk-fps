@@ -158,7 +158,7 @@ describe('utilities', () => {
       const p = w.player, m = w.fight!.machines.find((x) => x.alive); c.forward = k % 300 < 200 ? 1 : -1; c.right = k % 170 < 85 ? 1 : -1
       if (m) c.yaw = Math.atan2(p.x - m.x, p.z - m.z)
       c.melee = k % 70 === 0; c.jump = k % 95 === 0; c.movement = k % 210 === 0; c.special = k % 400 === 0; k++
-      for (const a of [p, ...w.fight!.machines.filter((x) => x.alive)]) if (!(a.y > -0.1 && Math.abs(a.x) < 26 && Math.abs(a.z) < 30)) throw new Error(`outside: ${a.x} ${a.y} ${a.z}`)
+      for (const a of [p, ...w.fight!.machines.filter((x) => x.alive)]) /* only a pit may swallow someone */ if (!((a.y > -0.1 || w.physics.inPit(a.x, a.z, 0)) && Math.abs(a.x) < 26 && Math.abs(a.z) < 30)) throw new Error(`outside: ${a.x} ${a.y} ${a.z}`)
     })
     expect(w.stats.kills).toBeGreaterThan(5)
   }, 30000)

@@ -176,3 +176,23 @@ describe('hazards', () => {
     const w = at(2, 0, 0, 8, {}, { movement: ['jetPack', 'jetHover'] }); run(w, 0.2); run(w, 1, { movement: true, movementHeld: true }); run(w, 2.6, { movementHeld: true, forward: 1 }); expect(count(w, 'fell')).toBe(0); expect(w.player.z).toBeLessThan(-4.5)
   })
 })
+
+describe('tall machines and ramps', () => {
+  it.each([['gunners', -21.1, 13.4], ['gunners', 21.5, -14], ['lancers', -21.5, 14], ['lancers', 14, -13.5]] as const)('%s next to a ramp at %d, %d find their way out', (kind, x, z) => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e9 }, { seed: 3, fight: true, room: 2 }), f = w.fight!, m = f[kind][0]!
+    f.nextIn(1e9); w.player.teleport(x > 0 ? -12 : 12, 0.05, z > 0 ? -25 : 25); m.spawn(x, 0, z, w.tuning)
+    let i = 0; while (i < 25 * 120 && !m.attacking) { w.step(newCommand()); w.events.clear(); i++ }
+    expect(m.attacking).toBe(true)
+  }, 30000)
+})
+
+describe('the last Mortar', () => {
+  it('comes out from behind cover when it is the only one left', () => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e9 }, { seed: 3, fight: true, room: 0 }), f = w.fight!, m = f.mortars[0]!, p = w.player
+    f.nextIn(1e9); p.teleport(4, 0.05, -27.5); m.spawn(-0.3, 0, -11.2, w.tuning)
+    const seen = () => w.physics.sees(p.x, p.y + 1.6, p.z, m.x, m.centerY, m.z)
+    run(w, 1); expect(seen(), 'hidden at first').toBe(false)
+    let i = 0; while (i < 25 * 120 && !seen()) { w.step(newCommand()); w.events.clear(); i++ }
+    expect(seen()).toBe(true)
+  }, 30000)
+})

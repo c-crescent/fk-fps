@@ -18,7 +18,7 @@ export abstract class Shooter extends Machine {
 
   /** Close in without a view, back off when crowded, otherwise drift sideways. */
   protected decide(ctx: FightContext, dx: number, dz: number, dist: number, range: number): void {
-    const { nav, physics } = ctx, p = this.fooled ? ctx.ghost : ctx.player, ux = dx / dist, uz = dz / dist
+    const { tallNav: nav, physics } = ctx, p = this.fooled ? ctx.ghost : ctx.player, ux = dx / dist, uz = dz / dist
     this.sees = physics.sees(this.x, this.y + this.muzzle, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z)
     if (!this.sees || dist > range) {
       this.followPath(nav, p)
