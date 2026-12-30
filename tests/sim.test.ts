@@ -44,7 +44,7 @@ describe('movement', () => {
   })
   it('dash lasts a full second on the ground and does not jump by itself', () => {
     const w = make(); w.player.teleport(-3, 0.05, 27); run(w, 0.3); const z = w.player.z, floor = w.player.y; let t = 0
-    run(w, 1.2, { movement: true, forward: 1 }, () => { if (w.player.dashTimer > 0) { t++; expect(-w.player.vz).toBeCloseTo(20, 0) } expect(Math.abs(w.player.y - floor)).toBeLessThan(0.03) })
+    run(w, 1.2, { movement: true, forward: 1 }, () => { if (w.player.dashTimer > 0) { t++; expect(-w.player.vz).toBeCloseTo(DEFAULT_TUNING.dashJumpSpeed, 0) } expect(Math.abs(w.player.y - floor)).toBeLessThan(0.03) })
     process.stdout.write(`dash: ${(t / STEP_HZ).toFixed(2)} s, ${(z - w.player.z).toFixed(1)} m after 1.2 s\n`)
     expect(t / STEP_HZ).toBeCloseTo(1, 1); expect(count(w, 'leap')).toBe(0)
   })
@@ -52,7 +52,7 @@ describe('movement', () => {
     const w = make(); w.player.teleport(-3, 0.05, 27); run(w, 0.3)
     run(w, at, { movement: true }); run(w, 0.1, { jump: true })
     expect(count(w, 'leap')).toBe(1); expect(w.player.dashTimer).toBe(0); expect(w.player.grounded).toBe(false)
-    expect(-w.player.vz).toBeGreaterThan(19.5); run(w, 0.05, { jump: true }); expect(count(w, 'airjump')).toBe(0)
+    expect(-w.player.vz).toBeGreaterThan(DEFAULT_TUNING.dashJumpSpeed - 0.5); run(w, 0.05, { jump: true }); expect(count(w, 'airjump')).toBe(0)
   })
   it('dash cooldown starts when the dash is over', () => {
     const w = make({}, { dashJumpSpeed: 10 }); run(w, 0.3); run(w, 1.05, { movement: true })
@@ -61,7 +61,7 @@ describe('movement', () => {
   })
   it('dash can be steered, falls off ledges and ends against a wall', () => {
     const w = make(); w.player.teleport(-10, 0.05, 24); run(w, 0.3); run(w, 0.1, { movement: true, forward: 1 }); run(w, 0.7, { right: 1 })
-    expect(w.player.vx).toBeGreaterThan(19); expect(Math.abs(w.player.vz)).toBeLessThan(2)
+    expect(w.player.vx).toBeGreaterThan(DEFAULT_TUNING.dashJumpSpeed - 1); expect(Math.abs(w.player.vz)).toBeLessThan(2)
     const ledge = make(); ledge.player.teleport(-15, 3.05, -10); run(ledge, 0.3); run(ledge, 0.9, { movement: true, right: 1 }); expect(ledge.player.y).toBeLessThan(0.2)
     const wall = make(); wall.player.teleport(20, 0.05, 20); run(wall, 0.3); run(wall, 0.5, { movement: true, right: 1 }); expect(wall.player.dashTimer).toBe(0)
   })

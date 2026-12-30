@@ -7,7 +7,7 @@ export const DEFAULT_TUNING = {
   gravity: 27,
   jumpHeight: 1.5,
   airJumps: 0,                     // a second jump comes from an upgrade
-  dashJumpSpeed: 20,
+  dashJumpSpeed: 15,
   dashJumpTime: 1,
   dashJumpSteer: 150,
   dashJumpHeight: 3,               // twice a normal jump
