@@ -39,6 +39,7 @@ export class Ram extends Machine {
 
   get attacking(): boolean { return this.alive && (this.state === 'aim' || this.state === 'rush') }
   protected begin(t: Tuning): void { this.hp = t.ramHealth; this.rest = 0.5; this.lane = this.pitch = this.wary = 0; this.ghost = false; this.enter('spawn') }
+  protected override interrupt(): void { if (this.state === 'aim') { this.enter('drive'); this.loose = true } }
   private enter(s: RamState): void { this.state = s; this.time = 0 }
 
   /** While charging it passes through the player instead of pinning them. */
@@ -149,6 +150,8 @@ export class Ram extends Machine {
     this.travelled += gone
     if (!this.hasHit && p.y < this.y + 1.3 && this.overlap(p, this.x, this.z, this.yaw) > 0.12) {
       this.hasHit = true
+      // Rolled right through it
+      if (p.moves.safe) return
       // Knocks you aside, never along the lane or into the wall ahead
       const side = (p.x - this.x) * c - (p.z - this.z) * s >= 0 ? 1 : -1
       p.dashTimer = 0; p.vx = c * side * 9 + s * 4; p.vz = -s * side * 9 + c * 4; p.vy = 5; p.grounded = false

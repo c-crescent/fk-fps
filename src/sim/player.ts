@@ -99,7 +99,7 @@ export class Player {
     }
     if (this.moves.goBack(dt)) return
 
-    if (this.jumpBuffer > 0 && this.dashTimer <= 0) {
+    if (this.jumpBuffer > 0 && this.dashTimer <= 0 && !this.moves.slamming) {
       const fromGround = this.grounded || this.sinceGround < COYOTE
       if (fromGround || this.airJumpsLeft > 0) {
         if (!fromGround) this.airJumpsLeft--

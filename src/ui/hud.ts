@@ -1,6 +1,6 @@
 import type { Tuning } from '../content/tuning'
 import { BOSS_ROOM, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
-import { DUAL } from '../content/upgrades'
+import { DUAL, ROLL } from '../content/upgrades'
 import { Revolver } from '../sim/revolver'
 import type { World } from '../sim/world'
 import { $ } from './dom'
@@ -30,6 +30,7 @@ export class Hud {
     const { build, player: p } = world, chips: string[] = []
     if (world.safeFor > 0) chips.push(`Invulnerable ${Math.ceil(world.safeFor)}`)
     if (p.over > 0) chips.push(`Overhealth ${Math.ceil(p.over)}`)
+    if (world.roll.guardFor > 0) chips.push(`Damage taken −${Math.round((1 - ROLL.guard) * 100)}%`)
     if (build.has('shield')) chips.push(`Shield ${Math.ceil(p.shield)}`)
     if (build.has('block')) chips.push(world.blockCooldown > 0 ? `Block in ${Math.ceil(world.blockCooldown)}` : 'Block ready')
     if (build.has('revive') && !world.revived) chips.push('Revive ready')

@@ -127,7 +127,7 @@ export class Dual {
       if (this.element === FIRE) this.ignite(foe, damage * DUAL.fireDamage, this.has('adaptFire'))
       if (this.element === FROST) {
         foe.chill = this.has('adaptFrost') ? Math.min(DUAL.frostMost, foe.chill + 1) : 1
-        foe.slowFor = DUAL.frostTime; foe.slowTo = DUAL.frost - DUAL.frostMore * (foe.chill - 1)
+        foe.slow(DUAL.frost - DUAL.frostMore * (foe.chill - 1), DUAL.frostTime)
       }
       if (this.element === SHOCK) foe.shockFor = DUAL.shockTime
     }

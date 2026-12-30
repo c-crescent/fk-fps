@@ -40,6 +40,9 @@ export class Stomper extends Machine {
 
   get attacking(): boolean { return this.alive && this.state === 'raise' }
   protected begin(t: Tuning): void { this.hp = t.stomperHealth; this.rest = 0.5; this.tilt = this.ptilt = 0; this.enter('spawn') }
+  /** Drops back onto its front feet without a ring. */
+  protected override interrupt(): void { if (this.state === 'raise') { this.enter('walk'); this.planted = false; this.tilt = 0; this.poseColliders() } }
+  override hold(dt: number, ctx: FightContext): void { this.ptilt = this.tilt; super.hold(dt, ctx) }
   private enter(s: StomperState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {

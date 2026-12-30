@@ -74,6 +74,8 @@ export class Kestrel extends Machine {
   /** It flies over your head: nothing to walk around, and too heavy to push. */
   override get blocks(): boolean { return false }
   override shove(): void {}
+  override stun(): void {}
+  override toss(): void {}
 
   protected begin(t: Tuning): void {
     this.hp = this.boss ? t.kestrelBossHealth : t.kestrelHealth

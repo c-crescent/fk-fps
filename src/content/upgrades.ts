@@ -107,7 +107,7 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
     ] },
   ],
 }
-/** Deadeye's trees. An empty one is designed but not built yet. */
+/** Deadeye's trees. */
 export const DEADEYE_TREES: typeof TREES = {
   weapon: [
     { id: 'sniper', title: 'Sniper', text: 'Hold the right mouse button to look through a scope. Much more damage per shot at any distance, but slower, and inaccurate without the scope.', next: [
@@ -143,7 +143,33 @@ export const DEADEYE_TREES: typeof TREES = {
       { id: 'adaptShock', title: 'Overload', text: 'More bullets shock, and hits on shocked machines may explode.' },
     ] },
   ],
-  movement: [],
+  movement: [
+    { id: 'rollTwo', title: 'Double Roll', text: 'Holds two rolls.', next: [
+      { id: 'rollThree', title: 'Triple Roll', text: 'Holds three rolls.' },
+      { id: 'rollClimb', title: 'Climbing Roll', text: 'Rolling into a wall carries you up it, and over the top of anything up to 3 metres high.' },
+      { id: 'rollFlash', title: 'Flash Roll', text: 'Rolling sets off a flash that stuns machines near you and breaks off attacks they are preparing.' },
+    ] },
+    { id: 'rollSafe', title: 'Protected', text: 'Nothing can hurt you while you roll.', next: [
+      { id: 'rollShove', title: 'Combat Roll', text: 'Rolling throws back every small machine near you.' },
+      { id: 'rollGuard', title: 'Afterguard', text: 'Take half damage for 1.5 seconds after a roll.' },
+      { id: 'rollReload', title: 'Free Reload', text: 'Every roll reloads your weapon.' },
+    ] },
+    { id: 'slam', title: 'Slam', text: 'Roll in the air to slam into the ground and damage everything around you. Higher falls hit harder.', next: [
+      { id: 'slamLaunch', title: 'Launch', text: 'The slam throws small machines up. They are helpless until they land.' },
+      { id: 'slamSlow', title: 'Slow', text: 'The slam halves movement for 3 seconds.' },
+      { id: 'slamRebound', title: 'Rebound', text: 'Press again within a second of a slam to jump back up to where it started.' },
+    ] },
+  ],
+}
+/** Deadeye's roll. Damage values are plain numbers, like the grenade's: weapon damage does not change them. */
+export const ROLL = {
+  // Climbing: higher than the platforms and terraces, lower than the walls of the room
+  climbMost: 3.6, climbTime: 0.32,
+  // A machine that was stunned cannot be stunned again for `flashRest`, so nothing can be held still for good
+  flashReach: 6, flashSmall: 1.5, flashBig: 0.8, flashRest: 3,
+  shoveReach: 2.4, guard: 0.5, guardTime: 1.5,
+  slamSpeed: 32, slamRadius: 4, slamDamage: 40, slamPerMetre: 20, slamMost: 5,
+  launchUp: 13, slow: 0.5, slowTime: 3, reboundTime: 1,
 }
 /** Damage values are multiples of the revolver's damage; spreads and angles are in degrees. */
 export const REVOLVER = {

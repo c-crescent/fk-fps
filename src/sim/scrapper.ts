@@ -20,6 +20,7 @@ export class Scrapper extends Machine {
   get attacking(): boolean { return this.alive && (this.state === 'windup' || this.state === 'lunge') }
   protected begin(t: Tuning): void { this.hp = t.scrapperHealth; this.open = false; this.enter('spawn') }
   protected override get reckless(): boolean { return super.reckless || this.state === 'lunge' }
+  protected override interrupt(): void { if (this.state === 'windup') this.enter('chase') }
   private enter(s: ScrapperState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {

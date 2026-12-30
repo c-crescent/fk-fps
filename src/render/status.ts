@@ -3,9 +3,9 @@ import { GRENADE } from '../content/upgrades'
 import type { World } from '../sim/world'
 import { lerp } from './rig'
 
-const MOST = 40, SLOW = 0x35c4f0, FROST = 0xe4fbff, MARK = 0xff2fa8, FIRE = 0xff6a1a, SHOCK = 0xffe03a
+const MOST = 40, SLOW = 0x35c4f0, FROST = 0xe4fbff, MARK = 0xff2fa8, FIRE = 0xff6a1a, SHOCK = 0xffe03a, STUN = 0xffffff
 
-/** What your grenades and bullets did to the machines: a ring at the feet when slowed, an arrow overhead when marked, a gem when burning or shocked, acid and your ghost. */
+/** What your grenades and bullets did to the machines: a ring at the feet when slowed, an arrow overhead when marked, a gem when burning or shocked, two circling ones when stunned, acid and your ghost. */
 export class StatusView {
   readonly group = new THREE.Group()
   private readonly rings: THREE.InstancedMesh
@@ -63,6 +63,13 @@ export class StatusView {
         o.position.set(x + side * both * k, y + Math.max(m.shape.height, m.shape.headY + m.shape.headRadius) + 0.45 * k, z)
         o.rotation.y = this.clock * 3; o.scale.set(k, k * beat, k).multiplyScalar(Math.min(1, left * 3)); o.updateMatrix()
         this.gems.setMatrixAt(g3, o.matrix); this.gems.setColorAt(g3++, this.tint.set(color))
+      }
+      if (m.stunFor > 0) for (const turn of [0, Math.PI]) {
+        if (g3 >= MOST) break
+        const k = m.blocks ? 1.5 : 0.8, at = this.clock * 7 + turn, r2 = m.blocks ? 0.9 : 0.42
+        o.position.set(x + Math.cos(at) * r2, y + Math.max(m.shape.height, m.shape.headY + m.shape.headRadius) + 0.25 * k, z + Math.sin(at) * r2)
+        o.rotation.y = at; o.scale.setScalar(k * Math.min(1, m.stunFor * 4)); o.updateMatrix()
+        this.gems.setMatrixAt(g3, o.matrix); this.gems.setColorAt(g3++, this.tint.set(STUN))
       }
       if (m.markFor > 0) {
         o.position.set(x, y + Math.max(m.shape.height, m.shape.headY + m.shape.headRadius) + 0.55 + Math.sin(this.clock * 5) * 0.06, z)

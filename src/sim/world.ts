@@ -14,6 +14,7 @@ import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
 import type { Machine } from './machine'
+import { Roll } from './roll'
 import { Revolver } from './revolver'
 import { Rifle, type Foe } from './rifle'
 import { Grenade } from './special'
@@ -38,6 +39,8 @@ export class World {
   readonly special: Grenade
   /** Deadeye's third slot, in place of the grenade. */
   readonly dual: Dual | null = null
+  /** What Deadeye's roll does to everything else. */
+  readonly roll: Roll
   readonly hazards = new Hazards()
   /** Last firm footing, for coming back out of a pit. */
   private readonly firm = { x: 0, y: 0, z: 0 }
@@ -94,6 +97,8 @@ export class World {
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
     this.player.moves.learn(this.build.path('movement'))
+    this.roll = new Roll({ player: this.player, weapon: this.weapon, events: this.events, physics: this.physics, machines: this.fight?.machines ?? [], blast: this.blast, reloaded: () => { if (this.dual) this.dual.kills = 0 } })
+    this.roll.learn(this.build.path('movement'))
     this.rifle.configure(this.build, tuning)
     this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,
       machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
@@ -125,6 +130,7 @@ export class World {
       return
     }
     player.step(cmd, tuning, DT, this.events)
+    this.roll.step(DT, tuning)
     this.perks(cmd, player.moves.used)
     player.moves.used = false
     if (player.y < -20) player.teleport(...ROOMS[this.room]!.spawn)
@@ -169,7 +175,7 @@ export class World {
     p.hp = Math.min(this.tuning.health, p.hp + Math.max(0, this.tuning.health - before))
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
     this.rifle.configure(this.build, this.tuning)
-    if (card.type === 'tree' && card.category === 'movement') p.moves.learn(this.build.path('movement'))
+    if (card.type === 'tree' && card.category === 'movement') { p.moves.learn(this.build.path('movement')); this.roll.learn(this.build.path('movement')) }
     if (card.type === 'tree' && card.category === 'special') (this.dual ?? this.special).learn(this.build.path('special'))
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
@@ -197,7 +203,7 @@ export class World {
     this.physics.enter(ROOMS[room]!)
     this.settle(room)
     this.fight?.enter(room)
-    this.special.clear(); this.rifle.clear()
+    this.special.clear(); this.rifle.clear(); this.roll.clear()
     this.player.teleport(...ROOMS[room]!.spawn)
     this.physics.step()
     this.fight?.nextIn(NEW_ROOM)
@@ -229,9 +235,10 @@ export class World {
 
   private readonly hurt = (amount: number, x: number, z: number, shell = false): void => {
     const p = this.player
-    if (this.deadFor >= 0 || this.safeFor > 0) return
+    if (this.deadFor >= 0 || this.safeFor > 0 || p.moves.safe) return
     if (shell && this.blocking > 0) { if (this.blockCooldown <= 0) this.blocked(); return }
     this.sinceHurt = 0
+    amount *= this.roll.taken
     let left = amount
     const over = Math.min(p.over, left); p.over -= over; left -= over
     const shield = Math.min(p.shield, left)

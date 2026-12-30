@@ -64,7 +64,7 @@ async function start(): Promise<void> {
     const kit = KITS[settings.kit]
     for (const b of kitButtons) b.setAttribute('aria-pressed', String(b.dataset.kit === settings.kit))
     $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
-    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : 'Dodge roll, the way you are moving'
+    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
     // Only this class's upgrades can be tried, so none leaks into another class
     for (const tree of TREE_IDS) {
       const list = trials[tree], nodes = kit.trees[tree]
@@ -253,6 +253,8 @@ async function start(): Promise<void> {
         case 'roll': sound.play('dash', 0.5); sound.play('land', 0.4); break
         case 'dual': sound.play('reloaded', 0.8); sound.play('lock', 0.35, -0.3, 0); break
         case 'dualEnd': sound.play('reload', 0.5); break
+        case 'flash': sound.play('flash', 0.6); break
+        case 'slam': sound.play('slam', 0.5 + Math.min(1, e.nx) * 0.4); break
         case 'jetStart': sound.play('dash', 0.5); break
         case 'jet': sound.play('jet', 0.4, 0, 0.12); break
         case 'rail': if (e.weak) sound.play('rail', 0.3 + 0.45 * world.rifle.power, 0, 0.03); break

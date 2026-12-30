@@ -20,6 +20,7 @@ export class Gunner extends Machine {
   constructor(physics: Physics, rng: Rng, index: number) { super(physics, rng, index, SHAPE) }
   get attacking(): boolean { return this.alive && this.state === 'windup' }
   protected begin(t: Tuning): void { this.hp = t.gunnerHealth; this.sees = false; this.rest = this.rng.range(0.3, 1); this.enter('spawn') }
+  protected override interrupt(): void { if (this.state === 'windup') this.enter('move') }
   private enter(s: GunnerState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
