@@ -8,14 +8,45 @@ const SHAPE: Shape = { radius: 0.42, height: 2.35, headY: 2.42, headRadius: 0.3 
 export const MUZZLE = { up: 1.78, forward: 0.75 }
 export type GunnerState = 'spawn' | 'move' | 'windup' | 'recover'
 
-/** Ranged machine: keeps its distance, stops to charge, then shoots at where you are standing. */
-export class Gunner extends Machine {
-  readonly kind = 'gunner'
-  state: GunnerState = 'spawn'
+/** Shared by machines that keep their distance and shoot: where to stand. */
+export abstract class Shooter extends Machine {
   /** Can see the player. */
   sees = false
+  /** Height its shots leave from. */
+  protected abstract readonly muzzle: number
+  protected wishX = 0; protected wishZ = 0
+
+  /** Close in without a view, back off when crowded, otherwise drift sideways. */
+  protected decide(ctx: FightContext, dx: number, dz: number, dist: number, range: number): void {
+    const { nav, physics } = ctx, p = this.fooled ? ctx.ghost : ctx.player, ux = dx / dist, uz = dz / dist
+    this.sees = physics.sees(this.x, this.y + this.muzzle, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z)
+    if (!this.sees || dist > range) {
+      this.followPath(nav, p)
+      const l = Math.hypot(this.goX, this.goZ) || 1
+      this.wishX = this.goX / l; this.wishZ = this.goZ / l
+      return
+    }
+    const back = dist < range * 0.55 ? 1 : 0
+    // Try: preferred side, other side, straight back, then stand still
+    for (let i = 0; i < 3; i++) {
+      const s = i === 0 ? this.side : i === 1 ? -this.side : 0, k = i === 2 ? 1 : back
+      const x = -uz * s * 0.8 - ux * k, z = ux * s * 0.8 - uz * k, l = Math.hypot(x, z)
+      if (l < 0.01 || !nav.clear(this.x, this.y, this.z, this.x + (x / l) * 1.8, this.z + (z / l) * 1.8)) continue
+      if (i === 1) this.side = -this.side
+      const pace = back ? 1 : 0.55
+      this.wishX = (x / l) * pace; this.wishZ = (z / l) * pace
+      return
+    }
+    this.wishX = this.wishZ = 0
+  }
+}
+
+/** Ranged machine: keeps its distance, stops to charge, then shoots at where you are standing. */
+export class Gunner extends Shooter {
+  readonly kind = 'gunner'
+  protected readonly muzzle = MUZZLE.up
+  state: GunnerState = 'spawn'
   private rest = 0
-  private wishX = 0; private wishZ = 0
 
   constructor(physics: Physics, rng: Rng, index: number) { super(physics, rng, index, SHAPE) }
   get attacking(): boolean { return this.alive && this.state === 'windup' }
@@ -35,7 +66,7 @@ export class Gunner extends Machine {
         if (this.time > 0.45) this.enter('move')
         break
       case 'move':
-        if (this.shouldThink(ctx.tick)) this.decide(ctx, dx, dz, dist)
+        if (this.shouldThink(ctx.tick)) this.decide(ctx, dx, dz, dist, t.gunnerRange)
         if (mayAttack && this.sees && this.rest <= 0 && dist < t.gunnerRange * 1.5) {
           this.enter('windup'); events.push('charge', this.x, this.y + MUZZLE.up, this.z, 0, 0, 0, t.gunnerWindup / this.tempo)
           break
@@ -58,29 +89,5 @@ export class Gunner extends Machine {
     }
     this.move(wx, wz, grip, dt, ctx)
     this.face(this.sees || this.state !== 'move' ? Math.atan2(dx, dz) : Math.atan2(this.vx, this.vz), dt)
-  }
-
-  /** Close in without a view, back off when crowded, otherwise drift sideways. */
-  private decide(ctx: FightContext, dx: number, dz: number, dist: number): void {
-    const { t, nav, physics } = ctx, p = this.fooled ? ctx.ghost : ctx.player, ux = dx / dist, uz = dz / dist
-    this.sees = physics.sees(this.x, this.y + MUZZLE.up, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z)
-    if (!this.sees || dist > t.gunnerRange) {
-      this.followPath(nav, p)
-      const l = Math.hypot(this.goX, this.goZ) || 1
-      this.wishX = this.goX / l; this.wishZ = this.goZ / l
-      return
-    }
-    const back = dist < t.gunnerRange * 0.55 ? 1 : 0
-    // Try: preferred side, other side, straight back, then stand still
-    for (let i = 0; i < 3; i++) {
-      const s = i === 0 ? this.side : i === 1 ? -this.side : 0, k = i === 2 ? 1 : back
-      const x = -uz * s * 0.8 - ux * k, z = ux * s * 0.8 - uz * k, l = Math.hypot(x, z)
-      if (l < 0.01 || !nav.clear(this.x, this.y, this.z, this.x + (x / l) * 1.8, this.z + (z / l) * 1.8)) continue
-      if (i === 1) this.side = -this.side
-      const pace = back ? 1 : 0.55
-      this.wishX = (x / l) * pace; this.wishZ = (z / l) * pace
-      return
-    }
-    this.wishX = this.wishZ = 0
   }
 }

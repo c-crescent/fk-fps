@@ -32,8 +32,8 @@ A cycle is 9 waves (3 rooms of 3) and then a boss in its own arena.
 | Cycle | New enemies | Boss | Returning |
 |---|---|---|---|
 | 1 | Stomper, Ram, Mortar | Kestrel | None |
-| 2 | 3 to design | To design | Kestrel |
-| 3 | 3 to design | To design | Kestrel and boss 2 |
+| 2 | Squib, Lancer, Magnet (first version, not reviewed) | Adder (first version, not reviewed) | Kestrel |
+| 3 | 3 to design | To design | Kestrel and Adder |
 
 ## Kits
 Balanced by time to kill, magazine and reload, cooldown and duration.

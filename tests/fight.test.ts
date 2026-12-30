@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { arrivalOrder, hasFoundation, STEEP_EVERY, threatOf, waveBudget, waveGroup, waveStep } from '../src/content/machines'
+import { arrivalOrder, CYCLE_2, hasFoundation, KINDS, ROLES, THREAT, STEEP_EVERY, threatOf, waveBudget, waveGroup, waveStep } from '../src/content/machines'
 import { RANGE } from '../src/content/range'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
@@ -466,14 +466,23 @@ describe('waves', () => {
     }
   })
   it('ramp: steps keep growing, steep ones come every third wave and bring the new machines', () => {
-    for (let n = 2; n <= 60; n++) {
+    for (let n = 2; n <= 18; n++) {
+      if (n === CYCLE_2) continue   // a new cycle starts a little below where the last one ended
       if (n % STEEP_EVERY === 0) expect(waveStep(n), `wave ${n}`).toBeGreaterThan(1.5 * waveStep(n - 1))
-      if (n > 1 + STEEP_EVERY) expect(waveStep(n), `wave ${n}`).toBeGreaterThan(waveStep(n - STEEP_EVERY))
+      if (n > 1 + STEEP_EVERY && (n < CYCLE_2 || n > CYCLE_2 + STEEP_EVERY)) expect(waveStep(n), `wave ${n}`).toBeGreaterThanOrEqual(waveStep(n - STEEP_EVERY) + (n < CYCLE_2 ? 1 : 0))
     }
     for (const kind of ['stomper', 'ram', 'mortar'] as const) {
       let n = 1; while (!waveGroup(n)[kind]) n++
       expect(n % STEEP_EVERY).toBe(0); expect(waveGroup(n)[kind]).toBe(1); expect(waveGroup(n + 1)[kind], `${kind} after its debut`).toBe(2)
     }
+  })
+  it('of cycle 2: every new machine comes on a steep wave, with at most three big kinds and 60% of the points for them', () => {
+    for (const [kind, wave, many] of [['squib', 12, 3], ['lancer', 15, 2], ['magnet', 18, 1]] as const) { for (let n = 1; n < wave; n++) expect(waveGroup(n)[kind]).toBe(0); expect(waveGroup(wave)[kind]).toBe(many) }
+    for (let n = CYCLE_2; n <= 18; n++) {
+      const g = waveGroup(n), big = KINDS.filter((k) => ROLES[k] === 'heavy' && g[k]); expect(big.length, `wave ${n}`).toBeLessThanOrEqual(3); expect(g.kestrel).toBe(1)
+      expect(big.reduce((sum, k) => sum + g[k] * THREAT[k], 0) / threatOf(g), `wave ${n}`).toBeLessThanOrEqual(0.6)
+    }
+    expect([10, 11, 12, 13, 14, 15, 16, 17, 18].map(waveBudget)).toEqual([62, 66, 78, 83, 88, 102, 107, 112, 128])
   })
 
   it('bring the first mortar in wave 9, and can start later for testing', () => {

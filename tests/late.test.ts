@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { waveGroup } from '../src/content/machines'
+import { waveNumber } from '../src/content/rooms'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand } from '../src/sim/command'
 import { initPhysics } from '../src/sim/physics'
@@ -28,7 +29,7 @@ describe('late waves', () => {
     process.stdout.write(`wave ${wave}: ${rush} charges, ${stomp} stomps, ${salvos} salvos, longest without a charge ${(longest / 120).toFixed(1)} s\n`)
     expect(bad).toBe(0); 
     // Everyone in the wave gets to act
-    const g = waveGroup(wave)
+    const g = waveGroup(waveNumber(wave))
     for (const [kind, acts] of [['ram', rush], ['stomper', stomp], ['mortar', salvos]] as const) if (g[kind]) expect(acts, kind).toBeGreaterThan(1)
   }, 60000)
 })

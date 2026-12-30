@@ -6,7 +6,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 [DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) the upgrade ideas and their settled numbers, [README.md](README.md) the commands and folders. This page only covers where things stand and what those files do not say.
 
 ## Where it stands
-**A full run works**: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run.
+**A full run works**: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2.
 
 | Part | State |
 |---|---|
@@ -16,14 +16,14 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Deadeye | Complete: revolver, dodge roll, dual wielding, and all three upgrade trees |
 | Utility and Stats cards | Complete, shared by all classes |
 | Reaver | Built on a branch, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
-| Cycle 2 | Not designed: needs 3 new machines and a boss |
+| Cycle 2 | First playable version, on a branch: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
 
-With the Reaver and the Dodge Roll tree together, all 474 tests and the three browser checks passed.
+With the Dodge Roll tree, Reaver and cycle 2 combined, all @@ tests and the three browser checks passed.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-The owner's review of Reaver, whose design, numbers and names are all proposals. Then cycle 2, which needs design first.
+The owner's review of Reaver and of cycle 2: their designs, numbers and names are all proposals. Still missing: the Adder as a normal enemy, which cycle 3 needs.
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
@@ -38,6 +38,9 @@ Open question: should shock tiles react to machines as well? They react only to 
 - Its laser follows the player at 18° per second for 1.8 s. Moving on or using a pillar avoids it.
 - "Heavy" is the default rifle sound. The other eight are still in the menu under Settings.
 - Deadeye's numbers are first guesses, set so that damage over time matches the rifle (147 and 149 per second). All of them are in the tuning panel (T).
+
+- Cycle 2 was built from a design the owner has not approved, so every rule and number in it is a first guess. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
+- The Adder's body follows the exact path of its head. Its head can only turn so far from its neck and backs out when wedged, or segments would overlap. `tests/adder.test.ts` measures this and prints how long the fight takes.
 
 ## Rules that are easy to break
 - Every machine is always vulnerable. No bonus damage during openings; weak points are the only bonus.

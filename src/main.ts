@@ -1,5 +1,6 @@
 import { GUN_SOUNDS } from './platform/guns'
-import { LAST_WAVE } from './content/rooms'
+import { KINDS, ROLES } from './content/machines'
+import { isBoss, ROOMS, waveNumber, startAt } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
@@ -95,7 +96,7 @@ async function start(): Promise<void> {
 
   const begin = (fight: boolean) => {
     fresh = false; wasFire = true
-    newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? { wave: Number($<HTMLSelectElement>('s-room').value) } : {}) }); input.yaw = input.pitch = 0
+    newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? startAt(Number($<HTMLSelectElement>('s-room').value)) : {}) }); input.yaw = input.pitch = 0
   }
   /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
   const play = async (start?: 'fight' | 'range') => {
@@ -209,7 +210,7 @@ async function start(): Promise<void> {
         case 'shot': if (world.reap) { if (++shots === 1) sound.shot(0.8 * quiet, 'shotgun') } else if (++shots <= 3) sound.shot((world.dual ? 0.7 : 0.55) * quiet, world.dual ? 'revolver' : undefined); break
         case 'hitWall': if (++walls <= 3) sound.play('wall', 0.5 * near * quiet, pan); break
         case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
-        case 'kill': sound.play(e.value >= 2 ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
+        case 'kill': sound.play(ROLES[KINDS[e.value]!] === 'heavy' ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
         case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
         case 'jump': case 'airjump': sound.play('jump', 0.5 * quiet, 0, 0.15); break
         case 'windup': sound.play('windup', 0.25 + near * 0.45, pan, 0.03); hud.point(e.x, e.z, false); break
@@ -222,6 +223,16 @@ async function start(): Promise<void> {
         case 'whistle': sound.play('whistle', 0.15 + near * 0.6, pan, 0.04); break
         case 'shellLand': sound.play('explode', 0.25 + near * 0.5, pan * 0.7); break
         case 'stomp': sound.play('stomp', 0.4 + near * 0.6, pan * 0.6); break
+        case 'fuse': sound.play('fuse', 0.4 + near * 0.5, pan, 0); hud.point(e.x, e.z, false); break
+        case 'boom': sound.play('explode', 0.25 + near * 0.55, pan * 0.7, 0.12); break
+        case 'sight': sound.play('sight', 0.25 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'sightLock': sound.play('sightLock', 0.3 + near * 0.4, pan, 0); break
+        case 'hum': sound.play('hum', 0.4 + near * 0.5, pan * 0.7, 0); hud.point(e.x, e.z, false); break
+        case 'discharge': sound.play('zap', 0.4 + near * 0.5, pan * 0.6); sound.play('explode', 0.2 + near * 0.5, pan * 0.6); break
+        case 'rear': sound.play('raise', 0.45 + near * 0.5, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'coil': sound.play('coil', 0.7, pan * 0.4, 0); hud.point(e.x, e.z, false); break
+        case 'hiss': sound.play('hiss', 0.2 + near * 0.3, pan, 0.08); break
+        case 'split': sound.play('crash', 0.9, 0, 0); sound.play('raise', 0.8, 0, 0); hud.announce('It splits in two'); break
         case 'charge': sound.play('charge', 0.2 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'bolt': sound.play('bolt', 0.2 + near * 0.4, pan); break
         case 'boltWall': sound.play('wall', 0.7 * near, pan); break
@@ -235,7 +246,7 @@ async function start(): Promise<void> {
         case 'hurt': sound.play('hurt', 0.8); hud.hurt(); hud.point(e.x, e.z, true); break
         case 'heal': sound.play('heal', 0.35); hud.heal(); break
         case 'death': sound.play('death', 0.8, 0, 0); break
-        case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(world.fight?.boss ? 'Kestrel' : `Wave ${e.value}`); break
+        case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(world.fight?.boss ? ROOMS[world.room]!.name! : `Wave ${waveNumber(e.value)}`); break
         case 'spin': sound.play('spin', 0.35 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'dive': sound.play('dive', 0.5 + near * 0.3, pan * 0.6); hud.point(e.x, e.z, false); break
         case 'bomb': sound.play('lob', 0.6, pan * 0.5); break
@@ -275,7 +286,7 @@ async function start(): Promise<void> {
         case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce('Revived'); break
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
         case 'shieldDown': sound.play('crash', 0.3); break
-        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce(world.fight?.wave === LAST_WAVE ? 'Kestrel destroyed' : 'Clear'); break
+        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce(world.fight && isBoss(world.fight.wave) && ROOMS[world.room]!.name ? `${ROOMS[world.room]!.name} destroyed` : 'Clear'); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }
@@ -305,6 +316,7 @@ async function start(): Promise<void> {
         if (mode === 'play') {
           input.read(cmd)
           if ((world.deadFor > 0.5 || world.wonFor > 1) && (cmd.reload || (cmd.fire && !wasFire))) again = true
+          else if (world.wonFor > 1 && cmd.melee) { world.goOn(); cmd.melee = false }
           wasFire = cmd.fire
         }
         else if (bench) autopilot(bench.tick++, cmd, world.player.x, world.player.z)

@@ -1,6 +1,6 @@
 import { RANGE } from '../content/range'
-import { HAZARD, LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
-import { THREAT } from '../content/machines'
+import { CYCLES, cycleOf, HAZARD, isBoss, roomOf, ROOMS } from '../content/rooms'
+import { KINDS, THREAT } from '../content/machines'
 import { KITS, type KitId } from '../content/kits'
 import type { Tuning } from '../content/tuning'
 import { REAP } from '../content/reaver'
@@ -25,7 +25,7 @@ import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
+export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Random cards already taken, for a start further on. */ cards?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, NEW_ROOM = 3.5, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
@@ -52,7 +52,7 @@ export class World {
   private readonly firm = { x: 0, y: 0, z: 0 }
   /** Which of the rooms you are in, from 0. */
   room: number
-  /** Seconds since the last wave of the run was cleared, or -1. */
+  /** Seconds since the last boss fell, or -1. */
   wonFor = -1
   /** Seconds since the player died, or -1 while alive. */
   deadFor = -1
@@ -89,6 +89,7 @@ export class World {
     if (options.fight) {
       this.fight = new Fight(this.physics, this.rng, tuning, this.player, this.events, this.hurt, wave, this.room)
       for (const s of this.fight.machines) this.register(s)
+      this.fight.boom = this.boom
       this.fight.bolts.strike = (m, x, y, z, vx, vz) => {
         const l = Math.hypot(vx, vz) || 1
         this.events.push('hitTarget', x, y, z, -vx / l, 0, -vz / l, RETURN_DAMAGE)
@@ -108,6 +109,11 @@ export class World {
     this.rifle = new (kit === 'deadeye' ? Revolver : kit === 'reaver' ? Shotgun : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual, reap: this.reap,
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
+    if (options.cards) {
+      for (let i = 0; i < options.cards; i++) { const offer = this.build.offer(); this.build.take(offer.find((c) => c.type === 'tree') ?? offer[0]!) }
+      this.build.apply(base, tuning); this.player.hp = tuning.health; this.weapon.ammo = tuning.magazine
+      this.weapon.timed = this.build.has('timedReload'); if (this.build.has('shield')) this.player.shield = UTILITY.shield
+    }
     this.player.moves.learn(this.build.path('movement'))
     this.roll = new Roll({ player: this.player, weapon: this.weapon, events: this.events, physics: this.physics, machines: this.fight?.machines ?? [], blast: this.blast, reloaded: () => { if (this.dual) this.dual.kills = 0 } })
     this.roll.learn(this.build.path('movement'))
@@ -127,6 +133,7 @@ export class World {
     this.byCollider.set(t.torso.handle, { target: t, weak: false })
     this.byCollider.set(t.head.handle, { target: t, weak: true })
     if ('kind' in t && t.twin) this.byCollider.set(t.twin.handle, { target: t, weak: true })
+    if ('kind' in t) for (const p of t.parts) this.byCollider.set(p.collider.handle, { target: t, weak: p.weak })
     if ('kind' in t && t.hull) this.byCollider.set(t.hull.handle, { target: t, weak: false })
   }
 
@@ -155,7 +162,7 @@ export class World {
       if (this.options.upgrades) for (let i = from; i < this.events.count; i++) if (this.events.items[i]!.type === 'waveClear') {
         this.offerIn = CLEAR_TIME
         // The run is won: a last shell in the air cannot take that away
-        if (this.fight.wave === LAST_WAVE) this.safeFor = CLEAR_TIME + 1
+        if (isBoss(this.fight.wave)) this.safeFor = CLEAR_TIME + 1
       }
     }
     this.falls()
@@ -172,7 +179,7 @@ export class World {
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
       if (this.offerIn <= 0) {
-        if (this.fight!.wave === LAST_WAVE) { this.wonFor = 0; this.events.push('won') } else this.offer = this.build.offer()
+        if (isBoss(this.fight!.wave)) { this.wonFor = 0; this.events.push('won') } else this.offer = this.build.offer()
       }
     }
   }
@@ -192,7 +199,17 @@ export class World {
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
-    if (this.fight && this.fight.wave % WAVES_PER_ROOM === 0 && roomOf(this.fight.wave + 1) !== this.room) this.enter(roomOf(this.fight.wave + 1))
+    if (this.fight && roomOf(this.fight.wave + 1) !== this.room) this.enter(roomOf(this.fight.wave + 1))
+  }
+
+  /** A boss is down and there is another cycle to play. */
+  get canGoOn(): boolean { return this.wonFor >= 0 && !!this.fight && cycleOf(this.fight.wave) + 1 < CYCLES }
+  /** Carries on into the next cycle with the same build, at full health. */
+  goOn(): void {
+    if (!this.canGoOn) return
+    this.wonFor = -1; this.offerIn = this.safeFor = 0
+    this.player.hp = this.tuning.health
+    this.enter(roomOf(this.fight!.wave + 1))
   }
 
   private settle(room: number): void { const [x, y, z] = ROOMS[room]!.spawn; Object.assign(this.firm, { x, y, z }); this.hazards.enter(ROOMS[room]!.tiles ?? []) }
@@ -274,20 +291,33 @@ export class World {
   private readonly blast = (x: number, y: number, z: number, radius: number, damage: number, skip?: Foe, touch?: (m: Machine) => void): void => {
     for (const m of this.fight?.machines ?? this.targets) {
       if (!m.alive || m === skip) continue
-      const cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = m.x - x, dz = m.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
+      const at = 'kind' in m ? m.nearest(x, z) : m, cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = at.x - x, dz = at.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
       const d = Math.max(0, Math.hypot(dx, cy - y, dz) + 0.4 - wide)
-      if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, m.x, cy, m.z)) continue
+      if (d > radius + 0.4 || !this.physics.sees(x, y + 0.15, z, at.x, cy, at.z)) continue
       if ('kind' in m) touch?.(m)
       if (this.harm(m, damage * (1 - 0.5 * Math.min(1, d / radius)))) this.killed(m, dx / (d || 1), 0.4, dz / (d || 1), false)
     }
   }
 
+  /** A Squib going off: hurts every machine in its circle, other Squibs included. */
+  private readonly boom = (x: number, y: number, z: number): void => {
+    const { squibRadius, squibMachineDamage } = this.tuning
+    this.events.push('boom', x, y + 0.4, z, 0, 1, 0, squibRadius)
+    for (const m of this.fight!.machines) {
+      if (!m.alive) continue
+      const at = m.nearest(x, z)
+      if (Math.abs(at.y - y) < 2 && Math.hypot(at.x - x, at.z - z) < squibRadius + Math.max(0, m.shape.radius - 0.42)) this.burn(m, squibMachineDamage)
+    }
+  }
+
   private killed(m: Target | Machine, nx: number, ny: number, nz: number, weak: boolean, finished = false): void {
-    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? { scrapper: 0, gunner: 1, stomper: 2, ram: 3, mortar: 4, kestrel: 5 }[m.kind] : 0, weak)
+    this.events.push('kill', m.x, 'kind' in m ? m.centerY : m.y + 0.9, m.z, nx, ny, nz, 'kind' in m ? KINDS.indexOf(m.kind) : 0, weak)
     this.reward('kind' in m ? m : null, finished)
     if ('kind' in m) this.special.died(m)
     this.dual?.died(m)
     if ('kind' in m) { this.reap?.died(m); this.rifle.died(m, this.tuning) }
+    // Destroying one sets it off, but that blast never hurts you
+    if ('kind' in m && m.kind === 'squib') this.boom(m.x, m.y, m.z)
   }
 
   private reward(m: Machine | null, finished: boolean): void {
@@ -315,7 +345,7 @@ export class World {
     let best: Target | Machine | null = null, bestD = t.meleeReach
     for (const e of this.fight?.machines ?? this.targets) {
       if (!e.alive || Math.abs(e.y - p.y) > 1.8) continue
-      const dx = e.x - p.x, dz = e.z - p.z, far = Math.hypot(dx, dz)
+      const at = 'kind' in e ? e.nearest(p.x, p.z) : e, dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz)
       // Reach counts to the body of a big machine, not to its middle
       const d = Math.max(0, far - ('kind' in e ? Math.max(0, e.shape.radius - 0.42) : 0))
       if (d >= bestD || (far > 0.8 && (dx * fx + dz * fz) / far < 0.5)) continue
@@ -326,7 +356,8 @@ export class World {
     }
     if (!best) return
     this.stats.melee++
-    events.push('meleeHit', best.x, best.y + 0.7, best.z, fx, 0.3, fz)
+    const struck = 'kind' in best ? best.nearest(p.x, p.z) : best
+    events.push('meleeHit', struck.x, struck.y + 0.7, struck.z, fx, 0.3, fz)
     const finish = 'kind' in best && best.ripe
     if (this.harm(best, finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
   }

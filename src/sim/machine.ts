@@ -16,6 +16,9 @@ export interface Shape { radius: number; height: number; headY: number; headRadi
 /** Something to aim at: the player, or the ghost of where they were. */
 export interface Aim { x: number; y: number; z: number; vx: number; vz: number }
 
+/** A marked circle on the floor that goes off when it has filled up. `fill` runs from 0 to 1. */
+export interface Zone { on: boolean; x: number; y: number; z: number; slopeX: number; slopeZ: number; radius: number; fill: number }
+
 /** What a machine can see and use during a fight. */
 export interface FightContext {
   tick: number
@@ -31,7 +34,9 @@ export interface FightContext {
   events: EventQueue
   /** `shell` marks mortar blasts, which Block can stop. */
   hurt(amount: number, x: number, z: number, shell?: boolean): void
-  fire(x: number, y: number, z: number, at: Aim, damage?: number): void
+  fire(x: number, y: number, z: number, at: Aim, damage?: number, speed?: number): void
+  /** A Squib's blast, which hurts other machines. */
+  boom(x: number, y: number, z: number): void
   /** Drops a cluster bomb. */
   bomb(x: number, y: number, z: number, at: Aim): void
   stomp(x: number, y: number, z: number, range: number): void
@@ -39,6 +44,9 @@ export interface FightContext {
 }
 
 /** Everything machines share: body, health, path following, keeping apart. Subclasses decide what to do. */
+/** Where one piece of a machine is; for most kinds, the machine itself. */
+export interface Part { x: number; y: number; z: number; yaw: number }
+
 export abstract class Machine {
   abstract readonly kind: MachineKind
   x = 0; y = -50; z = 0; px = 0; py = -50; pz = 0
@@ -68,6 +76,8 @@ export abstract class Machine {
   /** 1 right after a hit, fades to 0. */
   flash = 0
   alive = false
+  /** The circle its attack marks, for kinds that have one. */
+  zone: Zone | null = null
   /** Seconds spent in the current state. */
   time = 0
   /** Distance walked, for leg animation. */
@@ -79,6 +89,8 @@ export abstract class Machine {
   hull: RAPIER.Collider | null = null
   /** Second weak point, for machines with a pair of them. */
   twin: RAPIER.Collider | null = null
+  /** Solid parts beyond these, for machines made of several bodies. */
+  readonly parts: { collider: RAPIER.Collider; weak: boolean }[] = []
   protected vx = 0; protected vy = 0; protected vz = 0
   /** Direction the path suggests; not normalised. */
   protected goX = 0; protected goZ = 0
@@ -112,15 +124,18 @@ export abstract class Machine {
 
   /** Whether the player has to walk around it. */
   get blocks(): boolean { return this.alive && !!this.shape.halfWidth }
+  /** The part of it closest to a point, for blasts and melee. */
+  nearest(_x: number, _z: number): Part { return this }
   /** Height of the body's centre, where aimed attacks should go. */
   get centerY(): number { return this.y + this.shape.height * 0.58 }
-  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on); this.twin?.setEnabled(on) }
+  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on); this.twin?.setEnabled(on); for (const p of this.parts) p.collider.setEnabled(on) }
 
   spawn(x: number, y: number, z: number, t: Tuning): void {
     this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z
     this.vx = this.vy = this.vz = this.flash = this.detour = this.checkTime = this.time = 0
     this.side = this.rng.next() < 0.5 ? -1 : 1
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
+    if (this.zone) this.zone.on = false
     this.begin(t)
     this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = false
     this.maxHp = this.hp; this.ripe = false; this.shoved = this.stunFor = this.steady = 0; this.tossed = false
@@ -167,6 +182,7 @@ export abstract class Machine {
     this.hp -= amount; this.flash = 1
     if (this.hp > 0) return false
     this.alive = false
+    if (this.zone) this.zone.on = false
     this.solid(false)
     return true
   }
@@ -267,6 +283,12 @@ export abstract class Machine {
     if (p.y > this.y + this.shape.height || p.y + PLAYER.height < this.y) return 0
     const dx = p.x - x, dz = p.z - z, s = Math.sin(yaw), c = Math.cos(yaw), room = PLAYER.radius + 0.03, halfLength = this.shape.halfLength ?? this.shape.radius
     return Math.max(0, Math.min((this.shape.halfWidth ?? this.shape.radius) + room - Math.abs(dx * c - dz * s), halfLength + room - Math.abs(dx * s + dz * c)))
+  }
+
+  /** Marks a circle on the floor around a point. */
+  protected mark(x: number, y: number, z: number, radius: number): void {
+    const slope = this.physics.slopeAt(x, y, z)
+    this.zone = Object.assign(this.zone ?? ({} as Zone), { on: true, x, y, z, slopeX: slope.x, slopeZ: slope.z, radius, fill: 0 })
   }
 
   protected face(angle: number, dt: number, rate = 12): void {

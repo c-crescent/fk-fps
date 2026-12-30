@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { LAST_WAVE, roomOf, ROOMS } from '../src/content/rooms'
-import { waveGroup } from '../src/content/machines'
+import { LAST_WAVE, roomOf, ROOMS, waveNumber } from '../src/content/rooms'
+import { waveGroup as group } from '../src/content/machines'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
 import { pathsOf } from '../src/sim/fight'
@@ -58,12 +58,13 @@ describe('standing right below a machine', () => {
   })
 })
 
+const waveGroup = (wave: number) => group(waveNumber(wave))
 describe('late waves in the new rooms', () => {
-  it.each([[1, 4], [1, 6], [2, 7], [2, 9]])('room index %i, wave %i: every kind takes part and nobody leaves', (room, wave) => {
+  it.each([[1, 4], [1, 6], [2, 7], [2, 9], [0, 13], [1, 16], [2, 19]])('room index %i, wave %i: every kind takes part and nobody leaves', (room, wave) => {
     const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: wave, fight: true, room, wave }), f = w.fight!, acted = new Set<string>(); let i = 0, bad = 0
     run(w, 45, {}, (c) => {
       c.yaw = i / 300; c.forward = i % 400 < 260 ? 1 : 0; c.right = Math.sin(i / 90) > 0 ? 1 : -1; c.jump = i % 170 === 0; c.movement = i % 330 === 0; i++
-      for (const m of f.machines) if (m.alive) { if (m.attacking) acted.add(m.kind); if (!inside(w, m)) bad++ }
+      for (const m of f.machines) if (m.alive) { if (m.attacking) acted.add(m.kind); if (!inside(w, m) && !(m.kind === 'kestrel' && m.y > 5)) bad++ }   // the Kestrel flies in from above
       if (!inside(w, w.player)) bad++
     })
     expect(bad).toBe(0); for (const [kind, n] of Object.entries(waveGroup(wave))) if (n) expect(acted, kind).toContain(kind)
@@ -112,9 +113,19 @@ describe('a run', () => {
     })
     process.stdout.write(`scrappers attacking at once: ${most}\n`); expect(most[0]).toBe(DEFAULT_TUNING.scrapperTurns); expect(most[1]).toBeLessThanOrEqual(4); expect(most[2]).toBeGreaterThan(most[0]!)
   })
-  it('starting later puts you in that wave\'s room; going past the end stays there', () => {
-    expect([1, 3, 4, 6, 7, 9, 10, 12].map(roomOf)).toEqual([0, 0, 1, 1, 2, 2, 3, 2]); expect(start({ wave: 7 }).room).toBe(2)
-    const w = start({ wave: 11 }); clear(w); expect(w.offer).not.toBeNull(); w.choose(0); expect(w.room).toBe(2); expect(count(w, 'room')).toBe(0)
+  it('starting later puts you in that wave\'s room, in either cycle', () => {
+    expect([1, 3, 4, 6, 7, 9, 10, 11, 13, 14, 17, 19, 20].map(roomOf)).toEqual([0, 0, 1, 1, 2, 2, 3, 0, 0, 1, 2, 2, 4]); expect(start({ wave: 7 }).room).toBe(2)
+    expect([1, 9, 11, 12, 19].map(waveNumber)).toEqual([1, 9, 10, 11, 18])
+    const w = start({ wave: 13 }); clear(w); expect(w.offer).not.toBeNull(); w.choose(0); expect(w.room).toBe(1); expect(count(w, 'room')).toBe(1)
+  })
+  it('after the first boss you can carry on: same build, full health, nine more cards, another boss, and then it is over', () => {
+    const w = start({ wave: LAST_WAVE, weapon: ['burst'] }), rooms: number[] = []; expect(w.canGoOn).toBe(false); clear(w); expect(w.canGoOn).toBe(true); w.player.hp = 5; w.goOn()
+    expect(w.wonFor).toBe(-1); expect(w.player.hp).toBe(w.tuning.health); expect(w.build.summary().length).toBe(1); expect(w.room).toBe(0); let cards = 0
+    for (let wave = LAST_WAVE + 1; wave <= 2 * LAST_WAVE; wave++) { clear(w); expect(w.fight!.wave).toBe(wave); rooms.push(w.room); if (w.offer) { cards++; w.choose(0) } }
+    expect(rooms).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 4]); expect(cards).toBe(9); expect(w.wonFor).toBeGreaterThanOrEqual(0); expect(w.canGoOn).toBe(false); w.goOn(); expect(w.room).toBe(4)
+  })
+  it('the Kestrel comes back as one of the crowd', () => {
+    const w = start({ wave: 11 }), k = w.fight!.kestrels[0]!; k.boss = true; run(w, 40, {}, () => k.alive); expect(k.alive).toBe(true); expect(k.maxHp).toBe(900); expect(w.fight!.boss).toBeNull()
   })
   it('a shell still in the air cannot take the win away', () => {
     const w = new World({ ...DEFAULT_TUNING }, { seed: 11, fight: true, upgrades: true, wave: LAST_WAVE }); w.player.hp = 1

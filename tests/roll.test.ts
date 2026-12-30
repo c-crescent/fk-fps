@@ -17,7 +17,7 @@ const arena = (movement: string[], o: Partial<WorldOptions> = {}, tuning = {}) =
   const w = new World({ ...DEFAULT_TUNING, ...tuning }, { seed: 4, kit: 'deadeye', fight: true, room: 3, movement, ...o })
   w.fight!.nextIn(1e9); w.player.teleport(0, 0.05, 15); run(w, 0.2); return w
 }
-type Kind = 'scrappers' | 'gunners' | 'stompers' | 'rams' | 'mortars' | 'kestrels'
+type Kind = 'squibs' | 'lancers' | 'magnets' | 'scrappers' | 'gunners' | 'stompers' | 'rams' | 'mortars' | 'kestrels'
 /** A real machine, `ahead` metres in front of you, that behaves as usual. */
 const add = (w: World, kind: Kind, ahead: number, aside = 0, hp = 1e6): Machine => { const m = w.fight![kind][0]!; m.spawn(w.player.x + aside, 0.05, w.player.z - ahead, w.tuning); m.hp = m.maxHp = hp; w.physics.step(); return m }
 /** The same, but it only stands there. */
@@ -62,8 +62,8 @@ describe('Flash Roll', () => {
     const w = arena(nodes, {}, { health: 1e6, rollCooldown: 0.1 }), m = add(w, 'scrappers', 5); run(w, 0.6); roll(w, { right: 1 }); run(w, 0.4); const { x, z } = m; run(w, 0.7); expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.1); m.damage(70); expect(lost(m)).toBe(70)
     run(w, 0.6); expect(m.stunFor).toBe(0); expect(Math.hypot(m.x - x, m.z - z)).toBeGreaterThan(0.3); m.stun(1); expect(m.stunFor).toBe(0); run(w, ROLL.flashRest); m.stun(1); expect(m.stunFor).toBe(1)
   })
-  it.each(['scrappers', 'gunners', 'stompers', 'rams', 'mortars'] as const)('%s: breaks off a warning, which later starts over in full', (kind) => {
-    const w = arena([], {}, { health: 1e6 }), m = add(w, kind, kind === 'scrappers' ? 2 : 9); for (let i = 0; i < 1200 && !m.attacking; i++) run(w, DT)
+  it.each(['scrappers', 'gunners', 'stompers', 'rams', 'mortars', 'squibs', 'lancers', 'magnets'] as const)('%s: breaks off a warning, which later starts over in full', (kind) => {
+    const w = arena([], {}, { health: 1e6 }), m = add(w, kind, kind === 'scrappers' || kind === 'squibs' ? 2 : kind === 'magnets' ? 5 : 9); for (let i = 0; i < 1200 && !m.attacking; i++) run(w, DT)
     expect(m.attacking).toBe(true); run(w, 0.1); m.stun(1); expect(m.attacking).toBe(false); const { x, z } = m; let early = false; run(w, 0.95, {}, () => { early ||= m.attacking }); expect(early).toBe(false); expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.6)
     for (let i = 0; i < 2400 && !m.attacking; i++) run(w, DT); expect(m.attacking).toBe(true); expect(m.time).toBeLessThan(0.05)
   })

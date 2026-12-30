@@ -91,10 +91,34 @@ const arena: Room = {
   enemySpawns: [[-19, 0, -19], [0, 0, -20], [19, 0, -19], [-20, 0, 0], [20, 0, 0], [-19, 0, 19], [19, 0, 19], [0, 0, 0], [-8, 0, 20], [8, 0, 20]],
 }
 
-/** Three rooms, then the arena. */
-export const ROOMS: readonly Room[] = [RANGE, island, terraces, arena]
+/** The Adder's arena: wide and flat, with four thick pillars it winds around. */
+const den: Room = {
+  name: 'Adder', walls: { x: 24, z: 24 }, spawn: [0, 0.05, 20],
+  boxes: [
+    ...shell(24, 24),
+    ...[[8, 8], [-8, 8], [8, -8], [-8, -8]].flatMap(([x, z]): Box[] => [
+      { at: [x!, 4.3, z!], size: [3, 8.6, 3], color: MOSS },
+      { at: [x!, 0.2, z!], size: [3.4, 0.4, 3.4], color: 0x34383c },
+    ]),
+    ...beams(24, 22, BEAM_GAP),
+  ],
+  enemySpawns: [[-21, 0, -21], [0, 0, -22], [21, 0, -21], [-22, 0, 0], [22, 0, 0], [-21, 0, 21], [21, 0, 21], [0, 0, 0], [-9, 0, 22], [9, 0, 22]],
+}
+
+/** Three rooms, then each cycle's arena. */
+export const ROOMS: readonly Room[] = [RANGE, island, terraces, arena, den]
+/** The first boss's arena. Every room from here on belongs to a boss. */
 export const BOSS_ROOM = 3
-/** The boss is the wave after the last room's. */
+/** The boss is the wave after the last room's. Its number also counts as a wave, so a cycle is this long. */
 export const LAST_WAVE = BOSS_ROOM * WAVES_PER_ROOM + 1
-/** The room a wave belongs to. Waves past the boss stay in the last room before it. */
-export const roomOf = (wave: number): number => wave === LAST_WAVE ? BOSS_ROOM : Math.min(BOSS_ROOM - 1, Math.floor((wave - 1) / WAVES_PER_ROOM))
+/** Which cycle a wave belongs to, from 0. */
+export const cycleOf = (wave: number): number => Math.floor((wave - 1) / LAST_WAVE)
+export const isBoss = (wave: number): boolean => wave > 0 && wave % LAST_WAVE === 0
+/** Waves as the player counts them: without the bosses. */
+export const waveNumber = (wave: number): number => wave - cycleOf(wave)
+/** How many cycles there are. Beating the last one's boss ends the run for good. */
+export const CYCLES = 2
+/** The room a wave belongs to: every cycle goes through the same three, then to its boss. */
+export const roomOf = (wave: number): number => { const n = (wave - 1) % LAST_WAVE; return n === LAST_WAVE - 1 ? BOSS_ROOM + Math.min(CYCLES - 1, cycleOf(wave)) : Math.floor(n / WAVES_PER_ROOM) }
+/** For a start further on. From cycle 2 it comes with as many cards as a run would have by then: one for every wave, none for a boss. */
+export const startAt = (wave: number): { wave: number; cards: number } => ({ wave, cards: cycleOf(wave) ? wave - 1 - cycleOf(wave) : 0 })
