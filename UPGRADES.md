@@ -48,7 +48,7 @@ The basic Dash only dashes. The Dash Jump becomes an upgrade.
 | **Dash Jump** | A jump cancels the dash into a high leap | **Second charge** |
 | | | **Air dash**: the dash also works in the air |
 | | | **Jump after dash**: 4 jumps in total with the double jump upgrade |
-| **Farther Dash** | The dash covers more ground | **Vector Dash**: can change direction while dashing |
+| **Farther Dash** | The dash covers more ground and can go up walls | **Vector Dash**: can change direction while dashing |
 | | | **Backwards Dash** |
 | | | **Second charge** |
 | **Jet Pack** | Replaces the dash with flight that burns fuel | **Burst start**: activating it gives a higher initial velocity |
@@ -61,6 +61,7 @@ Notes
 - The playable build keeps the Dash Jump until upgrades exist.
 - Reading: Weapon's card rules (one variant shown, a different one next time, statistics after level 2) apply here too.
 - Reading: jet pack fuel refills on the ground.
+- Reading: dashing into a wall carries on up it for the distance left in the dash, and over the top if it reaches it.
 
 Open
 - Jump after dash: which 4 jumps are meant?
