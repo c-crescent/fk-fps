@@ -196,3 +196,10 @@ describe('the last Mortar', () => {
     expect(seen()).toBe(true)
   }, 30000)
 })
+
+describe('no hiding place', () => {
+  it.each([[0, -20.8, -0.1, 'scrappers', -10, 5], [1, 0, 5.4, 'scrappers', 9.5, 14.6], [1, 0, 5.4, 'squibs', 9.5, 14.6]] as const)('room %d, under the ramp at %d, %d: %s come in after you', (room, x, z, kind, mx, mz) => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e9 }, { seed: 1, fight: true, room }); w.fight!.nextIn(1e9); w.player.teleport(x, 0.03, z); w.fight![kind][0]!.spawn(mx, 0, mz, w.tuning)
+    run(w, 15); expect(w.player.hp).toBeLessThan(1e9)
+  })
+})

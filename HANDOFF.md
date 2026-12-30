@@ -18,7 +18,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Built on a branch, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
 | Cycle 2 | First playable version, on a branch: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
 
-With the Dodge Roll tree, Reaver and cycle 2 combined, all 539 tests and the three browser checks passed.
+With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
@@ -28,6 +28,7 @@ The owner's review of Reaver and of cycle 2: their designs, numbers and names ar
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
 ## Latest decisions
+- Small machines have a path map of their own again (`clearance` 1.6 in `nav.ts`), so Scrappers and Squibs follow the player under a ramp. With one map for all of them, that was a safe place to stand.
 - 36 simulated Deadeye runs and three in the browser, with mixed builds, found no fault in the new tree. Free Reload is the strongest branch by far (waves about 20% faster, about half the damage taken); the owner has not decided whether that is too much.
 - Machines used to stop right above a player who stood beside a ramp or under a bridge. The paths no longer lead down through a floor; `tests/rooms.test.ts` checks the places where it happened.
 - The Dodge Roll tree's readings and numbers are in UPGRADES.md and not confirmed by the owner. The main ones: a stun or a launch breaks off attacks that are still warnings, a stunned machine is immune for 3 s afterwards, and the Kestrel cannot be stunned.

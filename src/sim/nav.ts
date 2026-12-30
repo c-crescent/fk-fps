@@ -19,7 +19,7 @@ export class Nav {
   private readonly inFrom: Int32Array; private readonly inNode: Int32Array; private readonly inCost: Uint8Array
   private readonly ring: number[][] = Array.from({ length: RING }, () => [])
 
-  constructor(boxes: readonly Box[], bounds: { x: number; z: number }, radius = 0.4, clearance = 2.4, pits: readonly Pit[] = [], berth = 0) {
+  constructor(boxes: readonly Box[], bounds: { x: number; z: number }, radius = 0.4, clearance = 1.6, pits: readonly Pit[] = [], berth = 0) {
     const solid = boxes.filter((b) => b.only !== 'visible')
     this.minX = -bounds.x; this.minZ = -bounds.z
     this.w = Math.round((bounds.x * 2) / CELL); this.h = Math.round((bounds.z * 2) / CELL)
