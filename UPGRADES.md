@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Built so far: the offers, all Utility upgrades, the Stats cards and the three trees of every class: Vector, Deadeye and Reaver. Reaver is built from a proposal that the owner has not confirmed. Items marked "Reading" are interpretations, not decisions.
+Notes for stage 3. Built so far: the offers, all Utility upgrades, the Stats cards and the three trees of every class: Vector, Deadeye and Reaver. Reaver's Shotgun tree is the owner's design; the rest of Reaver is built from a proposal that the owner has not confirmed. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - A cycle is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before each boss.
@@ -190,24 +190,35 @@ Notes
 - Rebound: 1 s after the slam to press again. A press just before landing counts.
 
 ## Reaver
-Everything here is a proposal: only the shotgun, a short Blink, and a special with damage resistance and life steal were decided. All names are placeholders. Numbers are first guesses in `src/content/reaver.ts` and the Reaver group of the tuning panel.
+Decided by the owner: the shotgun, a short Blink, a special with damage resistance and life steal, and what the nine Shotgun upgrades and their three variants do. The Blink and Reap trees are proposals. The names Shield, Sword, Double, Throw, Vault and Enhanced are the owner's, the others placeholders. Numbers are first guesses in `src/content/reaver.ts` and the Reaver group of the tuning panel.
 
 - Shotgun: 10 pellets of 15 in a fixed pattern (one, three, six) up to 4.5° from the middle, 1.5 shots a second, 6 shells, 1.2 s reload. The pattern only turns between shots.
 - Blink: 5 m at once, 1.8 s cooldown, also in the air. Goes through machines, not walls. No invulnerability.
 - Reap: 5 s of half damage and 5% of the damage you do as health, at most 8 a second; 12 s cooldown. Overkill does not count, and falls cost the same.
 
 ### Shotgun
+Each variant puts something in the left hand, on right click. Left and right click together is a third move in five of the nine branches.
+
 | Level 1 | What it does | Level 2: one of |
 |---|---|---|
-| **Both Barrels** | Right click fires two shells, then 0.9 s wait | **Point Blank**: 60% more damage within 5 m, nothing extra from 8 m |
-| | | **Kickback**: the double shot throws you the opposite way |
-| | | **Blast Wave**: throws back small machines within 8 m; 60 damage to them and to what they hit |
-| **Slug** | Right click fires one exact bullet: 130 damage at any distance | **Return Shell**: weak point hits cost no shell |
-| | | **Harpoon**: pulls small machines to you, and you to big ones. 25 m |
-| | | **Splinter**: 45 damage to every other machine within 4 m |
-| **Drum** | 18 shells, 3.6 shots a second, 55% damage, 1.5 s reload | **Spin-Up**: 8% faster per shot, up to 60%, until you let go |
-| | | **Drum Feed**: a kill loads 3 shells, a big machine 8 |
-| | | **Shred**: 5% more damage per hit on the same machine, up to 50%, for 2 s |
+| **Shield** | Hold right click: a round shield stops everything from the front, but you cannot shoot. 100 health; broken, it returns after 8 s | **Throw** (left + right): 90 damage, then one bounce that always hits a nearby machine |
+| | | **Vault** (left + right): a leap forward, 135 damage within 4.5 m where you land. Every 4 s |
+| | | **Enhanced**: shoot with the shield up |
+| **Sword** | Right click slices everything within 3 m in front, 60 damage, 1.7 times a second | **Guard**: hold right click for half damage from the front |
+| | | **Tempo**: a shotgun hit makes the sword 10% faster and a sword hit the shotgun, up to 50%, for 3 s |
+| | | **Dash Cut** (left + right): 7 m forward, 105 damage to what you pass through. Every 3.5 s |
+| **Double** | A second shotgun on right click with its own 6 shells. Reloads take 1.8 s | **Long Shot** (left + right): both at once in a cone of 1.4°, with less lost over distance |
+| | | **Throwaway**: a reload throws the gun instead, 180 damage within 4.5 m |
+| | | **Back Blast** (left + right): both fire behind you and launch you up and forward |
+
+Readings, not confirmed by the owner
+- Left and right count as together when left is pressed while right is held, or both within 0.15 s. Holding fire and then raising the shield is not a press of both.
+- The front is 70° to each side. The shield does not stop electric floors, traps or falls. The hit that breaks it does not get through. Lowered for 3 s, it mends.
+- Throw leaves you without a shield until it is back. The bounce picks the nearest other machine within 15 m and follows it. With none there, the shield just returns.
+- You can shoot while slicing or guarding. The sword has no weak point bonus. Tempo speeds up the shotgun's reload as well.
+- With Long Shot and Back Blast, a lone click waits 0.05 s for the other button.
+- Throwaway: running empty throws a gun as well as R, each gun by itself.
+- Back Blast never lifts you above the roof beams.
 
 ### Blink
 | Level 1 | What it does | Level 2: one of |
@@ -238,11 +249,10 @@ Everything here is a proposal: only the shotgun, a short Blink, and a special wi
 Notes
 - Long Blink follows the keys when you hold sideways or back, so it can still get you out.
 - Stagger works like Deadeye's Flash Roll: it breaks off an attack that is still being announced, one already under way finishes, the Kestrel is immune, and a machine cannot be stopped again for 3 s. A rift never breaks off an attack.
-- Harpoon: a jump, a Blink or a wall ends the pull.
 - Overfill and the Overhealth card share one bar: the larger amount counts.
-- Against the Kestrel, simulated players need about as long as Vector with the plain gun (35 s) if they stay under it, and almost twice as long (63 s) from 12 m. Slug went from 110 to 130 damage after that check.
+- Against the Kestrel, simulated Reavers under it need 34 s with the plain gun, 31 to 34 s with Shield or Sword, and 15 to 19 s with Double (Vector's plain rifle: 36 s). From 12 m the plain shotgun takes almost twice as long.
 - Everything of the Reaver's own that glows (rifts, Drain Field's ring, the edge of the screen during Reap) is purple. Red stays for danger.
-- The special's box says "Q: Release" while there is extra health to spend. Damage, fire rate and Shred bonuses show above the health bar.
+- The special's box says "Q: Release" while there is extra health to spend. Bonuses, and the wait for the move on left and right click, show above the health bar.
 - `tests/reaver.test.ts` prints how strong each shotgun path is.
 
 ## Utility upgrades

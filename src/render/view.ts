@@ -18,6 +18,7 @@ import { SHELLS } from '../sim/shells'
 import { KESTREL_COLOR, KestrelView } from './kestrels'
 import { MarkView } from './marks'
 import { HazardView } from './hazards'
+import { ArmView, leftHand } from './arms'
 import { RiftView } from './rifts'
 import { LANCER_COLOR, LancerView } from './lancers'
 import { MAGNET_COLOR, MagnetView } from './magnets'
@@ -55,6 +56,7 @@ export class View {
   private readonly hazards = new HazardView()
   private readonly status = new StatusView()
   private readonly rifts = new RiftView()
+  private readonly arms = new ArmView()
   /** How far the camera still is from where a Blink put you. */
   private readonly glide = new THREE.Vector3()
   private readonly beamFrom = new THREE.Vector3()
@@ -90,7 +92,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.rifts.group, this.hazards.group, this.marks.mesh)
+    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.rifts.group, this.arms.group, this.hazards.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -335,6 +337,10 @@ export class View {
           fx.burst(e.x, e.y + 0.1, e.z, 0, 0.5, 0, 50, 9, 0.11, 0x8a8f94); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.7, 0, 20, 7, 0.07, 0xffc24a)
           this.shake = Math.min(1, this.shake + 0.35 + 0.4 * e.nx)
           break
+        case 'guard': this.gun.bump(); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 10, 4, 0.04, 0xc9a6ff); this.shake = Math.min(1, this.shake + 0.2); break
+        case 'guardBreak': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 40, 6, 0.07, 0x9a5cff); this.shake = 1; break
+        case 'shieldBounce': fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 16, 6, 0.05, 0xc9a6ff); break
+        case 'dashCut': this.zoom = 1; fx.burst(e.x, e.y, e.z, -e.nx, 0.2, -e.nz, 20, 6, 0.06, 0x9a5cff); break
         case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
@@ -418,6 +424,7 @@ export class View {
     this.hazards.update(world.hazards.tiles)
     this.status.update(world, alpha, dt)
     this.rifts.update(world, alpha)
+    this.arms.update(world, alpha, dt)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 
@@ -428,7 +435,7 @@ export class View {
       const reload = w.reloading > 0 ? w.reloaded + 0.001 : 0
       this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
-      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
+      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, leftHand(world))
       const foe = world.rifle.turretTarget
       const ty = foe ? Math.atan2(x - foe.x, z - foe.z) - yaw : 0
       this.gun.updateTurret(dt, world.rifle.turretOn, Math.atan2(Math.sin(ty), Math.cos(ty)), foe ? Math.atan2(foe.y + 1 - y, Math.hypot(foe.x - x, foe.z - z)) - pitch : 0)

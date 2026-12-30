@@ -90,7 +90,7 @@ export class Blink extends Moves {
   }
 
   /** As far as the room lets you go that way. */
-  private reachable(dx: number, dy: number, dz: number, far: number): { x: number; y: number; z: number } {
+  reachable(dx: number, dy: number, dz: number, far: number, ghost = this.path.has('longGhost')): { x: number; y: number; z: number } {
     const p = this.r.player, { physics } = this.r, kcc = physics.playerController
     kcc.computeColliderMovement(p.colliderRef, { x: dx * far, y: dy * far, z: dz * far }, undefined, GROUP.playerMoves)
     const m = kcc.computedMovement(), to = this.inside(p.x + m.x, p.y + m.y, p.z + m.z)
@@ -102,7 +102,7 @@ export class Blink extends Moves {
       to.x = n.x; to.z = n.z
     }
     const went = Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z)
-    if (!this.path.has('longGhost') || went > far - 0.3) return to
+    if (!ghost || went > far - 0.3) return to
     // The farthest free spot that no wall thicker than the limit lies in front of
     let best = to, bestD = Math.max(0, (to.x - p.x) * dx + (to.y - p.y) * dy + (to.z - p.z) * dz), solid = 0
     for (let d = STEP; d <= far + 1e-6; d += STEP) {

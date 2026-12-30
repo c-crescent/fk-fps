@@ -2,6 +2,7 @@ import type { Tuning } from '../content/tuning'
 import { BOSS_ROOM, cycleOf, ROOMS, waveNumber, WAVES_PER_ROOM } from '../content/rooms'
 import { DUAL, ROLL } from '../content/upgrades'
 import { Revolver } from '../sim/revolver'
+import { SwordArm } from '../sim/arms'
 import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
 import { $ } from './dom'
@@ -43,8 +44,9 @@ export class Hud {
     if (reap && reap.power > 1) chips.push(`Damage +${Math.round((reap.power - 1) * 100)}%`)
     // Bloodlust and Spin-Up together
     if (reap && world.weapon.fury > 1.005) chips.push(`Fire rate +${Math.round((world.weapon.fury - 1) * 100)}%`)
-    const shred = world.rifle instanceof Shotgun ? world.rifle.shredded : 0
-    if (shred) chips.push(`Shred +${Math.round(shred * 100)}%`)
+    const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null
+    if (arm?.trick) chips.push(arm.wait > 0 ? `${arm.trick} in ${Math.ceil(arm.wait)}` : `${arm.trick} ready`)
+    if (arm instanceof SwordArm && arm.quick) chips.push(`Sword speed +${Math.round(arm.quick * 100)}%`)
     const all = chips.join('|')
     if (all === this.perks) return
     this.perks = all
@@ -130,8 +132,10 @@ export class Hud {
     const { stats: s, weapon: w, player: p } = world, e = this.el
     this.text(e.kills, String(s.kills)); this.text(e.weak, String(s.weakHits))
     this.text(e.accuracy, s.shots ? `${Math.round((100 * s.hits) / s.shots)}%` : '–')
-    this.text(e.rounds, String(w.ammo)); this.text(e.mag, `/ ${w.size(t)}`)
-    e.ammo.classList.toggle('low', w.ammo <= w.size(t) * 0.2)
+    // The left gun's shells stand on the left
+    const { twin } = w
+    this.text(e.rounds, twin ? `${twin.ammo} | ${w.ammo}` : String(w.ammo)); this.text(e.mag, `/ ${w.size(t)}`)
+    e.ammo.classList.toggle('low', Math.min(w.ammo, twin?.ammo ?? 99) <= w.size(t) * 0.2)
 
     const pxPerDegree = window.innerHeight / (2 * Math.atan(Math.tan((t.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI))
     const gap = 8 + Math.round((w.spreadDegrees(t) + (world.reap ? t.shotgunSpread : 0)) * pxPerDegree * (1 + (DUAL.adsZoom - 1) * (world.dual?.aim ?? 0)) * 2) / 2
@@ -173,7 +177,9 @@ export class Hud {
       this.altBox.classList.toggle('waiting', !world.rifle.altUsable)
       this.altBox.classList.toggle('rail', alt === 'Railgun')
     }
-    const reload = w.reloading > 0 ? Math.max(0.01, Math.round(w.reloaded * 60) / 60) : 0
+    // Of two reloads, the one that ends first
+    const loading = twin && twin.reloading > 0 && (w.reloading <= 0 || twin.reloading < w.reloading) ? twin : w
+    const reload = loading.reloading > 0 ? Math.max(0.01, Math.round(loading.reloaded * 60) / 60) : 0
     if (reload !== this.reload) {
       this.reload = reload
       this.reloadBar.style.visibility = reload ? 'visible' : 'hidden'

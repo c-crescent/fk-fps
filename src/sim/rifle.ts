@@ -60,6 +60,8 @@ export class Rifle {
     w.rate = n.has('burstLauncher') ? RIFLE.launcherRate : n.has('burstArea') ? RIFLE.burstRate * RIFLE.areaRate : n.has('burst') ? RIFLE.burstRate : 1
     w.cost = n.has('burstLauncher') ? RIFLE.launcherCost : 1
   }
+  /** What is left of a hit on the player that came from (x, z). */
+  guard(amount: number, _x: number, _z: number): number { return amount }
   /** A machine was destroyed, by anything. */
   died(_m: Machine, _t: Tuning): void {}
   clear(): void { for (const r of this.rounds) r.on = false; this.marks.length = 0; this.turretAt = null }

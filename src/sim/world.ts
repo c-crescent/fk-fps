@@ -173,7 +173,7 @@ export class World {
       }
     }
     this.falls()
-    this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurt, this.burn)
+    this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurtBelow, this.burn)
     this.physics.step()
     if (this.dual) this.dual.step(DT, cmd, tuning); else if (this.reap) this.reap.step(DT, cmd, tuning); else this.special.step(DT, cmd, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
@@ -182,7 +182,7 @@ export class World {
     // The strike takes the gun off target for a moment; reloading carries on
     const striking = this.meleeCooldown > tuning.meleeCooldown - 0.2
     const trigger = weapon.trigger(cmd.fire, DT)
-    if (weapon.step(trigger && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
+    if (weapon.step((weapon.override ?? trigger) && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
       if (this.offerIn <= 0) {
@@ -269,14 +269,18 @@ export class World {
     this.events.push('block', this.player.x, this.player.y + 1.2, this.player.z)
   }
 
-  private readonly hurt = (amount: number, x: number, z: number, shell = false, fall = false): void => {
+  private readonly hurt = (amount: number, x: number, z: number, shell = false, fall = false, below = false): void => {
     const p = this.player
     if (this.deadFor >= 0 || this.safeFor > 0 || p.moves.safe) return
     if (shell && this.blocking > 0) { if (this.blockCooldown <= 0) this.blocked(); return }
-    this.sinceHurt = 0
     amount *= this.roll.taken
     // Nothing of Reap softens a fall
     let left = amount = fall || !this.reap ? amount : this.reap.soften(amount, this.tuning)
+    if (!fall && !below) {
+      left = amount = this.rifle.guard(amount, x, z)
+      if (amount <= 0) return
+    }
+    this.sinceHurt = 0
     const over = Math.min(p.over, left); p.over -= over; left -= over
     this.reap?.hit()
     const shield = Math.min(p.shield, left)
@@ -294,11 +298,14 @@ export class World {
     if (p.hp <= 0) { this.deadFor = 0; this.events.push('death', p.x, p.y, p.z) }
   }
 
+  /** From the floor: nothing you hold in front of you helps. */
+  private readonly hurtBelow = (amount: number, x: number, z: number): void => this.hurt(amount, x, z, false, false, true)
+
   /** Caught by a shock trap: hurt, held for a moment, and pulled out of the air. */
   private readonly zap = (x: number, z: number): boolean => {
     const p = this.player
     if (this.deadFor >= 0 || this.safeFor > 0 || p.moves.safe) return false
-    this.hurt(this.tuning.trapDamage, x, z)
+    this.hurtBelow(this.tuning.trapDamage, x, z)
     p.moves.halt(); p.jumpBuffer = 0; p.stunFor = this.tuning.trapStun
     this.events.push('zapped', p.x, p.y + 1, p.z)
     return true

@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { KITS } from '../src/content/kits'
-import { BLINK, REAP, REAVER_TREES, SHOTGUN } from '../src/content/reaver'
+import { ARMS, BLINK, REAP, REAVER_TREES } from '../src/content/reaver'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { STATS } from '../src/content/upgrades'
+import type { ShieldArm, SwordArm, TwinArm } from '../src/sim/arms'
 import { Blink } from '../src/sim/blink'
 import { Build } from '../src/sim/build'
 import { newCommand, type Command } from '../src/sim/command'
@@ -98,51 +99,74 @@ describe('Reap', () => {
 })
 
 describe('Shotgun tree', () => {
-  const armed = (weapon: string[], tuning = {}, room = 3) => arena({ weapon, room }, tuning)
-  it('Both Barrels: two shells at once, a longer wait, and one shell when there is only one', () => {
-    const w = armed(['both']), m = put(w, 0, 3, 0, 'gunners'); tap(w, { ...aimAt(w, m, 1.2), alt: true }); expect(lost(m)).toBeCloseTo(300); expect(w.weapon.ammo).toBe(4)
-    run(w, 0.8, { fire: true }); expect(w.weapon.ammo).toBe(4); w.weapon.ammo = 1; run(w, 0.3); const was = lost(m); tap(w, { ...aimAt(w, m, 1.2), alt: true }); expect(lost(m) - was).toBeLessThan(151); expect(w.weapon.ammo).toBe(0)
+  const armed = (weapon: string[], tuning = {}, room = 3) => arena({ weapon, room }, tuning), front = (w: World) => (w as unknown as { hurt(a: number, x: number, z: number): void }).hurt
+  /** Something hits the player from `ahead` metres in front (or behind, below 0). */
+  const struck = (w: World, amount: number, ahead = 5, aside = 0) => front(w)(amount, w.player.x + aside, w.player.z - ahead)
+  const shield = (w: World) => (w.rifle as Shotgun).arm as ShieldArm, sword = (w: World) => (w.rifle as Shotgun).arm as SwordArm, twin = (w: World) => ((w.rifle as Shotgun).arm as TwinArm).twin
+  const HOLD = { altHeld: true }, BOTH = { altHeld: true, fire: true }
+
+  it('Shield: stops everything from the front only, and no shooting behind it', () => {
+    const w = armed(['shield']); run(w, 0.1, HOLD); struck(w, 40); expect(w.player.hp).toBe(100); expect(shield(w).hp).toBe(60); struck(w, 10, -5); expect(w.player.hp).toBe(90); struck(w, 10, 0, 5); expect(w.player.hp).toBe(80)
+    run(w, 1, BOTH); expect(w.stats.shots).toBe(0); run(w, 0.1, { fire: true }); expect(w.stats.shots).toBe(1); struck(w, 10); expect(w.player.hp).toBe(70)
   })
-  it('Point Blank: 60% more up close, nothing extra at 8 m', () => {
-    const at = (d: number, weapon: string[]) => { const w = armed(weapon), m = put(w, 0, d, 0, 'rams'); tap(w, { ...aimAt(w, m, 0.95), fire: true }); return lost(m) }
-    expect(at(4, ['both', 'bothPoint']) / at(4, ['both'])).toBeCloseTo(1.6); expect(at(10, ['both', 'bothPoint']) / at(10, ['both'])).toBeCloseTo(1)
+  it('Shield: breaks, is gone for a while, and comes back whole; lowered, it mends', () => {
+    const w = armed(['shield']); run(w, 0.1, HOLD); struck(w, 1000); expect(w.player.hp).toBe(100); expect(shield(w).gone).toBeGreaterThan(0); run(w, 1, HOLD); struck(w, 10); expect(w.player.hp).toBe(90)
+    run(w, 7.2); expect(shield(w).usable).toBe(true); expect(shield(w).hp).toBe(100); run(w, 0.1, HOLD); struck(w, 50); run(w, 2.5); expect(shield(w).hp).toBe(50); run(w, 1.6); expect(shield(w).hp).toBeGreaterThan(70)
+    run(w, 6, HOLD); expect(shield(w).hp).toBeLessThan(90)
   })
-  it('Kickback: a leap from the floor, never over the beams', () => {
-    const w = armed(['both', 'bothKick']); let top = 0; run(w, 1, { pitch: -1.55 }, (c, i) => { c.alt = i === 0; top = Math.max(top, w.player.y) }); expect(top).toBeGreaterThan(2); expect(top).toBeLessThan(3.2)
-    run(w, 2); for (let i = 0; i < 480; i++) { w.step({ ...newCommand(), pitch: -1.55, alt: true, jump: i % 10 === 0 }); expect(w.player.y).toBeLessThan(SHOTGUN.kickCeiling + 0.5) }
+  it('Shield: real attacks are stopped, but not electric floors', () => {
+    const w = armed(['shield']), g = put(w, 0, 8, 0, 'gunners', 1e6, true); w.fight!.nextIn(1e9); run(w, 6, HOLD, (c) => Object.assign(c, aimAt(w, g, 1.2))); expect(w.player.hp).toBe(100); expect(shield(w).hp).toBeLessThan(100)
+    ;(w as unknown as { hurtBelow(a: number, x: number, z: number): void }).hurtBelow(10, w.player.x, w.player.z - 1); expect(w.player.hp).toBe(90)
   })
-  it('Blast Wave: throws small machines, which hurt what they hit and themselves', () => {
-    const w = armed(['both', 'bothWave']), a = put(w, 0, 4, 0, 'gunners', 1e6, true), b = put(w, 1, 8.8, 0, 'gunners'), z = a.z; tap(w, { pitch: 0.4, alt: true }); run(w, 0.4); expect(z - a.z).toBeGreaterThan(1.2); expect(lost(a)).toBeCloseTo(60); expect(lost(b)).toBeCloseTo(60)
-    const v = armed(['both', 'bothWave']), big = put(v, 0, 4, 0, 'stompers'); tap(v, { pitch: 0.4, alt: true }); run(v, 0.4); expect(lost(big)).toBe(0)
+  it('Shield: holding fire and then raising it does not use Throw or Vault', () => { const w = armed(['shield', 'shieldVault']); run(w, 0.5, { fire: true }); run(w, 0.3, BOTH); expect(shield(w).up).toBe(true); expect(w.player.grounded).toBe(true) })
+  it('Throw: hits, bounces into another machine however it moves, and comes back', () => {
+    const w = armed(['shield', 'shieldThrow']), a = put(w, 0, 8), b = put(w, 1, 9, 6), c = put(w, 2, 9, -9); run(w, 0.2, HOLD); tap(w, { ...aimAt(w, a, 1), ...BOTH }); expect(shield(w).disc).not.toBeNull(); run(w, 0.2, BOTH); struck(w, 10); expect(w.player.hp).toBe(90); expect(w.stats.shots).toBe(0)
+    run(w, 1.6); expect([a, b, c].map((m) => Math.round(lost(m)))).toEqual([90, 90, 0]); expect(shield(w).disc).toBeNull(); expect(shield(w).usable).toBe(true)
   })
-  it('Slug: one exact bullet, the same at any distance', () => {
-    const at = (d: number) => { const w = armed(['slug']); w.player.teleport(0, 0.05, 20); run(w, 0.1); const m = put(w, 0, d, 0, 'gunners'); tap(w, { ...aimAt(w, m, 1.2), alt: true }); expect(w.weapon.ammo).toBe(5); return lost(m) }
-    expect(at(5)).toBeCloseTo(130); expect(at(38)).toBeCloseTo(130)
+  it('Throw: off a wall it finds a machine too, and returns when there is none', () => {
+    const w = armed(['shield', 'shieldThrow']); w.player.teleport(0, 0.05, 18); run(w, 0.1); const a = put(w, 0, 0, 5); run(w, 0.2, { ...HOLD, yaw: Math.PI }); tap(w, { ...BOTH, yaw: Math.PI }); run(w, 1.5); expect(lost(a)).toBeCloseTo(90); expect(shield(w).usable).toBe(true)
+    const v = armed(['shield', 'shieldThrow']); run(v, 0.2, HOLD); tap(v, BOTH); run(v, 3); expect(shield(v).usable).toBe(true)
   })
-  it('Return Shell: only weak point hits are free', () => {
-    const w = armed(['slug', 'slugReturn']), m = put(w, 0, 8, 0, 'gunners'); tap(w, { ...aimAt(w, m, 2.45), alt: true }); expect(lost(m)).toBeCloseTo(325); expect(w.weapon.ammo).toBe(6); run(w, 1); tap(w, { ...aimAt(w, m, 1.2), alt: true }); expect(w.weapon.ammo).toBe(5)
+  it('Vault: a leap forward that hurts where it lands, then a wait', () => {
+    const w = armed(['shield', 'shieldVault']), { z } = w.player, a = put(w, 0, 9.5, 2.5), far = put(w, 1, 3, 8); run(w, 0.1, HOLD); tap(w, BOTH); let top = 0; run(w, 1.2, HOLD, () => { top = Math.max(top, w.player.y) }); expect(top).toBeGreaterThan(1); expect(z - w.player.z).toBeGreaterThan(7); expect(lost(a)).toBeGreaterThan(60); expect(lost(far)).toBe(0)
+    const at = w.player.y; tap(w, BOTH); run(w, 0.2, HOLD); expect(w.player.y).toBeCloseTo(at, 1)
   })
-  it('Harpoon: small machines come to you, you go to big ones', () => {
-    const w = armed(['slug', 'slugHarpoon']), a = put(w, 0, 14, 0, 'gunners', 1e6, true); tap(w, { ...aimAt(w, a, 1.2), alt: true }); run(w, 0.6); const near = w.player.z - a.z; expect(near).toBeLessThan(5); expect(near).toBeGreaterThan(1.5)
-    const v = armed(['slug', 'slugHarpoon']), b = put(v, 0, 16, 0, 'stompers'); tap(v, { ...aimAt(v, b, 1.3), alt: true }); run(v, 0.9); expect(v.player.z - b.z).toBeLessThan(5.5); expect(v.player.z - b.z).toBeGreaterThan(1.5); expect(Math.hypot(v.player.vx, v.player.vz)).toBeLessThan(9.6)
+  it('Enhanced: shoots with the shield up', () => { const w = armed(['shield', 'shieldFire']); run(w, 1, BOTH); struck(w, 10); expect(w.player.hp).toBe(100); expect(w.stats.shots).toBe(2) })
+
+  it('Sword: cuts everything close in front, also while shooting', () => {
+    const w = armed(['sword']), a = put(w, 0, 2, 0.8), b = put(w, 1, 2, -0.8), back = put(w, 2, -2), far = put(w, 3, 6); tap(w, { ...HOLD, pitch: 1.2 }); expect([a, b, back, far].map((m) => Math.round(lost(m)))).toEqual([60, 60, 0, 0]); run(w, 2.9, { ...HOLD, pitch: 1.2 }); expect(lost(a)).toBeCloseTo(300); run(w, 0.5, { ...BOTH, pitch: 1.2 }); expect(w.stats.shots).toBe(1)
   })
-  it('Splinter: hits everything else within four metres', () => {
-    const w = armed(['slug', 'slugSplinter']), a = put(w, 0, 10, 0), b = put(w, 1, 10, 3), c = put(w, 2, 10, -7); tap(w, { ...aimAt(w, a, BODY), alt: true }); expect([lost(a), lost(b), lost(c)].map(Math.round)).toEqual([130, 45, 0])
+  it('Guard: half damage from the front while held, and still one slice per click', () => {
+    const w = armed(['sword', 'swordGuard']), a = put(w, 0, 2); run(w, 2, HOLD); expect(lost(a)).toBeCloseTo(60); struck(w, 20); expect(w.player.hp).toBe(90); struck(w, 20, -5); expect(w.player.hp).toBe(70); run(w, 0.1); struck(w, 20); expect(w.player.hp).toBe(50)
   })
-  it('Drum: 18 shells, faster, weaker, slower to load', () => {
-    const w = armed(['drum']), m = put(w, 0, 3, 0, 'gunners'); expect(w.weapon.ammo).toBe(18); tap(w, { ...aimAt(w, m, 1.2), fire: true }); expect(lost(m)).toBeCloseTo(82.5); run(w, 1.02, { fire: true }); expect(w.stats.shots).toBe(4); tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.5, 1)
+  it('Tempo: each speeds up the other, up to half, and it wears off', () => {
+    const w = armed(['sword', 'swordTempo']), m = put(w, 0, 2, 0, 'gunners'); run(w, 0.05, { ...aimAt(w, m, 1.2), ...BOTH }); expect(sword(w).quick).toBeCloseTo(0.1); expect(sword(w).rush).toBeCloseTo(0.1); run(w, 8, { ...aimAt(w, m, 1.2), ...BOTH }); expect(sword(w).quick).toBeCloseTo(0.5); expect(sword(w).rush).toBeCloseTo(0.5); expect(w.weapon.fury).toBeCloseTo(1.5); run(w, 3.1); expect(sword(w).quick).toBe(0); run(w, 0.05); expect(w.weapon.fury).toBe(1)
   })
-  it('Spin-Up: faster and faster until you let go', () => {
-    const shots = (weapon: string[]) => { const w = armed(weapon); run(w, 2.5, { fire: true }); return w.stats.shots }
-    expect(shots(['drum', 'drumSpin'])).toBeGreaterThan(shots(['drum']) + 2); const w = armed(['drum', 'drumSpin']); run(w, 1, { fire: true }); expect(w.weapon.fury).toBeGreaterThan(1.2); run(w, 0.05); expect(w.weapon.fury).toBe(1)
+  it('Dash Cut: through machines small and big, never through walls, then a wait', () => {
+    const w = armed(['sword', 'swordDash']), { z } = w.player, a = put(w, 0, 2.5), b = put(w, 0, 4.5, 0, 'stompers'); run(w, 0.02, BOTH); run(w, 0.25); expect(z - w.player.z).toBeGreaterThan(6.5); expect(lost(a)).toBeCloseTo(105); expect(lost(b)).toBeCloseTo(105); const at = w.player.z; run(w, 0.5); tap(w, BOTH); run(w, 0.3); expect(Math.abs(w.player.z - at)).toBeLessThan(3)
+    const v = armed(['sword', 'swordDash']); v.player.teleport(0, 0.05, 20); run(v, 0.1); run(v, 0.02, { ...BOTH, yaw: Math.PI }); run(v, 0.5); expect(v.player.z).toBeLessThanOrEqual(22 - PLAYER.radius)
   })
-  it('Drum Feed: kills load shells, never more than fit', () => {
-    const w = armed(['drum', 'drumFeed']); w.weapon.ammo = 10; const m = put(w, 0, 3, 0, 'scrappers', 10); tap(w, { ...aimAt(w, m, BODY), fire: true }); expect(w.weapon.ammo).toBe(12)
-    w.weapon.ammo = 17; const b = put(w, 0, 4, 0, 'stompers', 10); run(w, 0.4); tap(w, { ...aimAt(w, b, 1.3), fire: true }); expect(b.alive).toBe(false); expect(w.weapon.ammo).toBe(18)
+
+  it('Double: two guns, two magazines, and a longer reload', () => {
+    const w = armed(['double']), m = put(w, 0, 3, 0, 'gunners'); tap(w, { ...aimAt(w, m, 1.2), ...HOLD }); expect(lost(m)).toBeCloseTo(150); expect([twin(w).ammo, w.weapon.ammo]).toEqual([5, 6]); tap(w, { ...aimAt(w, m, 1.2), fire: true }); expect([twin(w).ammo, w.weapon.ammo]).toEqual([5, 5])
+    tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.8, 1); expect(twin(w).reloading).toBeCloseTo(1.8, 1); run(w, 1.9); expect([twin(w).ammo, w.weapon.ammo]).toEqual([6, 6]); run(w, 6, HOLD); expect(w.weapon.ammo).toBe(6)
   })
-  it('Shred: each hit adds to the next, up to half, and it wears off', () => {
-    const w = armed(['drum', 'drumShred'], { shotgunMagazine: 40 }), m = put(w, 0, 3, 0, 'rams'), hit = () => { const was = lost(m); run(w, 0.3); tap(w, { ...aimAt(w, m, 0.95), fire: true }); return (lost(m) - was) / 82.5 }
-    expect(hit()).toBeCloseTo(1); expect(hit()).toBeCloseTo(1.05); for (let i = 0; i < 12; i++) hit(); expect(hit()).toBeCloseTo(1.5); run(w, 2.1); expect(hit()).toBeCloseTo(1)
+  it('Double: Quick Load and Bloodlust count for both guns', () => {
+    const w = arena({ weapon: ['double'], movement: ['cut', 'cutLoad'] }); w.weapon.ammo = twin(w).ammo = 1; put(w, 0, 2); tap(w, { movement: true }); expect([twin(w).ammo, w.weapon.ammo]).toEqual([3, 3])
+    w.reap!.rush = 0.4; run(w, 0.02); expect(twin(w).fury).toBeCloseTo(1.4)
+  })
+  it('Long Shot: both at once, tight, and each still fires alone', () => {
+    const at = (d: number, cmd: Partial<Command>) => { const w = armed(['double', 'doubleLong']); w.player.teleport(0, 0.05, 20); run(w, 0.1); const m = put(w, 0, d, 0, 'gunners'); run(w, 0.1, { ...aimAt(w, m, 1.2), ...cmd }); return { hit: lost(m), ammo: [twin(w).ammo, w.weapon.ammo], shots: w.stats.shots } }
+    const both = at(20, BOTH), one = at(20, { fire: true }); expect(both.ammo).toEqual([5, 5]); expect(both.shots).toBe(1); expect(one.ammo).toEqual([6, 5]); expect(both.hit).toBeGreaterThan(one.hit * 3.5); expect(at(3, BOTH).hit).toBeCloseTo(300); expect(at(3, HOLD).ammo).toEqual([5, 6])
+    const w = armed(['double', 'doubleLong']); run(w, 0.02, { fire: true }); run(w, 0.1); expect(w.stats.shots).toBe(1); run(w, 0.8); run(w, 0.02, { fire: true }); run(w, 0.05, BOTH); expect([twin(w).ammo, w.weapon.ammo]).toEqual([5, 4]); run(w, 0.8, { fire: true }); expect(w.weapon.ammo).toBe(4)
+  })
+  it('Throwaway: each reload throws that gun, which explodes, and a full one follows', () => {
+    const w = armed(['double', 'doubleToss']), m = put(w, 0, 6, 0, 'gunners'); w.weapon.ammo = 1; run(w, 0.02, { yaw: 2, fire: true }); run(w, 0.8); expect(lost(m)).toBeGreaterThan(100); expect(w.weapon.reloading).toBeGreaterThan(0); expect(twin(w).ammo).toBe(6); run(w, 1.9); expect(w.weapon.ammo).toBe(6)
+    const v = armed(['double', 'doubleToss']), n = put(v, 0, 6, 0, 'gunners'); v.weapon.ammo = twin(v).ammo = 3; tap(v, { reload: true }); run(v, 1); expect(lost(n)).toBeGreaterThan(250); const was = lost(n); run(v, 3); expect(lost(n)).toBe(was)
+  })
+  it('Back Blast: hits what is behind you and launches you up and forward, below the beams', () => {
+    const w = armed(['double', 'doubleBack']), behind = put(w, 0, -3, 0, 'gunners'), ahead = put(w, 1, 9, 5, 'gunners'), { z } = w.player; let top = 0; run(w, 0.05, BOTH); run(w, 1, {}, () => { top = Math.max(top, w.player.y) }); expect(lost(behind)).toBeGreaterThan(200); expect(lost(ahead)).toBe(0); expect(top).toBeGreaterThan(1.2); expect(z - w.player.z).toBeGreaterThan(5); expect([twin(w).ammo, w.weapon.ammo]).toEqual([5, 5])
+    for (let i = 0; i < 900; i++) { w.weapon.ammo = twin(w).ammo = 6; w.step({ ...newCommand(), ...(i % 20 < 6 ? BOTH : {}), yaw: i / 60 }); expect(w.player.y).toBeLessThan(ARMS.backCeiling + 0.6) }
   })
 })
 
@@ -174,9 +198,8 @@ describe('Reap tree', () => {
   it('Bloodlust: faster per kill, up to 40%, and over with Reap', () => {
     const w = reaping(['harvest', 'harvestRush']); kill(w); expect(w.reap!.rush).toBeCloseTo(0.08); for (let i = 0; i < 6; i++) kill(w); expect(w.reap!.rush).toBeCloseTo(0.4); tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.2 / 1.4, 1); run(w, 11); expect(w.weapon.fury).toBe(1)
   })
-  it('Release: the label and Shred say when they work', () => {
+  it('Release: the label says when it works', () => {
     const w = reaping(['overfill', 'overBlast']); expect(w.reap!.label).toBe('Reap'); w.reap!.heal(20, w.tuning); expect(w.reap!.label).toBe('Q: Release'); tap(w, { special: true }); expect(w.player.over).toBe(0); expect(w.reap!.label).toBe('Reap')
-    const v = arena({ weapon: ['drum', 'drumShred'] }), m = put(v, 0, 5, 0, 'stompers'); run(v, 1.5, { ...aimAt(v, m, 1.4), fire: true }); expect((v.rifle as Shotgun).shredded).toBeGreaterThan(0.15); run(v, 2.2); expect((v.rifle as Shotgun).shredded).toBe(0)
   })
   it('Drain Field: takes health from those near you and heals', () => {
     const w = reaping(['harvest', 'harvestDrain']); w.player.hp = 50; const m = put(w, 0, 4), far = put(w, 1, 12); run(w, 2); expect(lost(m)).toBeCloseTo(40, -1); expect(lost(far)).toBe(0); expect(w.player.hp).toBeGreaterThan(51)
@@ -237,7 +260,7 @@ describe('Reaver in a run', () => {
       for (const m of w.fight!.machines) if (m.alive) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < best && w.physics.sees(p.x, eye, p.z, m.x, m.centerY, m.z)) { best = d; to = { x: m.x, y: m.centerY, z: m.z } } }
       if (i % 24 === 0) err = rng.next() < 0.3 ? 0.12 : 0
       c.forward = kit === 'reaver' ? (best > 6 ? 1 : 0) : 0.5
-      if (to) { c.yaw = Math.atan2(p.x - to.x, p.z - to.z) + err; c.pitch = Math.atan2(to.y - eye, best); c.fire = kit === 'vector' || best < 16; c.alt = i % 90 === 0; c.special = i % 200 === 0; c.movement = i % 260 === 0 && best > 6 } else c.yaw = i * DT
+      if (to) { c.yaw = Math.atan2(p.x - to.x, p.z - to.z) + err; c.pitch = Math.atan2(to.y - eye, best); c.fire = kit === 'vector' || best < 16; c.alt = i % 90 === 0; c.altHeld = i % 120 < 70; c.special = i % 200 === 0; c.movement = i % 260 === 0 && best > 6 } else c.yaw = i * DT
       if (best < 3) c.melee = true
       w.step(c); w.events.clear(); if (p.y < -5 || Math.abs(p.x) > 60) throw new Error('left the room')
     }
@@ -246,11 +269,13 @@ describe('Reaver in a run', () => {
   it.each([3, 6, 9, 10])('wave %d can be won in about the time Vector needs', (wave) => {
     const total = (kit: 'vector' | 'reaver') => [5, 6].map((s) => fight(kit, wave, s).s).reduce((a, b) => a + b) / 2, r = total('reaver'), v = total('vector'); process.stdout.write(`wave ${wave}: Reaver ${r} s, Vector ${v} s\n`); expect(r / v).toBeLessThan(2); expect(r / v).toBeGreaterThan(0.4)
   }, 60000)
-  it('says how strong every shotgun path is on a big machine, and each beats the plain gun', () => {
-    const dps = (path: string, weak = false) => { const w = arena({ weapon: path.split(' ').filter(Boolean) }), m = put(w, 0, 4, 0, 'gunners'), at = aimAt(w, m, weak ? 2.45 : 1.2), alt = /both|slug/.test(path); run(w, 20, { ...at, [alt ? 'altHeld' : 'fire']: true }); const d = lost(m) / 20; w.dispose(); return Math.round(d) }
-    const plain = dps(''), all = Object.fromEntries(['both', 'both bothPoint', 'drum', 'drum drumSpin', 'drum drumShred'].map((p) => [p, dps(p)])), slug = { slug: dps('slug', true), 'slug slugReturn': dps('slug slugReturn', true) }
-    process.stdout.write(`sustained: plain ${plain}, ${Object.entries({ ...all, ...slug }).map(([k, v]) => `${k.split(' ').at(-1)} ${v}`).join(', ')} (slugs on the weak point)\n`)
-    for (const v of Object.values(all)) { expect(v / plain).toBeGreaterThan(1.2); expect(v / plain).toBeLessThan(2.6) }
+  it('says how strong every shotgun path is, and each adds something', () => {
+    // One machine 2.5 m away with two others beside it, the way the class is meant to fight
+    const dps = (path: string, cmd: (i: number) => Partial<Command>) => { const w = arena({ weapon: path.split(' ').filter(Boolean) }), m = put(w, 0, 2.5, 0, 'gunners'), at = aimAt(w, m, 1.2); run(w, 20, {}, (c, i) => Object.assign(c, at, cmd(i))); const d = lost(m) / 20; w.dispose(); return Math.round(d) }
+    const both = () => ({ fire: true, altHeld: true }), fire = () => ({ fire: true }), plain = dps('', fire)
+    const all = { shieldFire: dps('shield shieldFire', both), shieldThrow: dps('shield shieldThrow', (i) => ({ fire: i % 340 > 12, altHeld: i % 340 < 24 })), sword: dps('sword', both), swordTempo: dps('sword swordTempo', both), double: dps('double', both), doubleLong: dps('double doubleLong', both), doubleToss: dps('double doubleToss', both) }
+    process.stdout.write(`sustained on one machine: plain ${plain}, ${Object.entries(all).map(([k, v]) => `${k} ${v}`).join(', ')}\n`)
+    for (const v of Object.values(all)) { expect(v / plain).toBeGreaterThan(0.95); expect(v / plain).toBeLessThan(2.6) }
   }, 60000)
   it('every path plays the same twice', () => {
     const all = (Object.keys(REAVER_TREES) as (keyof typeof REAVER_TREES)[]).map((k) => REAVER_TREES[k].flatMap((v) => v.next!.map((n) => [v.id, n.id])))
