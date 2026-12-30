@@ -113,6 +113,9 @@ export class Shotgun extends Rifle {
     return k
   }
 
+  /** Shred: the most that any machine takes on top right now, as a fraction. */
+  get shredded(): number { let n = 0; for (const s of this.torn.values()) n = Math.max(n, s.n); return n * SHOTGUN.shred }
+
   // --- Both Barrels ---
 
   private double(cmd: Command, t: Tuning, shells: number): void {

@@ -241,6 +241,8 @@ Notes
 - Harpoon: a jump, a Blink or a wall ends the pull.
 - Overfill and the Overhealth card share one bar: the larger amount counts.
 - Against the Kestrel, simulated players need about as long as Vector with the plain gun (35 s) if they stay under it, and almost twice as long (63 s) from 12 m. Slug went from 110 to 130 damage after that check.
+- Everything of the Reaver's own that glows (rifts, Drain Field's ring, the edge of the screen during Reap) is purple. Red stays for danger.
+- The special's box says "Q: Release" while there is extra health to spend. Damage, fire rate and Shred bonuses show above the health bar.
 - `tests/reaver.test.ts` prints how strong each shotgun path is.
 
 ## Utility upgrades

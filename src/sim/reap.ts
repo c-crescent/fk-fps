@@ -19,7 +19,7 @@ export interface Reaping {
 export class Reap {
   /** Seconds left. */
   active = 0
-  readonly label = 'Reap'
+  get label(): string { return this.releasable ? 'Q: Release' : 'Reap' }
   /** Extra health that Overfill gave; part of the player's `over`. */
   extra = 0
   private extraFor = 0
@@ -42,13 +42,17 @@ export class Reap {
   private has(id: string): boolean { return this.nodes.has(id) }
   /** Drains while in use, then fills up again. */
   ready(t: Tuning): number { return this.active > 0 ? Math.min(1, this.active / t.reapTime) : 1 - Math.min(1, this.cooldown / (t.reapCooldown || 1)) }
+  /** Release: Q spends the extra health right now, instead of starting Reap. */
+  get releasable(): boolean { return this.has('overBlast') && this.extra >= 1 && (this.active > 0 || this.cooldown > 0) }
+  /** Reach of Drain Field while it works, or 0. */
+  get draining(): number { return this.active > 0 && this.has('harvestDrain') ? REAP.drainReach : 0 }
   /** Multiplies all damage the player does. */
   get power(): number { return this.has('overPower') && this.extra > 0 && this.f.player.over > 0 ? REAP.surge : 1 }
 
   step(dt: number, cmd: Command, t: Tuning): void {
     const { player: p, events } = this.f
     // Release first, so the press that starts a new Reap is never the one that spends the last one's health
-    if (cmd.special && this.has('overBlast') && this.extra >= 1 && (this.active > 0 || this.cooldown > 0)) this.release()
+    if (cmd.special && this.releasable) this.release()
     else if (cmd.special && this.active <= 0 && this.cooldown <= 0) {
       this.active = t.reapTime; this.spent = this.owed = this.stopped = this.rush = this.tick = 0
       events.push('reap', p.x, p.y + 1, p.z)

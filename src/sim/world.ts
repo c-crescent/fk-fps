@@ -278,7 +278,7 @@ export class World {
     this.events.push('hurt', x, p.y + 1, z, 0, 0, 0, amount)
     if (p.hp <= 0 && this.reap?.save(this.tuning)) {
       p.hp = 1; this.safeFor = Math.max(this.safeFor, REAP.windTime)
-      this.events.push('revive', p.x, p.y + 1, p.z)
+      this.events.push('revive', p.x, p.y + 1, p.z, 0, 0, 0, 1)
     }
     if (p.hp <= 0 && this.build.has('revive') && !this.revived) {
       this.revived = true; p.hp = 1; this.safeFor = UTILITY.reviveTime

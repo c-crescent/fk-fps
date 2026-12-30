@@ -2,6 +2,7 @@ import type { Tuning } from '../content/tuning'
 import { BOSS_ROOM, cycleOf, ROOMS, waveNumber, WAVES_PER_ROOM } from '../content/rooms'
 import { DUAL, ROLL } from '../content/upgrades'
 import { Revolver } from '../sim/revolver'
+import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
 import { $ } from './dom'
 
@@ -14,7 +15,7 @@ export class Hud {
   private readonly dashFill = $('dash').querySelector('b')!
   private readonly specialName = $('special').querySelector('span')!
   private readonly dashName = $('dash').querySelector('span')!
-  private readonly specialBox = $('special'); private readonly specialFill = this.specialBox.querySelector('b')!; private special = -1
+  private readonly specialBox = $('special'); private readonly specialFill = this.specialBox.querySelector('b')!; private special = -1; private releasable = false
   private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
   private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), room: $('room'), wave: $('wave'), fade: $('fade'), deadTitle: $('dead-title'), left: $('left'), dead: $('dead'), deadText: $('dead-text'), goOn: $('go-on') }
@@ -39,7 +40,11 @@ export class Hud {
     if (dual && dual.fury > 0.005) chips.push(`Fire rate +${Math.round(dual.fury * 100)}%`)
     const { reap } = world
     if (reap?.active) chips.push(`Reap ${Math.ceil(reap.active)}`)
-    if (reap?.rush) chips.push(`Fire rate +${Math.round(reap.rush * 100)}%`)
+    if (reap && reap.power > 1) chips.push(`Damage +${Math.round((reap.power - 1) * 100)}%`)
+    // Bloodlust and Spin-Up together
+    if (reap && world.weapon.fury > 1.005) chips.push(`Fire rate +${Math.round((world.weapon.fury - 1) * 100)}%`)
+    const shred = world.rifle instanceof Shotgun ? world.rifle.shredded : 0
+    if (shred) chips.push(`Shred +${Math.round(shred * 100)}%`)
     const all = chips.join('|')
     if (all === this.perks) return
     this.perks = all
@@ -51,6 +56,8 @@ export class Hud {
 
   hit(kind: 'hit' | 'weak' | 'kill'): void {
     if (kind !== 'kill' && this.markTime > 0.1 && this.mark.className === 'kill') return
+    // One shotgun blast can hit several machines at once: the weak point shows
+    if (kind === 'hit' && this.markTime >= 0.14 && this.mark.className === 'weak') return
     this.mark.className = kind; this.markTime = kind === 'kill' ? 0.28 : 0.14
   }
 
@@ -155,7 +162,8 @@ export class Hud {
     const slot = world.dual ?? world.reap ?? world.special
     this.text(this.specialName, r?.fansOnQ ? 'Q: Fanning' : slot.label)
     const special = Math.round(slot.ready(t) * 60) / 60
-    if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active && !world.reap?.active) }
+    const releasable = !!world.reap?.releasable
+    if (special !== this.special || releasable !== this.releasable) { this.releasable = releasable; this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active && !world.reap?.active && !releasable) }
     const alt = world.rifle.altName
     if (alt !== this.altShown) { this.altShown = alt; this.altBox.hidden = !alt; this.altBox.querySelector('span')!.textContent = alt ?? '' }
     if (alt) {

@@ -9,6 +9,7 @@ import { newCommand, type Command } from '../src/sim/command'
 import { DT, initPhysics } from '../src/sim/physics'
 import { PLAYER } from '../src/sim/player'
 import { Rng } from '../src/sim/rng'
+import { Shotgun } from '../src/sim/shotgun'
 import { World, type WorldOptions } from '../src/sim/world'
 
 beforeAll(initPhysics)
@@ -172,6 +173,10 @@ describe('Reap tree', () => {
   })
   it('Bloodlust: faster per kill, up to 40%, and over with Reap', () => {
     const w = reaping(['harvest', 'harvestRush']); kill(w); expect(w.reap!.rush).toBeCloseTo(0.08); for (let i = 0; i < 6; i++) kill(w); expect(w.reap!.rush).toBeCloseTo(0.4); tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.2 / 1.4, 1); run(w, 11); expect(w.weapon.fury).toBe(1)
+  })
+  it('Release: the label and Shred say when they work', () => {
+    const w = reaping(['overfill', 'overBlast']); expect(w.reap!.label).toBe('Reap'); w.reap!.heal(20, w.tuning); expect(w.reap!.label).toBe('Q: Release'); tap(w, { special: true }); expect(w.player.over).toBe(0); expect(w.reap!.label).toBe('Reap')
+    const v = arena({ weapon: ['drum', 'drumShred'] }), m = put(v, 0, 5, 0, 'stompers'); run(v, 1.5, { ...aimAt(v, m, 1.4), fire: true }); expect((v.rifle as Shotgun).shredded).toBeGreaterThan(0.15); run(v, 2.2); expect((v.rifle as Shotgun).shredded).toBe(0)
   })
   it('Drain Field: takes health from those near you and heals', () => {
     const w = reaping(['harvest', 'harvestDrain']); w.player.hp = 50; const m = put(w, 0, 4), far = put(w, 1, 12); run(w, 2); expect(lost(m)).toBeCloseTo(40, -1); expect(lost(far)).toBe(0); expect(w.player.hp).toBeGreaterThan(51)

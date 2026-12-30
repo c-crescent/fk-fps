@@ -3,6 +3,7 @@ import { LAST_WAVE, ROOMS } from '../src/content/rooms'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { armed, SPLIT_AT, VENT, type Adder, type Chain, type ChainState } from '../src/sim/adder'
 import { newCommand, type Command } from '../src/sim/command'
+import type { Machine } from '../src/sim/machine'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
 import { World } from '../src/sim/world'
 
@@ -37,6 +38,15 @@ describe('Adder: body', () => {
       expect(attacks).toBeGreaterThan(8); expect(longest / 120).toBeLessThan(8); expect(near).toBeGreaterThan(0.8); expect(gap, "neighbours 2 m apart, closer only in the tightest turns").toBeLessThan(1.15); expect(a.chains.length).toBe(hp < FULL ? 2 : 1)
     }
   }, 60000)
+  it('stuns and launches do nothing to it, and a Protected roll goes through its bite', () => {
+    const { w, a } = duel(0, 14); run(w, 3, {}, () => a.rising <= 0); const m: Machine = a; m.stun(1); m.toss(13); expect(a.helpless).toBe(false)
+    for (const movement of [[], ['rollSafe']]) {
+      const v = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 3, fight: true, room: DEN, kit: 'deadeye', movement }), b = v.fight!.adders[0]!
+      v.fight!.nextIn(1e9); v.player.teleport(0, 0.05, 14); b.spawn(0, 0, -18, v.tuning); until(v, b, 'strike')
+      const c = b.chains[0]!, h = c.segs[0]!; v.player.teleport(h.x, 0.05, h.z); c.hit = false; const hp = v.player.hp; run(v, 0.03, { movement: true, forward: 1 })
+      expect(c.hit).toBe(true); expect(v.player.hp < hp).toBe(!movement.length)
+    }
+  }, 30000)
   it('is a wall you can jump over, and never holds you', () => {
     const cross = (jump: boolean) => { const { w, a } = duel(0, 14); run(w, 2, {}, () => a.rising <= 0); a.step = () => {}; w.player.teleport(0, 0.05, -14); run(w, 1.2, { forward: 1 }, (c) => { c.jump = jump && w.player.z < -16 && w.player.grounded }); return w.player.z }
     expect(cross(false)).toBeGreaterThan(-17.2); expect(cross(true)).toBeLessThan(-19)
