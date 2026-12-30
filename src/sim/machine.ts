@@ -10,7 +10,7 @@ import type { Rng } from './rng'
 const GRAVITY = 27
 export const THINK_EVERY = 10
 
-export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number }
+export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number; halfWidth?: number }
 
 /** What a machine can see and use during a fight. */
 export interface FightContext {
@@ -44,6 +44,8 @@ export abstract class Machine {
   readonly body: RAPIER.RigidBody
   readonly torso: RAPIER.Collider
   readonly head: RAPIER.Collider
+  /** Extra solid part for machines wider than their capsule. */
+  hull: RAPIER.Collider | null = null
   protected vx = 0; protected vy = 0; protected vz = 0
   /** Direction the path suggests; not normalised. */
   protected goX = 0; protected goZ = 0
@@ -75,7 +77,7 @@ export abstract class Machine {
 
   /** Height of the body's centre, where aimed attacks should go. */
   get centerY(): number { return this.y + this.shape.height * 0.58 }
-  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on) }
+  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on) }
 
   spawn(x: number, y: number, z: number, t: Tuning): void {
     this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z
@@ -135,10 +137,11 @@ export abstract class Machine {
   /** Moves towards the wished velocity, keeping apart from other machines and out of the player's body. */
   protected move(wx: number, wz: number, grip: number, dt: number, ctx: FightContext, crowd = true): void {
     const p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
-    if (crowd) {
+    // Big machines ignore small ones but never stand inside each other
+    if (!this.planted) {
       for (const o of ctx.machines) {
-        if (o === this || !o.alive) continue
-        const ox = this.x - o.x, oz = this.z - o.z, d2 = ox * ox + oz * oz, room = this.shape.radius + o.shape.radius + 0.3
+        if (o === this || !o.alive || (!crowd && !o.shape.halfWidth)) continue
+        const ox = this.x - o.x, oz = this.z - o.z, d2 = ox * ox + oz * oz, room = (this.shape.halfWidth ?? this.shape.radius) + (o.shape.halfWidth ?? o.shape.radius) + 0.3
         if (d2 > room * room || d2 < 1e-6 || Math.abs(this.y - o.y) > 1) continue
         const d = Math.sqrt(d2), push = (room - d) * 9
         wx += (ox / d) * push; wz += (oz / d) * push

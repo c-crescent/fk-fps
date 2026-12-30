@@ -54,6 +54,10 @@ export class Physics {
     return this.world.createCollider(RAPIER.ColliderDesc.ball(radius).setTranslation(0, y, z).setCollisionGroups(group), body)
   }
 
+  addBox(body: RAPIER.RigidBody, x: number, y: number, z: number, group: number): RAPIER.Collider {
+    return this.world.createCollider(RAPIER.ColliderDesc.cuboid(x, y, z).setCollisionGroups(group), body)
+  }
+
   castRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number,
     ignore: RAPIER.Collider): RAPIER.RayColliderIntersection | null {
     const { origin: o, dir: d } = this.ray

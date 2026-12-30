@@ -237,6 +237,29 @@ describe('stomper', () => {
     const { w, s } = giant(0, 0, 14, 0, 0, 20, { stomperSpeed: 0.01, shockDamage: 0 }); run(w, 0.3); run(w, 1.5, { forward: 1 })
     expect(w.player.z).toBeGreaterThan(s.z + 0.9)
   })
+  it('can be shot and bumped into across its whole width, but not beyond', () => {
+    for (const [side, hit] of [[1.3, true], [-1.3, true], [1.7, false]] as const) {
+      const { w, s } = giant(0, 0, 14, side, 0, 20, { stomperSpeed: 0.01, shockDamage: 0 }); s.yaw = 0; run(w, 1 / STEP_HZ)
+      s.yaw = 0; w.player.teleport(side, 0, 20); run(w, 1 / STEP_HZ, { fire: true, pitch: -0.05 }); expect(s.hp < 800, `side ${side}`).toBe(hit)
+    }
+  })
+  it('never traps a player who runs around it', () => {
+    const { w, s } = giant(0, 0, 14, 0, 0, 18, { shockDamage: 0 }); let still = 0, worst = 0, deepest = 9
+    run(w, 20, { right: 1, forward: 0.6 }, (c) => {
+      c.yaw = Math.atan2(w.player.x - s.x, w.player.z - s.z)
+      deepest = Math.min(deepest, Math.hypot(w.player.x - s.x, w.player.z - s.z))
+      still = Math.hypot(w.player.x - w.player.px, w.player.z - w.player.pz) * STEP_HZ < 0.5 ? still + 1 : 0; worst = Math.max(worst, still)
+    })
+    process.stdout.write(`circling a stomper: longest standstill ${(worst / STEP_HZ).toFixed(2)} s, closest ${deepest.toFixed(2)} m\n`)
+    expect(deepest).toBeGreaterThan(1); w.player.vx = 0
+    const x = w.player.x, z = w.player.z; run(w, 1, { back: 1 } as never, (c) => { c.yaw = Math.atan2(w.player.x - s.x, w.player.z - s.z); c.forward = -1 })
+    expect(Math.hypot(w.player.x - x, w.player.z - z)).toBeGreaterThan(3)
+  })
+  it('two never stand inside each other', () => {
+    const w = make({ health: 1e6 }); (w.fight as unknown as { pause: number }).pause = 1e9
+    const [a, b] = w.fight!.stompers; a!.spawn(-1.5, 0, 8, w.tuning); b!.spawn(1.5, 0, 8, w.tuning); w.player.teleport(0, 0, 22); run(w, 8)
+    expect(Math.hypot(a!.x - b!.x, a!.z - b!.z)).toBeGreaterThan(2.6)
+  })
   it('only one attacks at a time', () => {
     const w = make({ health: 1e6 }); (w.fight as unknown as { pause: number }).pause = 1e9
     w.fight!.stompers.forEach((s, i) => s.spawn(-8 + i * 8, 0, 8, w.tuning)); let most = 0

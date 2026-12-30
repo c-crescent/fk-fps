@@ -24,7 +24,7 @@ export class Fight {
   readonly shocks = new Shocks()
   readonly bolts: Bolts
   readonly nav = new Nav(RANGE.boxes, RANGE.walls)
-  readonly bigNav = new Nav(RANGE.boxes, RANGE.walls, 0.95, 2.5)
+  readonly bigNav = new Nav(RANGE.boxes, RANGE.walls, 1.35, 2.5)
   wave = 0
   seconds = 0
   /** Machines of this wave that have not appeared yet. */

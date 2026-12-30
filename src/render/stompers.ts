@@ -16,18 +16,18 @@ export class StomperView extends CrowdView {
   private readonly color = new THREE.Color()
 
   constructor(count: number) {
-    super(count, 1.35)
+    super(count, 1.75)
     this.rig.add(this.body)
     this.body.add(this.core)
     this.core.position.set(0, -0.15, 0.92)
     this.hull = this.add(mergeGeometries([
-      new THREE.CylinderGeometry(0.62, 1.0, 0.75, 8).rotateY(Math.PI / 8).translate(0, 0.32, 0),
-      new THREE.CylinderGeometry(1.0, 0.7, 0.5, 8).rotateY(Math.PI / 8).translate(0, -0.3, 0),
+      new THREE.CylinderGeometry(0.62, 1.0, 0.75, 8).rotateY(Math.PI / 8).scale(1.5, 1, 1).translate(0, 0.32, 0),
+      new THREE.CylinderGeometry(1.0, 0.7, 0.5, 8).rotateY(Math.PI / 8).scale(1.5, 1, 1).translate(0, -0.3, 0),
     ])!, flat(), this.body)
     // Dark socket around the core, so the weak point stands out from the front
-    this.add(mergeGeometries([new THREE.CylinderGeometry(0.5, 0.58, 0.3, 8).rotateX(Math.PI / 2).translate(0, -0.15, 0.76), box(0.9, 0.16, 0.5, 0, 0.74, 0)])!, flat(0x23272a), this.body)
+    this.add(mergeGeometries([new THREE.CylinderGeometry(0.5, 0.58, 0.3, 8).rotateX(Math.PI / 2).translate(0, -0.15, 0.76), box(1.4, 0.16, 0.5, 0, 0.74, 0)])!, flat(0x23272a), this.body)
     this.orb = this.add(new THREE.IcosahedronGeometry(0.36, 1), flat(), this.core)
-    for (const [x, z, phase] of [[-0.8, 0.75, 0], [0.8, 0.75, Math.PI], [-0.8, -0.75, Math.PI], [0.8, -0.75, 0]] as const) {
+    for (const [x, z, phase] of [[-1.25, 0.75, 0], [1.25, 0.75, Math.PI], [-1.25, -0.75, Math.PI], [1.25, -0.75, 0]] as const) {
       const joint = new THREE.Object3D()
       this.rig.add(joint); this.legs.push({ joint, x, z, phase })
       this.add(mergeGeometries([box(0.34, 0.95, 0.34, 0, 0.95, 0), box(0.44, 0.35, 0.44, 0, 0.5, 0), box(0.72, 0.34, 0.78, 0, 0.17, 0.04)])!, flat(0x34383c), joint)

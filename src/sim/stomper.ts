@@ -1,9 +1,12 @@
 import type { Tuning } from '../content/tuning'
 import { Machine, type FightContext, type Shape } from './machine'
-import type { Physics } from './physics'
+import { GROUP, type Physics } from './physics'
+import { PLAYER, type Player } from './player'
 import type { Rng } from './rng'
 
-const SHAPE: Shape = { radius: 0.95, height: 2.5, headY: 1.5, headRadius: 0.38, headForward: 0.9 }
+const SHAPE: Shape = { radius: 0.95, height: 2.5, headY: 1.5, headRadius: 0.38, headForward: 0.9, halfWidth: 1.45 }
+/** The wide body: middle height, half height and half depth. */
+const HULL = { y: 1.3, h: 0.95, d: 0.75 }
 /** Where the two front feet come down, ahead of the middle. */
 export const FOOT = 0.9
 /** How far it leans back when fully reared up, in radians. */
@@ -27,7 +30,13 @@ export class Stomper extends Machine {
   /** Radians the body leans back; negative while the front is dipped after a slam. */
   tilt = 0; ptilt = 0
 
-  constructor(physics: Physics, rng: Rng, index: number) { super(physics, rng, index, SHAPE) }
+  constructor(physics: Physics, rng: Rng, index: number) { 
+    super(physics, rng, index, SHAPE)
+    this.hull = physics.addBox(this.body, SHAPE.halfWidth!, HULL.h, HULL.d, GROUP.heavy)
+    this.hull.setEnabled(false)
+    this.poseColliders()
+  }
+
   get attacking(): boolean { return this.alive && this.state === 'raise' }
   protected begin(t: Tuning): void { this.hp = t.stomperHealth; this.rest = 0.5; this.tilt = this.ptilt = 0; this.enter('spawn') }
   private enter(s: StomperState): void { this.state = s; this.time = 0 }
@@ -75,7 +84,16 @@ export class Stomper extends Machine {
     this.planted = this.state === 'raise' || this.state === 'recover'
     this.move(wx, wz, 7, dt, ctx, false)
     this.lean(t.stomperWindup, dt)
-    this.face(Math.hypot(wx, wz) > 0.1 && dist > 14 ? Math.atan2(wx, wz) : Math.atan2(dx, dz), dt, turn)
+    if (turn > 0) this.turn(Math.hypot(wx, wz) > 0.1 && dist > 14 ? Math.atan2(wx, wz) : Math.atan2(dx, dz), dt, turn, p)
+  }
+
+  /** Turns, unless that would swing the wide body into the player. */
+  private turn(angle: number, dt: number, rate: number, p: Player): void {
+    const before = this.yaw
+    this.face(angle, dt, rate)
+    if (Math.abs(p.y - this.y) > SHAPE.height) return
+    const dx = p.x - this.x, dz = p.z - this.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), room = PLAYER.radius + 0.03
+    if (Math.abs(dx * c - dz * s) < SHAPE.halfWidth! + room && Math.abs(dx * s + dz * c) < HULL.d + room) this.yaw = before
   }
 
   /** Up fast, hang in the air, then down in the last instant. */
@@ -85,7 +103,13 @@ export class Stomper extends Machine {
       this.tilt = REAR * (1 - (1 - k) ** 2) * Math.max(0, Math.min(1, (windup - this.time) / 0.07))
     } else this.tilt = this.state === 'recover' ? -0.12 * Math.max(0, 1 - this.time / RECOVER) : 0
     if (this.tilt === this.ptilt && this.time > dt) return
-    const core = tilted(SHAPE.headY, SHAPE.headForward!, this.tilt)
+    this.poseColliders()
+  }
+
+  private poseColliders(): void {
+    const core = tilted(SHAPE.headY, SHAPE.headForward!, this.tilt), hull = tilted(HULL.y, 0, this.tilt), half = -this.tilt / 2
     this.head.setTranslationWrtParent({ x: 0, y: core.y - SHAPE.height / 2, z: core.z })
+    this.hull!.setTranslationWrtParent({ x: 0, y: hull.y - SHAPE.height / 2, z: hull.z })
+    this.hull!.setRotationWrtParent({ x: Math.sin(half), y: 0, z: 0, w: Math.cos(half) })
   }
 }
