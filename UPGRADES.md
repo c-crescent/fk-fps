@@ -1,6 +1,6 @@
 # Upgrade ideas
 
-Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions; items under "Open" need an answer.
+Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions.
 
 ## Offers
 - After each wave, 3 of the 5 categories are offered: Weapon, Special, Movement Skill, Utility, Stats.
@@ -49,7 +49,7 @@ The basic Dash only dashes. The Dash Jump becomes an upgrade.
 | | | **Air dash**: triggers another horizontal dash while already in the air |
 | | | **Jump after dash**: allows another jump after the leap that cancels the dash. 3 jumps in total with the double jump upgrade: leap, extra jump, double jump |
 | **Farther Dash** | The dash covers more ground and can go up walls | **Vector Dash**: can change direction while dashing |
-| | | **Backwards Dash** |
+| | | **Backwards Dash**: a second press returns you to where the dash started |
 | | | **Second charge** |
 | **Jet Pack** | Replaces the dash with flight that burns fuel | **Burst start**: activating it gives a higher initial velocity |
 | | | **No fuel**: runs on duration and cooldown only |
@@ -62,9 +62,6 @@ Notes
 - Reading: Weapon's card rules (one variant shown, a different one next time, statistics after level 2) apply here too.
 - Reading: jet pack fuel refills on the ground.
 - Reading: dashing into a wall carries on up it for the distance left in the dash, and over the top if it reaches it.
-
-Open
-- Backwards Dash: a dash that can go backwards, or a second press that returns you to where you started?
 
 ## Utility upgrades
 
