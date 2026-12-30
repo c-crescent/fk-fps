@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Gray Room</title>
-<meta name="claude:search" content="A first-person shooter test range that runs in the browser with mouse and keyboard. Run, double jump, dash and shoot moving orange targets in a bright gray-box room, tune how movement and the gun feel with live sliders, and run a frame-rate stress test with 30 moving bots.">
+<title>fk-fps</title>
+<meta name="claude:search" content="A first-person shooter test range that runs in the browser with mouse and keyboard. Fight waves of small orange melee machines in a bright gray-box room by running, double jumping, dashing, shooting and striking. Kills restore health. Also has a target range, live sliders for how everything feels, and a frame-rate stress test.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 </head>
 <body>
@@ -13,9 +13,14 @@
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hitmark"><i></i><i></i><i></i><i></i></div>
   <div id="reloadbar"><b></b></div>
-  <div id="score"><span><b id="kills">0</b> destroyed</span><span><b id="accuracy">–</b> accuracy</span><span><b id="weak">0</b> weak-point hits</span></div>
+  <div id="score"><span id="wavebox"><b id="wave">–</b> wave</span><span id="leftbox"><b id="left">0</b> left</span><span><b id="kills">0</b> destroyed</span><span><b id="accuracy">–</b> accuracy</span><span id="weakbox"><b id="weak">0</b> weak-point hits</span></div>
   <div id="ammo"><b id="rounds">30</b><span id="magsize">/ 30</span></div>
   <div id="dash"><span>Dash</span><div><b></b></div></div>
+  <div id="health"><b id="hp">100</b><div><i id="hpbar"></i></div></div>
+  <div id="vignette"></div>
+  <div id="threats"></div>
+  <div id="banner" role="status"></div>
+  <div id="dead" hidden><h2>Destroyed</h2><p id="dead-text"></p><p><b>Click</b> or press <b>R</b> to go again. <b>Esc</b> for the menu.</p></div>
   <div id="keys"><kbd>T</kbd> tune feel <kbd>F</kbd> frame stats <kbd>Esc</kbd> menu</div>
 </div>
 
@@ -29,15 +34,16 @@
 
 <main id="menu">
   <section id="lead">
-    <h1>Gray Room</h1>
+    <h1>fk-fps</h1>
     <p id="status">Loading physics…</p>
-    <button id="play" class="big" disabled>Play</button>
+    <button id="play" class="big" disabled>Fight</button>
+    <div class="row"><button id="restart" hidden>Restart fight</button><button id="range" disabled>Target range</button></div>
     <button id="open-tuning">Tune feel</button>
     <h2>Controls</h2>
     <dl class="keys">
       <dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, left button fires</dd>
       <dt>Space</dt><dd>Jump, again in the air</dd><dt>Shift or right mouse</dt><dd>Dash</dd>
-      <dt>R</dt><dd>Reload</dd><dt>T</dt><dd>Tune feel</dd><dt>F</dt><dd>Show or hide frame stats</dd>
+      <dt>E, V or wheel click</dt><dd>Melee</dd><dt>R</dt><dd>Reload</dd><dt>T</dt><dd>Tune feel</dd><dt>F</dt><dd>Show or hide frame stats</dd>
     </dl>
   </section>
   <section id="side">

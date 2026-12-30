@@ -36,7 +36,7 @@ export function showReport(log: FrameLog, info: BenchInfo): void {
     return i
   }))
   const text = [
-    `Gray Room stress test: ${$('r-title').textContent}${info.interrupted ? ` (${info.interrupted})` : ''}`,
+    `fk-fps stress test: ${$('r-title').textContent}${info.interrupted ? ` (${info.interrupted})` : ''}`,
     `Display ${info.hz} Hz, ${info.minutes} min, ${info.pixels}, ${info.settings}`, `GPU: ${info.gpu}`,
     ...rows.map(([a, b, c]) => `${a}: ${b}${c ? ` (${c})` : ''}`),
     `Fps over time: ${slices.map((x) => x.toFixed(0)).join(' ')}`, navigator.userAgent,

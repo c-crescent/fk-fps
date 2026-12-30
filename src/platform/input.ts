@@ -12,7 +12,8 @@ export class Input {
   onLockChange: (locked: boolean) => void = () => {}
   private readonly held = new Set<string>()
   private fire = false
-  private jump = false; private dash = false; private reload = false
+  private tapped = false   // a click shorter than one frame still fires once
+  private jump = false; private dash = false; private reload = false; private melee = false
 
   constructor(private element: HTMLElement, settings: Settings) {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
@@ -24,7 +25,8 @@ export class Input {
     })
     document.addEventListener('mousedown', (e) => {
       if (!this.locked) return
-      if (e.button === 0) this.fire = true
+      if (e.button === 0) this.fire = this.tapped = true
+      if (e.button === 1) { this.melee = true; e.preventDefault() }
       if (e.button === 2) this.dash = true
     })
     document.addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false })
@@ -38,6 +40,7 @@ export class Input {
       if (e.code === 'Space') this.jump = true
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.dash = true
       if (e.code === 'KeyR') this.reload = true
+      if (e.code === 'KeyE' || e.code === 'KeyV') this.melee = true
     })
     document.addEventListener('keyup', (e) => { this.held.delete(e.code) })
   }
@@ -57,7 +60,7 @@ export class Input {
   }
   unlock(): void { if (this.locked) document.exitPointerLock() }
 
-  private release(): void { this.held.clear(); this.fire = this.jump = this.dash = this.reload = false }
+  private release(): void { this.held.clear(); this.tapped = this.fire = this.jump = this.dash = this.reload = this.melee = false }
   private axis(plus: string, plus2: string, minus: string, minus2: string): number {
     const h = this.held
     return +(h.has(plus) || h.has(plus2)) - +(h.has(minus) || h.has(minus2))
@@ -68,7 +71,7 @@ export class Input {
     cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
     cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
     cmd.yaw = this.yaw; cmd.pitch = this.pitch
-    cmd.fire = this.fire; cmd.jump = this.jump; cmd.dash = this.dash; cmd.reload = this.reload
-    this.jump = this.dash = this.reload = false
+    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.dash = this.dash; cmd.reload = this.reload; cmd.melee = this.melee
+    this.jump = this.dash = this.reload = this.melee = false
   }
 }

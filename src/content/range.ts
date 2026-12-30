@@ -68,6 +68,10 @@ export const RANGE = {
   boxes,
   spawn: [0, 0.05, 20] as [number, number, number],
   bounds: { x: 22, z: 26 },
+  enemySpawns: [
+    [-20, 0, -25], [-6, 0, -25], [6, 0, -25], [20, 0, -25], [-21, 0, 12], [21, 0, 12], [-14, 0, 24], [14, 0, 24],
+    [-20, 3, -16], [20, 3, -18], [0, 0, -12], [-12, 0, -4], [12, 0, -4],
+  ] as [number, number, number][],
   targets: [
     { kind: 'static', at: [-3.5, 0, 3] },
     { kind: 'static', at: [4, 0, -8] },

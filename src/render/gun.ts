@@ -12,6 +12,7 @@ export class GunView {
   private swayX = 0; private swayY = 0
   private flashTime = 0
   private dip = 0
+  private strikeTime = 1
 
   constructor() {
     const part = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, tilt = 0) => {
@@ -42,6 +43,8 @@ export class GunView {
 
   fire(t: Tuning): void { this.kickV += 9 * t.gunKick; this.flashTime = 0.035; this.flash.rotation.z = Math.random() * 3 }
 
+  strike(): void { this.strikeTime = 0 }
+
   /** reload: 0 when idle, otherwise progress 0..1. bob is the walk cycle; swing is how fast the view turns. */
   update(dt: number, bobX: number, bobY: number, swingX: number, swingY: number, reload: number, fall: number): void {
     // Damped spring, in small fixed slices so the kick feels identical at 60 and 144 fps
@@ -54,9 +57,14 @@ export class GunView {
     this.swayX += (clamp(swingX * 0.006) - this.swayX) * ease
     this.swayY += (clamp(swingY * 0.006) - this.swayY) * ease
     this.dip += ((reload > 0 ? Math.sin(Math.min(1, reload) * Math.PI) ** 0.5 : 0) - this.dip) * (1 - Math.exp(-20 * dt))
+    // Gun-butt strike: snaps across the screen within 60 ms, then eases home
+    this.strikeTime += dt
+    const st = this.strikeTime, hit = st < 0.06 ? st / 0.06 : Math.max(0, 1 - (st - 0.06) / 0.26) ** 2
     const g = this.gun
     g.position.set(0.2 + this.swayX + bobX * 0.6, -0.185 - this.swayY + bobY * 0.6 - this.dip * 0.16 + fall, -0.47 + this.kick * 0.16)
     g.rotation.set(this.kick * 0.17 - this.dip * 0.55, 0.035 + this.swayX * 1.5, this.dip * 0.5 - this.swayX * 2)
+    g.position.x -= hit * 0.2; g.position.y += hit * 0.07; g.position.z -= hit * 0.2
+    g.rotation.y += hit * 1.15; g.rotation.z += hit * 0.5
     this.flashTime -= dt
     this.flash.visible = this.flashTime > 0
   }

@@ -2,7 +2,7 @@
 
 A roguelike FPS in the browser. The design and roadmap are in [DESIGN.md](DESIGN.md).
 
-Stage 1 is a test room called Gray Room: movement, one gun, targets, a live tuning panel and a frame-rate stress test.
+So far: waves of melee machines (Scrappers), a target range, a live tuning panel and a frame-rate stress test.
 TypeScript, Three.js, Rapier and Vite. No server and no network calls.
 
     npm install
@@ -10,6 +10,8 @@ TypeScript, Three.js, Rapier and Vite. No server and no network calls.
     npm run build          # makes dist/index.html, a single file that also opens straight from disk
     npm test               # game rules, collisions, replays, one minute of 30-bot chaos
     npm run test:browser   # drives the built page with real input (needs Playwright and Chromium)
+
+Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Settings > Pages > Source** set to **GitHub Actions** once.
 
 | Folder | Contents |
 |---|---|

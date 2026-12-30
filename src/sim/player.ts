@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat'
 import type { Tuning } from '../content/tuning'
 import type { Command } from './command'
 import type { EventQueue } from './events'
-import type { Physics } from './physics'
+import { GROUP, type Physics } from './physics'
 
 export const PLAYER = { radius: 0.4, height: 1.8, eye: 1.62 }
 const COYOTE = 0.09, JUMP_BUFFER = 0.12
@@ -15,6 +15,9 @@ export class Player {
   grounded = false
   dashTimer = 0
   dashCooldown = 0
+  hp: number
+  /** Pushing through small machines right now. */
+  crowded = false
   /** Hides the sudden height change of stairs from the camera; decays to zero. */
   stepOffset = 0; prevStepOffset = 0
 
@@ -27,9 +30,10 @@ export class Player {
   private readonly want = { x: 0, y: 0, z: 0 }
   private readonly moved = { x: 0, y: 0, z: 0 }
 
-  constructor(private physics: Physics, spawn: readonly [number, number, number]) {
-    const made = physics.addCapsule(PLAYER.radius, PLAYER.height)
+  constructor(private physics: Physics, t: Tuning, spawn: readonly [number, number, number]) {
+    const made = physics.addCapsule(PLAYER.radius, PLAYER.height, GROUP.player)
     this.body = made.body; this.collider = made.collider
+    this.hp = t.health
     this.teleport(spawn[0], spawn[1], spawn[2])
   }
 
@@ -73,7 +77,7 @@ export class Player {
       this.vx = this.dashX * speed; this.vz = this.dashZ * speed; this.vy = 0
     } else {
       if (this.grounded) this.applyFriction(t, dt)
-      this.accelerate(wx, wz, t.runSpeed, this.grounded ? t.groundAccel : t.airAccel, dt)
+      this.accelerate(wx, wz, t.runSpeed * (this.crowded ? t.crowdDrag : 1), this.grounded ? t.groundAccel : t.airAccel, dt)
       this.vy -= t.gravity * dt
     }
 
@@ -120,7 +124,7 @@ export class Player {
     const wasGrounded = this.grounded, fallSpeed = -this.vy
     want.x = this.vx * dt; want.y = this.vy * dt; want.z = this.vz * dt
     const kcc = this.physics.playerController
-    kcc.computeColliderMovement(this.collider, want)
+    kcc.computeColliderMovement(this.collider, want, undefined, GROUP.playerMoves)
     kcc.computedMovement(moved)
 
     // Remove speed into walls we actually stopped against (steps we climbed do not count)

@@ -2,13 +2,15 @@ import { RANGE } from '../content/range'
 import type { Tuning } from '../content/tuning'
 import type { Command } from './command'
 import { EventQueue } from './events'
+import { Fight } from './fight'
 import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
+import type { Scrapper } from './scrapper'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; bots?: number; endlessAmmo?: boolean }
+export interface WorldOptions { seed: number; bots?: number; fight?: boolean; endlessAmmo?: boolean }
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
 export class World {
@@ -17,17 +19,25 @@ export class World {
   readonly player: Player
   readonly weapon: Weapon
   readonly targets: Target[] = []
-  readonly stats = { shots: 0, hits: 0, weakHits: 0, kills: 0 }
+  readonly stats = { shots: 0, hits: 0, weakHits: 0, kills: 0, melee: 0 }
+  /** Present in fights, null on the practice range. */
+  readonly fight: Fight | null = null
+  /** Seconds since the player died, or -1 while alive. */
+  deadFor = -1
+  meleeCooldown = 0
   tick = 0
   private readonly rng: Rng
-  private readonly byCollider = new Map<number, { target: Target; weak: boolean }>()
+  private readonly byCollider = new Map<number, { target: Target | Scrapper; weak: boolean }>()
 
   constructor(public tuning: Tuning, private options: WorldOptions) {
     this.rng = new Rng(options.seed)
     this.physics = new Physics(RANGE.boxes)
-    this.player = new Player(this.physics, RANGE.spawn)
+    this.player = new Player(this.physics, tuning, RANGE.spawn)
     this.weapon = new Weapon(tuning, this.rng)
-    for (const spec of RANGE.targets) this.addTarget(new Target(this.physics, this.rng, spec, 0, 0))
+    if (options.fight) {
+      this.fight = new Fight(this.physics, this.rng)
+      for (const s of this.fight.scrappers) this.register(s)
+    } else for (const spec of RANGE.targets) this.addTarget(new Target(this.physics, this.rng, spec, 0, 0))
     for (let i = 0; i < (options.bots ?? 0); i++) {
       this.addTarget(new Target(this.physics, this.rng, null, -11 + (i % 10) * 2.4, 5 + Math.floor(i / 10) * 3.1))
     }
@@ -36,6 +46,9 @@ export class World {
 
   private addTarget(t: Target): void {
     this.targets.push(t)
+    this.register(t)
+  }
+  private register(t: Target | Scrapper): void {
     this.byCollider.set(t.torso.handle, { target: t, weak: false })
     this.byCollider.set(t.head.handle, { target: t, weak: true })
   }
@@ -43,13 +56,62 @@ export class World {
   step(cmd: Command): void {
     const { player, weapon, tuning } = this
     this.tick++
+    if (this.deadFor >= 0) {
+      this.deadFor += DT
+      player.px = player.x; player.py = player.y; player.pz = player.z; player.prevStepOffset = player.stepOffset
+      weapon.step(false, false, tuning, DT, this.events, true)
+      return
+    }
     player.step(cmd, tuning, DT, this.events)
     if (player.y < -20) player.teleport(...RANGE.spawn)
     for (const t of this.targets) {
       if (t.step(DT, player.x, player.z)) this.events.push('respawn', t.x, t.y + 1, t.z)
     }
+    this.fight?.step(this.tick, tuning, player, this.events, this.hurt)
     this.physics.step()
-    if (weapon.step(cmd.fire, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.shoot(cmd)
+    this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
+    if (cmd.melee && this.meleeCooldown <= 0) this.melee(cmd)
+    // The strike takes the gun off target for a moment; reloading carries on
+    const striking = this.meleeCooldown > tuning.meleeCooldown - 0.2
+    if (weapon.step(cmd.fire && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.shoot(cmd)
+  }
+
+  private readonly hurt = (amount: number, x: number, z: number): void => {
+    const p = this.player
+    if (this.deadFor >= 0) return
+    p.hp = Math.max(0, p.hp - amount)
+    this.events.push('hurt', x, p.y + 1, z, 0, 0, 0, amount)
+    if (p.hp <= 0) { this.deadFor = 0; this.events.push('death', p.x, p.y, p.z) }
+  }
+
+  private reward(): void {
+    this.stats.kills++
+    const p = this.player, before = p.hp
+    if (!this.fight) return
+    p.hp = Math.min(this.tuning.health, p.hp + this.tuning.healPerKill)
+    if (p.hp > before) this.events.push('heal', 0, 0, 0, 0, 0, 0, p.hp - before)
+  }
+
+  /** Hits the closest enemy in front of you. Generous sideways, blocked by walls. */
+  private melee(cmd: Command): void {
+    const { player: p, tuning: t, events } = this
+    this.meleeCooldown = t.meleeCooldown
+    events.push('melee')
+    const fx = -Math.sin(cmd.yaw), fz = -Math.cos(cmd.yaw), eye = p.y + PLAYER.eye
+    let best: Target | Scrapper | null = null, bestD = t.meleeReach
+    for (const e of this.fight?.scrappers ?? this.targets) {
+      if (!e.alive || Math.abs(e.y - p.y) > 1.8) continue
+      const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz)
+      if (d >= bestD || (d > 0.8 && (dx * fx + dz * fz) / d < 0.5)) continue
+      const ty = e.y + 0.7 - eye, l = Math.hypot(dx, ty, dz)
+      const hit = this.physics.castRay(p.x, eye, p.z, dx / l, ty / l, dz / l, l, p.colliderRef)
+      if (hit && !this.byCollider.has(hit.collider.handle)) continue
+      best = e; bestD = d
+    }
+    if (!best) return
+    this.stats.melee++
+    events.push('meleeHit', best.x, best.y + 0.7, best.z, fx, 0.3, fz)
+    if (best.damage(t.meleeDamage)) { events.push('kill', best.x, best.y + 0.6, best.z, fx, 0, fz); this.reward() }
   }
 
   private shoot(cmd: Command): void {
@@ -82,8 +144,8 @@ export class World {
     const t = struck.target
     events.push('hitTarget', x, y, z, n.x, n.y, n.z, amount, struck.weak)
     if (t.damage(amount)) {
-      this.stats.kills++
-      events.push('kill', t.x, t.y + 0.9, t.z, dx, dy, dz, 0, struck.weak)
+      events.push('kill', t.x, t.y + (this.fight ? 0.6 : 0.9), t.z, dx, dy, dz, 0, struck.weak)
+      this.reward()
     }
   }
 
@@ -92,7 +154,8 @@ export class World {
     let h = 2166136261
     const add = (n: number) => { h = Math.imul(h ^ Math.round(n * 1e4), 16777619) >>> 0 }
     const p = this.player
-    for (const n of [p.x, p.y, p.z, p.vx, p.vy, p.vz, this.weapon.ammo, this.stats.hits, this.stats.kills]) add(n)
+    for (const n of [p.x, p.y, p.z, p.vx, p.vy, p.vz, this.weapon.ammo, this.stats.hits, this.stats.kills, p.hp]) add(n)
+    for (const s of this.fight?.scrappers ?? []) { add(s.x); add(s.y); add(s.z); add(s.hp) }
     for (const t of this.targets) { add(t.x); add(t.y); add(t.z); add(t.hp) }
     return h.toString(16)
   }

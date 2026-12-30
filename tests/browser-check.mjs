@@ -1,3 +1,4 @@
+// Usage: browser-check.mjs [range|fight]. Without an argument, runs both side by side.
 // Drives the built page in a real browser: real mouse and key events, screenshots, error capture.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -5,6 +6,12 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const { chromium } = createRequire(import.meta.url)('playwright')
 mkdirSync('test-output', { recursive: true })
+const part = process.argv[2]
+if (!part) {
+  const { spawn } = await import('node:child_process')
+  const codes = await Promise.all(['range', 'fight'].map((p) => new Promise((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', r))))
+  process.exit(codes.some(Boolean) ? 1 : 0)
+}
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors = [], requests = []
@@ -12,15 +19,16 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) errors.push(m.text()) })
 page.on('request', (r) => { if (/^https?:/.test(r.url())) requests.push(r.url()) })
 await page.addInitScript(() => { window.__test = true })
-const shot = (n) => page.screenshot({ path: `test-output/${n}.png` })
+const shot = (n) => page.screenshot({ path: `test-output/${part}-${n}.png` })
 const get = (f) => page.evaluate(f)
-const step = async (name, fn) => { await fn(); console.log('ok  ' + name) }
+const step = async (name, fn) => { await fn(); console.log(`ok  ${part}: ${name}`) }
 const wait = (f) => page.waitForFunction(f, null, { timeout: 20000 })
 try {
   // Opened straight from disk: proves it works offline with no server
-  await page.goto(pathToFileURL(process.argv[2] ?? 'dist/index.html').href)
+  await page.goto(pathToFileURL('dist/index.html').href)
   await step('loads', async () => { await page.waitForSelector('#play:enabled', { timeout: 30000 }); await page.waitForTimeout(700); await shot('1-menu') })
-  await step('play captures the mouse', async () => { await page.click('#play'); await wait(() => __game.mode === 'play') })
+  if (part === 'range') {
+  await step('play captures the mouse', async () => { await page.click('#range'); await wait(() => __game.mode === 'play') })
   await step('mouse turns the view', async () => {
     const a = await get(() => __game.input.yaw); await page.mouse.move(700, 360); await page.mouse.move(760, 340)
     assert.notEqual(await get(() => __game.input.yaw), a); await get(() => { __game.input.yaw = 0; __game.input.pitch = 0 })
@@ -56,5 +64,35 @@ try {
     console.log((await page.innerText('#r-list')).replace(/\n+/g, ' | ')); await page.click('#r-close')
   })
   await step('small window menu', async () => { await page.setViewportSize({ width: 720, height: 600 }); await page.waitForTimeout(300); await shot('9-small') })
+  } else {
+  await step('Fight starts a wave', async () => {
+    await page.click('#play'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
+    await wait(() => __game.world.fight.wave === 1 && __game.world.fight.aliveCount >= 3); await shot('2-wave')
+  })
+  await step('scrappers arrive, wind up and hurt', async () => {
+    await wait(() => __game.world.fight.scrappers.some((s) => s.state === 'windup'))
+    await get(() => { const { world: w, input } = __game, s = w.fight.scrappers.find((x) => x.attacking) ?? w.fight.scrappers[0]; input.yaw = Math.atan2(w.player.x - s.x, w.player.z - s.z); input.pitch = -0.25 })
+    await shot('3-windup'); await wait(() => __game.world.player.hp < 100); await shot('4-hurt')
+  })
+  await step('E strikes, destroys and heals', async () => {
+    for (let i = 0; i < 40 && !(await get(() => __game.world.stats.melee > 0)); i++) {
+      await get(() => { const { world: w, input } = __game; let b, d = 99; for (const s of w.fight.scrappers) { const l = Math.hypot(s.x - w.player.x, s.z - w.player.z); if (s.alive && l < d) { d = l; b = s } } if (b) input.yaw = Math.atan2(w.player.x - b.x, w.player.z - b.z) })
+      await page.keyboard.press('KeyE'); await page.waitForTimeout(150)
+      if (i === 0) await shot('5-strike')
+    }
+    assert.ok(await get(() => __game.world.stats.kills > 0))
+  })
+  await step('Esc pauses the fight', async () => {
+    await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu'); await shot('6-paused')
+    const a = await get(() => __game.world.tick); await page.waitForTimeout(400); assert.equal(await get(() => __game.world.tick), a)
+    assert.equal(await page.textContent('#play'), 'Continue'); await page.click('#play'); await wait(() => __game.mode === 'play')
+    assert.ok(await get(() => __game.world.tick) >= a)
+  })
+  await step('death screen, then a click starts again', async () => {
+    await get(() => { __game.world.player.hp = 1 }); await wait(() => __game.world.deadFor > 0.7); await shot('7-dead')
+    await page.mouse.click(400, 300); await wait(() => __game.world.deadFor < 0 && __game.world.player.hp === 100 && __game.world.tick < 600)
+    assert.equal(await page.isVisible('#dead'), false)
+  })
+  }
   await step('no errors, no network requests', async () => { assert.deepEqual(errors, []); assert.deepEqual(requests, []) })
 } catch (e) { await shot('failure'); console.error(e, errors); process.exitCode = 1 } finally { await browser.close() }

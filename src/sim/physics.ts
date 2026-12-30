@@ -4,6 +4,14 @@ import type { Box } from '../content/range'
 export const STEP_HZ = 120
 export const DT = 1 / STEP_HZ
 
+/** Who bumps into whom (Rapier: membership in the high 16 bits, filter in the low 16). Bullets hit everything. */
+export const GROUP = {
+  player: (2 << 16) | 0xffff,
+  enemy: (4 << 16) | 0xffff,
+  playerMoves: (2 << 16) | (0xffff & ~4),        // small machines slow you down but never trap you
+  enemyMoves: (4 << 16) | (0xffff & ~(4 | 2)),
+}
+
 let ready: Promise<void> | undefined
 export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init())
 
@@ -33,14 +41,14 @@ export class Physics {
     return c
   }
 
-  addCapsule(radius: number, height: number): { body: RAPIER.RigidBody; collider: RAPIER.Collider } {
+  addCapsule(radius: number, height: number, group = 0xffffffff): { body: RAPIER.RigidBody; collider: RAPIER.Collider } {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
-    const collider = this.world.createCollider(RAPIER.ColliderDesc.capsule(height / 2 - radius, radius), body)
+    const collider = this.world.createCollider(RAPIER.ColliderDesc.capsule(height / 2 - radius, radius).setCollisionGroups(group), body)
     return { body, collider }
   }
 
-  addBall(body: RAPIER.RigidBody, radius: number, y: number): RAPIER.Collider {
-    return this.world.createCollider(RAPIER.ColliderDesc.ball(radius).setTranslation(0, y, 0), body)
+  addBall(body: RAPIER.RigidBody, radius: number, y: number, group = 0xffffffff): RAPIER.Collider {
+    return this.world.createCollider(RAPIER.ColliderDesc.ball(radius).setTranslation(0, y, 0).setCollisionGroups(group), body)
   }
 
   castRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number,

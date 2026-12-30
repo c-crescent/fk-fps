@@ -43,21 +43,31 @@ async function start(): Promise<void> {
   let bench: { log: FrameLog; until: number; minutes: number; elapsed: number; tick: number } | null = null
   let acc = 0, last = 0, skip = 2, orbit = 0.4
 
+  let fightNext = true, wasFire = true
   const newWorld = (options: ConstructorParameters<typeof World>[1]) => {
-    world.dispose(); world = new World(tuning, options); view.attach(world); acc = 0
+    hud.reset(); world.dispose(); world = new World(tuning, options); view.attach(world); acc = 0
   }
   const setMode = (m: Mode) => {
     mode = m; skip = 2
     $('menu').hidden = m !== 'menu'; $('tuning').hidden = m !== 'tuning'; $('benchbar').hidden = m !== 'bench'
     $('hud').hidden = m !== 'play' && m !== 'tuning'
     document.body.classList.toggle('in-menu', m === 'menu'); document.body.classList.toggle('in-tuning', m === 'tuning')
-    if (m === 'menu') $('play').textContent = fresh ? 'Play' : 'Continue'
+    if (m === 'menu') {
+      $('play').textContent = fresh ? 'Fight' : 'Continue'; $('restart').hidden = fresh || !world.fight
+      $('range').textContent = !fresh && !world.fight ? 'Start a fight' : 'Target range'
+    }
   }
 
-  const play = async () => {
+  const begin = (fight: boolean) => {
+    fresh = false; wasFire = true
+    newWorld({ seed: Date.now(), fight }); input.yaw = input.pitch = 0
+  }
+  /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
+  const play = async (start?: 'fight' | 'range') => {
     sound.start()
+    if (start) fightNext = start === 'fight'
     if (await input.lock()) {
-      if (fresh) { fresh = false; newWorld({ seed: Date.now() }); input.yaw = input.pitch = 0 }
+      if (fresh || start || world.deadFor >= 0) begin(fightNext)
       $('i-raw').textContent = input.raw ? 'Raw, no acceleration' : 'Uses your system’s mouse acceleration'
     } else {
       setMode('menu')
@@ -69,7 +79,9 @@ async function start(): Promise<void> {
     if (locked) { status.textContent = 'Paused'; status.className = ''; setMode('play') }
     else if (mode === 'play') setMode('menu')
   }
-  $('play').addEventListener('click', () => void play())
+  $('play').addEventListener('click', () => void play(fresh ? 'fight' : undefined))
+  $('restart').addEventListener('click', () => void play('fight'))
+  $('range').addEventListener('click', () => void play(!fresh && !world.fight ? 'fight' : 'range'))
   canvas.addEventListener('click', () => { if (mode === 'tuning') void play() })
   const openTuning = () => { setMode('tuning'); input.unlock() }
   $('open-tuning').addEventListener('click', openTuning)
@@ -156,6 +168,15 @@ async function start(): Promise<void> {
         case 'kill': sound.play('kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
         case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
         case 'jump': case 'airjump': sound.play('jump', 0.5 * quiet, 0, 0.15); break
+        case 'windup': sound.play('windup', 0.25 + near * 0.45, pan, 0.03); hud.point(e.x, e.z, false); break
+        case 'lunge': sound.play('lunge', 0.5 * near, pan); break
+        case 'melee': sound.play('melee', 0.6); break
+        case 'meleeHit': sound.play('smack', 0.8); if (mode === 'play') hud.hit('hit'); break
+        case 'hurt': sound.play('hurt', 0.8); hud.hurt(); hud.point(e.x, e.z, true); break
+        case 'heal': sound.play('heal', 0.35); hud.heal(); break
+        case 'death': sound.play('death', 0.8, 0, 0); break
+        case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(`Wave ${e.value}`); break
+        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce('Clear'); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }
@@ -169,13 +190,18 @@ async function start(): Promise<void> {
     const dt = Math.min(gap / 1000, 0.1)
 
     const moving = mode !== 'tuning' && !(mode === 'menu' && !fresh)
+    let again = false
     if (moving) {
       acc += dt
       let steps = 0
       while (acc >= DT) {
         if (++steps > MAX_STEPS) { acc = 0; break }
         acc -= DT
-        if (mode === 'play') input.read(cmd)
+        if (mode === 'play') {
+          input.read(cmd)
+          if (world.deadFor > 0.5 && (cmd.reload || (cmd.fire && !wasFire))) again = true
+          wasFire = cmd.fire
+        }
         else if (bench) autopilot(bench.tick++, cmd, world.player.x, world.player.z)
         else Object.assign(cmd, IDLE)
         world.step(cmd)
@@ -190,6 +216,7 @@ async function start(): Promise<void> {
       }
     }
     if (moving) { view.react(world, tuning); hear(); world.events.clear() }
+    if (again) begin(true)
 
     const inMenuScene = mode === 'menu' && fresh
     if (inMenuScene) orbit += dt * 0.06
@@ -197,7 +224,7 @@ async function start(): Promise<void> {
     view.render(world, tuning, acc / DT, moving ? dt : 0, live || !bench ? input.yaw : cmd.yaw, live || !bench ? input.pitch : cmd.pitch,
       !inMenuScene, inMenuScene ? orbit : undefined)
     if (view.footstep && live) sound.play('step', 0.35, 0, 0.12)
-    if (mode === 'play' || mode === 'tuning') hud.update(world, tuning, dt)
+    if (mode === 'play' || mode === 'tuning') hud.update(world, tuning, mode === 'play' ? dt : 0, input.yaw)
 
     const work = performance.now() - begun
     if (skip > 0) skip--

@@ -10,6 +10,10 @@ export class Hud {
   private readonly reloadBar = $('reloadbar'); private readonly reloadFill = this.reloadBar.firstElementChild as HTMLElement
   private readonly dashFill = $('dash').querySelector('b')!
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
+  private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), wave: $('wave'), left: $('left'), dead: $('dead'), deadText: $('dead-text') }
+  private readonly arrows = Array.from({ length: 6 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
+  private nextArrow = 0
+  private hp = -1; private red = 0; private redShown = -1; private bannerTime = 0; private bannerShown = -1; private healTime = 0
   private gap = -1; private markTime = 0; private markShown = 0; private dash = -1; private reload = -1
 
   private text(el: HTMLElement, v: string): void { if (this.last.get(el) !== v) { this.last.set(el, v); el.textContent = v } }
@@ -19,7 +23,56 @@ export class Hud {
     this.mark.className = kind; this.markTime = kind === 'kill' ? 0.28 : 0.14
   }
 
-  update(world: World, t: Tuning, dt: number): void {
+  /** Points at something you may not see: yellow for an attack being prepared, red for where you were hit from. */
+  point(x: number, z: number, hit: boolean): void {
+    const a = this.arrows[this.nextArrow++ % this.arrows.length]!
+    a.x = x; a.z = z; a.life = hit ? 0.7 : 0.45; a.el.className = hit ? 'hit' : ''
+  }
+  hurt(): void { this.red = 0.55 }
+  heal(): void { this.healTime = 0.25 }
+  announce(text: string): void { this.box.banner.textContent = text; this.bannerTime = 1.6 }
+
+  reset(): void {
+    for (const a of this.arrows) { a.life = 0; a.el.style.opacity = '0' }
+    this.red = this.bannerTime = this.markTime = this.healTime = 0
+  }
+
+  private updateFight(world: World, t: Tuning, dt: number, yaw: number): void {
+    const b = this.box, f = world.fight, p = world.player, over = world.deadFor >= 0
+    b.hud.classList.toggle('range', !f); b.hud.classList.toggle('over', over)
+    if (b.dead.hidden === over) {
+      b.dead.hidden = !over
+      if (over && f) b.deadText.textContent = `Wave ${f.wave}. ${world.stats.kills} destroyed, ${world.stats.melee} by hand, in ${Math.floor(f.seconds / 60)}:${String(Math.floor(f.seconds % 60)).padStart(2, '0')}.`
+    }
+    if (!f) return
+    this.text(b.wave, f.wave ? String(f.wave) : '–'); this.text(b.left, String(f.remaining))
+    const hp = Math.ceil(p.hp)
+    if (hp !== this.hp) {
+      this.hp = hp
+      this.text(b.hp, String(hp)); b.bar.style.transform = `scaleX(${Math.min(1, p.hp / t.health)})`
+      b.health.classList.toggle('low', p.hp <= t.health * 0.3)
+    }
+    this.healTime -= dt; b.health.classList.toggle('up', this.healTime > 0)
+    this.red = Math.max(0, this.red - dt * 1.6)
+    const red = Math.round(Math.max(this.red, p.hp <= t.health * 0.3 ? 0.35 : 0) * 25) / 25
+    if (red !== this.redShown) { this.redShown = red; b.vignette.style.opacity = String(red) }
+    this.bannerTime = Math.max(0, this.bannerTime - dt)
+    const shown = Math.round(Math.min(1, this.bannerTime * 3) * 12) / 12
+    if (shown !== this.bannerShown) { this.bannerShown = shown; b.banner.style.opacity = String(shown) }
+    for (const a of this.arrows) {
+      if (a.life <= 0) continue
+      a.life -= dt
+      const dx = a.x - p.x, dz = a.z - p.z
+      const angle = Math.atan2(dx * Math.cos(yaw) - dz * Math.sin(yaw), -dx * Math.sin(yaw) - dz * Math.cos(yaw))
+      // A warning in plain view needs no arrow
+      const show = a.life > 0 && (a.el.className === 'hit' || Math.abs(angle) > 0.75)
+      a.el.style.opacity = show ? String(Math.min(1, a.life * 5)) : '0'
+      a.el.style.transform = `rotate(${angle}rad) translateY(-130px)`
+    }
+  }
+
+  update(world: World, t: Tuning, dt: number, yaw: number): void {
+    this.updateFight(world, t, dt, yaw)
     const { stats: s, weapon: w, player: p } = world, e = this.el
     this.text(e.kills, String(s.kills)); this.text(e.weak, String(s.weakHits))
     this.text(e.accuracy, s.shots ? `${Math.round((100 * s.hits) / s.shots)}%` : '–')

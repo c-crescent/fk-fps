@@ -7,6 +7,7 @@ import type { World } from '../sim/world'
 import { PLAYER } from '../sim/player'
 import { Effects } from './effects'
 import { GunView } from './gun'
+import { ScrapperView } from './scrappers'
 
 const SKY = 0xdfe5e6, ACCENT = 0xff4a1c
 const RAD = Math.PI / 180
@@ -22,6 +23,8 @@ export class View {
   private readonly sun = new THREE.DirectionalLight(0xfff6ea, 2.7)
   private readonly blast = new THREE.PointLight(0xffa765, 0, 14, 1.6)
   private torsos!: THREE.InstancedMesh; private heads!: THREE.InstancedMesh; private blobs!: THREE.InstancedMesh
+  private scrappers: ScrapperView | null = null
+  private fall = 0
   private readonly o = new THREE.Object3D()
   private readonly color = new THREE.Color()
   private readonly muzzle = new THREE.Vector3()
@@ -99,7 +102,7 @@ export class View {
     const g = cv.getContext('2d')!
     g.fillStyle = '#ff4a1c'; g.fillRect(0, 0, 1024, 256)
     g.fillStyle = '#fff'; g.font = '700 200px "Saira Condensed", sans-serif'; g.textBaseline = 'middle'
-    g.fillText('Gray Room', 40, 138); g.textAlign = 'right'; g.fillText('1', 984, 138)
+    g.fillText('fk-fps', 40, 138); g.textAlign = 'right'; g.fillText('1', 984, 138)
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
     const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshLambertMaterial({ map: t }))
     m.position.set(0, 6.4, -27.98)
@@ -111,7 +114,10 @@ export class View {
     for (const old of [this.torsos, this.heads, this.blobs]) {
       if (old) { this.scene.remove(old); old.geometry.dispose(); (old.material as THREE.Material).dispose(); old.dispose() }
     }
-    const n = world.targets.length
+    if (this.scrappers) { this.scene.remove(this.scrappers.group); this.scrappers.dispose(); this.scrappers = null }
+    if (world.fight) { this.scrappers = new ScrapperView(world.fight.scrappers.length); this.scene.add(this.scrappers.group) }
+    this.fall = 0
+    const n = Math.max(1, world.targets.length)
     const shell = new THREE.CylinderGeometry(0.42, 0.24, 1.05, 7).translate(0, 0.85, 0)
     const foot = new THREE.CylinderGeometry(0.34, 0.4, 0.12, 7).translate(0, 0.08, 0)
     const make = (g: THREE.BufferGeometry, m: THREE.Material) => {
@@ -133,6 +139,7 @@ export class View {
     this.renderer.shadowMap.autoUpdate = live
     this.renderer.shadowMap.needsUpdate = true
     if (this.torsos) { this.torsos.castShadow = this.heads.castShadow = live; this.blobs.visible = !live }
+    this.scrappers?.setShadows(live)
     this.effects.scale = this.settings.effects === 'full' ? 1 : 0.35
     this.width = 0
   }
@@ -169,6 +176,10 @@ export class View {
           fx.burst(e.x, e.y + 0.5, e.z, 0, 0.6, 0, 14, 5, 0.09, 0xffffff)
           this.shake = Math.min(1, this.shake + 0.3)
           break
+        case 'melee': this.gun.strike(); break
+        case 'meleeHit': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 16, 6, 0.06, 0xffffff); this.shake = Math.min(1, this.shake + 0.45); break
+        case 'spawn': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 10, 3, 0.07, 0x34383c); break
+        case 'hurt': this.shake = 1; break
         case 'land': this.dip = Math.min(0.16, e.value * 0.011); break
         case 'dash': this.shake = Math.min(1, this.shake + 0.15); break
       }
@@ -190,7 +201,8 @@ export class View {
     const bx = Math.cos(this.bobPhase) * 0.022 * this.bobAmount * t.headBob
     const by = -Math.abs(Math.sin(this.bobPhase)) * 0.045 * this.bobAmount * t.headBob
     this.dip *= Math.exp(-11 * dt); this.shake *= Math.exp(-9 * dt)
-    y += by - this.dip
+    this.fall += ((world.deadFor >= 0 ? 1 : 0) - this.fall) * (1 - Math.exp(-7 * dt))
+    y += by - this.dip - this.fall * 1.2
     const side = p.vx * Math.cos(yaw) - p.vz * Math.sin(yaw)
     this.tilt += (Math.max(-1.6, Math.min(1.6, side / t.runSpeed)) - this.tilt) * (1 - Math.exp(-9 * dt))
     const s = this.shake * this.shake * t.screenShake * 0.03
@@ -200,7 +212,7 @@ export class View {
       cam.rotation.set(
         pitch + lerp(w.prevPunchPitch, w.punchPitch, alpha),
         yaw + lerp(w.prevPunchYaw, w.punchYaw, alpha),
-        -this.tilt * t.strafeTilt * RAD + (Math.random() - 0.5) * s, 'YXZ')
+        -this.tilt * t.strafeTilt * RAD + this.fall * 0.5 + (Math.random() - 0.5) * s, 'YXZ')
     } else {
       cam.position.set(Math.sin(orbit) * 15, 6.8 + Math.sin(orbit * 0.7), 15 + Math.cos(orbit) * 6)
       cam.lookAt(-3, 1.6, -8)
@@ -211,11 +223,12 @@ export class View {
 
     this.blast.intensity *= Math.exp(-32 * dt)
     this.updateTargets(world, alpha)
+    if (world.fight) this.scrappers?.update(world.fight, t.scrapperWindup, alpha)
     this.effects.update(dt)
 
     const r = this.renderer
     r.info.reset(); r.clear(); r.render(this.scene, cam)
-    if (showGun) {
+    if (showGun && world.deadFor < 0) {
       const inv = dt > 0 ? 1 / dt : 0
       const reload = w.reloading > 0 ? 1 - w.reloading / t.reloadTime + 0.001 : 0
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
@@ -226,7 +239,10 @@ export class View {
 
   private updateTargets(world: World, alpha: number): void {
     const o = this.o, c = this.color
-    for (let i = 0; i < world.targets.length; i++) {
+    const n = world.targets.length
+    this.torsos.count = this.heads.count = this.blobs.count = n
+    if (!n) return
+    for (let i = 0; i < n; i++) {
       const t = world.targets[i]!, g = t.alive ? t.grow * (2 - t.grow) : 0
       o.position.set(lerp(t.px, t.x, alpha), lerp(t.py, t.y, alpha), lerp(t.pz, t.z, alpha))
       const turn = Math.atan2(Math.sin(t.yaw - t.pyaw), Math.cos(t.yaw - t.pyaw))
