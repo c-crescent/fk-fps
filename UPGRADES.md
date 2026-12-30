@@ -106,25 +106,28 @@ Notes
 - Reading: melee knockback moves Scrappers and Gunners, not big machines.
 
 ## Stats upgrades
-Shared across all classes. Every card is a trade-off: it raises one thing and lowers another. Cards stack.
-The list and its numbers are proposals, not confirmed.
+Shared across all classes. Every card is a random trade-off: it raises one stat and lowers a different one. Cards stack.
+The two stats are rolled separately, never as set pairs, and never the same stat twice on one card.
 
-| Card | Raises | Lowers |
+The list of stats and the amounts are proposals, not confirmed.
+
+| Stat | When raised | When lowered |
 |---|---|---|
-| **Glass Cannon** | Weapon damage +20% | Max health -15 |
-| **Heavy Plating** | Max health +30 | Run speed -6% |
-| **Light Frame** | Run speed +10% | Max health -10 |
-| **Scavenger** | Health per kill +40% | Max health -10 |
-| **Deep Magazine** | Magazine size +35% | Reload speed -15% |
-| **Quick Hands** | Reload speed +25% | Magazine size -15% |
-| **Hair Trigger** | Fire rate +25% | Weapon damage -10% |
-| **Heavy Rounds** | Weapon damage +25% | Fire rate -10% |
-| **Sharpshooter** | Weak point damage +30% | Damage elsewhere -10% |
-| **Restless** | Movement skill cooldown -20% | Special cooldown +15% |
-| **Demolitionist** | Special cooldown -20% | Movement skill cooldown +15% |
-| **Brawler** | Melee damage and reach +35% | Reload speed -10% |
+| Weapon damage | +20% | -10% |
+| Weak point damage | +30% | -15% |
+| Fire rate | +20% | -10% |
+| Magazine size | +35% | -15% |
+| Reload speed | +25% | -12% |
+| Max health | +25 | -12 |
+| Health per kill | +40% | -20% |
+| Run speed | +10% | -5% |
+| Movement skill cooldown | 20% shorter | 10% longer |
+| Special cooldown | 20% shorter | 10% longer |
+| Melee damage and reach | +35% | -15% |
 
 Notes
-- Reading: the gain is always bigger than the loss, so taking a card is never a step back.
-- Reading: every stat has a floor, so stacking one card cannot break a run. Max health stops at 50, above the hardest single hit (30).
+- 11 stats give 110 different cards.
+- Reading: a raise is about twice the size of a lower, so any mix is worth taking.
+- Reading: every stat has a floor, and a stat at its floor is no longer picked to be lowered. Max health stops at 50, above the hardest single hit (30).
+- Balancing: the rifle needs 2 body shots for a Scrapper (20 damage against 40 health). Any lower to weapon damage makes it 3, so check that one against every enemy.
 - Statistics improvements from finished Weapon, Special and Movement Skill trees have no downside. Only this category trades.
