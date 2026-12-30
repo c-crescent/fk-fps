@@ -6,11 +6,12 @@ export const DEFAULT_TUNING = {
   airAccel: 4,
   gravity: 27,
   jumpHeight: 1.5,
-  airJumps: 1,
+  airJumps: 0,                     // a second jump comes from an upgrade
   dashJumpSpeed: 20,
-  dashJumpRun: 0.13,
-  dashJumpHeight: 1.2,
-  dashJumpCooldown: 0.9,
+  dashJumpTime: 1,
+  dashJumpSteer: 150,
+  dashJumpHeight: 3,               // twice a normal jump
+  dashJumpCooldown: 1.5,
 
   fireRate: 10,
   damage: 20,
@@ -74,11 +75,12 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'airAccel', label: 'Air control', min: 0, max: 15, step: 0.25 },
     { key: 'gravity', label: 'Gravity', min: 10, max: 50, step: 1, unit: 'm/s²' },
     { key: 'jumpHeight', label: 'Jump height', min: 0.5, max: 4, step: 0.1, unit: 'm' },
-    { key: 'airJumps', label: 'Extra jumps', min: 0, max: 3, step: 1 },
-    { key: 'dashJumpSpeed', label: 'Dash Jump speed', min: 8, max: 45, step: 1, unit: 'm/s' },
-    { key: 'dashJumpRun', label: 'Dash before the jump', min: 0, max: 0.4, step: 0.01, unit: 's' },
-    { key: 'dashJumpHeight', label: 'Dash Jump height', min: 0.2, max: 4, step: 0.1, unit: 'm' },
-    { key: 'dashJumpCooldown', label: 'Dash Jump cooldown', min: 0, max: 5, step: 0.1, unit: 's' },
+    { key: 'airJumps', label: 'Extra jumps (upgrade)', min: 0, max: 3, step: 1 },
+    { key: 'dashJumpSpeed', label: 'Dash speed', min: 8, max: 45, step: 1, unit: 'm/s' },
+    { key: 'dashJumpTime', label: 'Dash duration', min: 0.1, max: 3, step: 0.05, unit: 's' },
+    { key: 'dashJumpSteer', label: 'Dash steering', min: 0, max: 720, step: 10, unit: '°/s' },
+    { key: 'dashJumpHeight', label: 'Dash Jump height', min: 0.2, max: 6, step: 0.1, unit: 'm' },
+    { key: 'dashJumpCooldown', label: 'Dash cooldown', min: 0, max: 5, step: 0.1, unit: 's' },
   ] },
   { title: 'Gun', fields: [
     { key: 'fireRate', label: 'Fire rate', min: 2, max: 20, step: 0.5, unit: '/s' },
@@ -133,6 +135,6 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'strafeTilt', label: 'Strafe tilt', min: 0, max: 5, step: 0.1, unit: '°' },
     { key: 'gunKick', label: 'Gun kick', min: 0, max: 3, step: 0.1 },
     { key: 'screenShake', label: 'Screen shake', min: 0, max: 2, step: 0.1 },
-    { key: 'speedFov', label: 'Dash Jump zoom', min: 0, max: 20, step: 1, unit: '°' },
+    { key: 'speedFov', label: 'Dash zoom', min: 0, max: 20, step: 1, unit: '°' },
   ] },
 ]

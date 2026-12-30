@@ -13,10 +13,12 @@ export class Scrapper extends Machine {
   state: ScrapperState = 'spawn'
   private lungeX = 0; private lungeZ = 0
   private hasHit = false
+  /** Nothing solid between it and the player. */
+  private open = false
 
   constructor(physics: Physics, rng: Rng, index: number) { super(physics, rng, index, SHAPE) }
   get attacking(): boolean { return this.alive && (this.state === 'windup' || this.state === 'lunge') }
-  protected begin(t: Tuning): void { this.hp = t.scrapperHealth; this.enter('spawn') }
+  protected begin(t: Tuning): void { this.hp = t.scrapperHealth; this.open = false; this.enter('spawn') }
   private enter(s: ScrapperState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
@@ -30,13 +32,16 @@ export class Scrapper extends Machine {
         if (this.time > 0.45) this.enter('chase')
         break
       case 'chase': {
-        if (mayAttack && dist < t.scrapperRange && dy > -1.2 && dy < 2.2) {
+        if (this.shouldThink(ctx.tick)) {
+          this.open = dist < 5 && ctx.physics.sees(this.x, this.y + 0.9, this.z, p.x, p.y + 1, p.z)
+          this.followPath(ctx.nav, p)
+        }
+        if (mayAttack && this.open && dist < t.scrapperRange && dy > -1.2 && dy < 2.2) {
           this.enter('windup'); events.push('windup', this.x, this.y + 0.8, this.z)
           break
         }
-        if (this.shouldThink(ctx.tick)) this.followPath(ctx.nav, p)
         let k = 1
-        if (dist < 3.4 && Math.abs(dy) < 1.5 && this.detour <= 0) {
+        if (this.open && dist < 3.4 && Math.abs(dy) < 1.5 && this.detour <= 0) {
           // Waiting for a turn: circle just out of reach instead of piling up
           const out = dist < 2.6 ? -0.6 : 0.2
           this.goX = (-dz / dist) * this.side + (dx / dist) * out; this.goZ = (dx / dist) * this.side + (dz / dist) * out

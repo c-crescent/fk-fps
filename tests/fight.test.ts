@@ -59,6 +59,11 @@ describe('scrapper', () => {
     const { w } = duel(...(p as [number, number, number, number, number, number]))
     expect(run(w, 14, {}, () => w.player.hp < 100)).toBeLessThan(13)
   })
+  it('never winds up through a wall', () => {
+    const { w, s } = duel(0, 0, -6.6, 0, 0, -3.4, { scrapperRange: 4 })
+    run(w, 6, {}, () => { if (s.state === 'windup' && s.time < 0.01) expect(w.physics.sees(s.x, 0.9, s.z, w.player.x, 1, w.player.z)).toBe(true); return w.player.hp < 100 })
+    expect(w.player.hp).toBeLessThan(100)
+  })
   it('warns before every hit', () => {
     const { w } = duel(0, 0, 14, 0, 0, 20); let warned = -1, tick = 0
     run(w, 6, {}, () => { tick++; if (warned < 0 && count(w, 'windup')) warned = tick; return w.player.hp < 100 })

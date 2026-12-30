@@ -28,6 +28,7 @@ export class View {
   private crowd: { scrappers: ScrapperView; gunners: GunnerView } | null = null
   private readonly shots = new ShotView()
   private zoom = 0
+  private crouch = 0
   private fall = 0
   private readonly o = new THREE.Object3D()
   private readonly color = new THREE.Color()
@@ -186,7 +187,6 @@ export class View {
         case 'spawn': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 10, 3, 0.07, 0x34383c); break
         case 'hurt': this.shake = 1; break
         case 'land': this.dip = Math.min(0.16, e.value * 0.011); break
-        case 'dash': this.zoom = Math.max(this.zoom, 0.6); break
         case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
@@ -218,7 +218,8 @@ export class View {
     const by = -Math.abs(Math.sin(this.bobPhase)) * 0.045 * this.bobAmount * t.headBob
     this.dip *= Math.exp(-11 * dt); this.shake *= Math.exp(-9 * dt)
     this.fall += ((world.deadFor >= 0 ? 1 : 0) - this.fall) * (1 - Math.exp(-7 * dt))
-    y += by - this.dip - this.fall * 1.2
+    this.crouch += ((p.dashTimer > 0 && p.grounded ? 0.3 : 0) - this.crouch) * (1 - Math.exp(-14 * dt))
+    y += by - this.crouch - this.dip - this.fall * 1.2
     const side = p.vx * Math.cos(yaw) - p.vz * Math.sin(yaw)
     this.tilt += (Math.max(-1.6, Math.min(1.6, side / t.runSpeed)) - this.tilt) * (1 - Math.exp(-9 * dt))
     const s = this.shake * this.shake * t.screenShake * 0.03
@@ -234,7 +235,9 @@ export class View {
       cam.lookAt(-3, 1.6, -8)
     }
     // The slider is horizontal FOV on a 16:9 screen, the usual convention in shooters
-    this.zoom *= Math.exp(-5 * dt)
+    // Wider view and a lower stance for as long as the dash lasts
+    const dashing = p.dashTimer > 0
+    if (dashing) this.zoom += (0.8 - this.zoom) * (1 - Math.exp(-14 * dt)); else this.zoom *= Math.exp(-5 * dt)
     if (this.zoom < 0.01) this.zoom = 0
     const fov = 2 * Math.atan(Math.tan(((t.fov + this.zoom * t.speedFov) * RAD) / 2) * (9 / 16)) / RAD
     if (cam.fov !== fov || cam.userData.aspect !== cam.aspect) { cam.fov = fov; cam.userData.aspect = cam.aspect; cam.updateProjectionMatrix() }

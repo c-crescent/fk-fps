@@ -91,7 +91,9 @@ export class Hud {
     const shown = Math.min(1, Math.round(this.markTime * 100) / 8)
     if (shown !== this.markShown) { this.markShown = shown; this.mark.style.opacity = String(shown) }
 
-    const dash = Math.round((1 - Math.min(1, p.dashJumpCooldown / (t.dashJumpCooldown || 1))) * 40) / 40
+    // Drains while you dash, then refills with the cooldown
+    const left = p.dashTimer > 0 ? p.dashTimer / t.dashJumpTime : 1 - Math.min(1, p.dashJumpCooldown / (t.dashJumpCooldown || 1))
+    const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
     const special = Math.round(world.special.ready(t) * 60) / 60
     if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1) }

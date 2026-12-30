@@ -12,7 +12,7 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 - Every room and wave has at least one melee machine and one ranged machine that fires straight shots. They need not be the Scrapper and the Gunner, but this push and pull is the foundation that every other machine builds on.
 - Every kill restores health, however you get it.
 - Guns have magazines and reloads. Reserve ammo is infinite and there are no ammo pickups.
-- Everyone has a double jump and a quick melee attack.
+- Everyone has one normal jump and a quick melee attack. A double jump only comes from an upgrade.
 
 ## A run
 1. Pick a kit.
@@ -28,7 +28,7 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 
 | Kit | Weapon | Movement | Special |
 |---|---|---|---|
-| 1 | Rifle | Dash Jump: one press is a short dash that turns into a jump with its momentum | Grenade |
+| 1 | Rifle | Dash Jump: a 1-second ground dash that a jump can cancel at any point into a high leap, keeping its momentum | Grenade |
 | 2 | Revolver | Dodge Roll | Brief dual wielding |
 | 3 | Shotgun | Short Blink | Damage resistance and life steal |
 

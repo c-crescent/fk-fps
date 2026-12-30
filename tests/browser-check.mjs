@@ -33,12 +33,12 @@ try {
     const a = await get(() => __game.input.yaw); await page.mouse.move(700, 360); await page.mouse.move(760, 340)
     assert.notEqual(await get(() => __game.input.yaw), a); await get(() => { __game.input.yaw = 0; __game.input.pitch = 0 })
   })
-  await step('W moves, Space jumps, Shift leaps', async () => {
+  await step('W moves, Space jumps, Shift dashes', async () => {
     const z = await get(() => __game.world.player.z)
     await page.keyboard.down('KeyW'); await wait(() => __game.world.player.z < 17); await page.keyboard.up('KeyW')
     assert.ok(await get(() => __game.world.player.z) < z)
     await page.keyboard.press('Space'); await wait(() => __game.world.player.y > 0.4)
-    await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.dashJumpCooldown > 0)
+    await wait(() => __game.world.player.grounded); await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.dashJumpCooldown > 0)
   })
   await step('firing hits a target and scores', async () => {
     await wait(() => __game.world.player.grounded)
@@ -82,9 +82,9 @@ try {
     }
     assert.ok(await get(() => __game.world.stats.kills > 0))
   })
-  await step('one Shift press dashes, then leaps, Q throws a grenade', async () => {
+  await step('Shift dashes, Space cancels it into a leap, Q throws a grenade', async () => {
     await get(() => { const w = __game.world; w.tuning.health = w.player.hp = 5000; w.player.teleport(0, 0, 24); __game.input.yaw = 0; __game.input.pitch = 0 })
-    await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.z < 13)
+    await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.dashTimer > 0); await page.keyboard.press('Space'); await wait(() => __game.world.player.dashTimer === 0 && __game.world.player.z < 15)
     await page.keyboard.press('KeyQ'); await wait(() => __game.world.special.live.on || __game.world.special.ready(__game.tuning) < 1)
     await wait(() => !__game.world.special.live.on); await shot('8-grenade')
   })

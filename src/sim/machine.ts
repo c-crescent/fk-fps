@@ -46,6 +46,7 @@ export abstract class Machine {
   protected goX = 0; protected goZ = 0
   protected side = 1
   protected detour = 0
+  private grounded = false
   private checkX = 0; private checkZ = 0; private checkTime = 0
   private readonly want = { x: 0, y: 0, z: 0 }
   private readonly moved = { x: 0, y: 0, z: 0 }
@@ -71,7 +72,7 @@ export abstract class Machine {
     this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z
     this.vx = this.vy = this.vz = this.flash = this.detour = this.checkTime = this.time = 0
     this.side = this.rng.next() < 0.5 ? -1 : 1
-    this.alive = true
+    this.alive = true; this.grounded = false
     this.begin(t)
     this.solid(true); this.sync(true)
   }
@@ -143,11 +144,12 @@ export abstract class Machine {
     this.vx += (wx - this.vx) * e; this.vz += (wz - this.vz) * e
     this.vy -= GRAVITY * dt
     const { want, moved } = this
-    want.x = this.vx * dt; want.y = this.vy * dt; want.z = this.vz * dt
+    want.x = this.vx * dt; want.y = this.grounded && this.vy <= 0 ? 0 : this.vy * dt; want.z = this.vz * dt
     const kcc = this.physics.botController
     kcc.computeColliderMovement(this.torso, want, undefined, GROUP.enemyMoves)
     kcc.computedMovement(moved)
-    if (this.vy <= 0 && kcc.computedGrounded()) this.vy = 0
+    this.grounded = this.vy <= 0 && kcc.computedGrounded()
+    if (this.grounded) this.vy = 0
     else if (this.vy > 0 && moved.y < want.y * 0.5) this.vy = 0
     this.x += moved.x; this.y += moved.y; this.z += moved.z
     this.stride += Math.hypot(moved.x, moved.z)
