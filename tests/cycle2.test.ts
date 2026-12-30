@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ROOMS } from '../src/content/rooms'
+import { ROOMS, startAt } from '../src/content/rooms'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
@@ -105,6 +105,16 @@ describe('magnet', () => {
   it('walks to you in every room', () => {
     for (const [room, at] of [[0, [-19, 3, -15]], [1, [3, 3, 3.6]], [2, [15, 3, 0]]] as const) {
       const w = empty(at[0], at[1], at[2], { magnetSpeed: 6 }, { room }), m = w.fight!.magnets[0]!; m.spawn(...ROOMS[room]!.enemySpawns[0]!, w.tuning); expect(run(w, 40, {}, () => m.state === 'hum'), `room ${room}`).toBeLessThan(40)
+    }
+  })
+})
+
+describe('starting further on', () => {
+  it('gives as many random cards as a run would have by then, from cycle 2 on', () => {
+    expect([4, 7, 10, 11, 14, 17, 20].map((n) => startAt(n).cards)).toEqual([0, 0, 0, 9, 12, 15, 18])
+    for (const kit of ['vector', 'deadeye'] as const) for (const seed of [1, 2, 3, 4]) {
+      const w = new World(DEFAULT_TUNING, { seed, kit, fight: true, upgrades: true, ...startAt(20) })
+      expect(w.build.picks).toBe(18); expect(w.room).toBe(4); expect(w.player.hp).toBe(w.tuning.health); expect(w.weapon.ammo).toBe(w.tuning.magazine); w.dispose()
     }
   })
 })

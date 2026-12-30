@@ -120,3 +120,5 @@ export const waveNumber = (wave: number): number => wave - cycleOf(wave)
 export const CYCLES = 2
 /** The room a wave belongs to: every cycle goes through the same three, then to its boss. */
 export const roomOf = (wave: number): number => { const n = (wave - 1) % LAST_WAVE; return n === LAST_WAVE - 1 ? BOSS_ROOM + Math.min(CYCLES - 1, cycleOf(wave)) : Math.floor(n / WAVES_PER_ROOM) }
+/** For a start further on. From cycle 2 it comes with as many cards as a run would have by then: one for every wave, none for a boss. */
+export const startAt = (wave: number): { wave: number; cards: number } => ({ wave, cards: cycleOf(wave) ? wave - 1 - cycleOf(wave) : 0 })

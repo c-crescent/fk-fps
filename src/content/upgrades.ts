@@ -43,7 +43,7 @@ export const UTILITIES = {
   overhealth: { title: 'Overhealth', text: 'Your movement skill grants 15 extra health for 4 seconds.' },
   shield: { title: 'Shield', text: 'A 25-point shield that recharges after 5 seconds without being hit.' },
   timedReload: { title: 'Timed Reload', text: 'Press R again inside the marked zone to finish a reload at once. A miss costs nothing.' },
-  block: { title: 'Block', text: 'Melee sends gunner shots back and stops mortar blasts. Recharges in 4 seconds after a block.' },
+  block: { title: 'Block', text: 'Melee sends shots back and stops mortar blasts. Recharges in 4 seconds after a block.' },
 } as const
 export type UtilityId = keyof typeof UTILITIES
 export const UTILITY = {

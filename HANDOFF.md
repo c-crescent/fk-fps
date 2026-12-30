@@ -18,7 +18,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Not started |
 | Cycle 2 | First playable version, on a branch: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
 
-With cycle 2, all 429 tests and the three browser checks passed.
+With cycle 2, all 430 tests and the three browser checks passed.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
@@ -38,7 +38,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 - "Heavy" is the default rifle sound. The other eight are still in the menu under Settings.
 - Deadeye's numbers are first guesses, set so that damage over time matches the rifle (147 and 149 per second). All of them are in the tuning panel (T).
 
-- Cycle 2 was built from a design the owner has not approved, so every rule and number in it is a first guess. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the menu jumps to any room of it.
+- Cycle 2 was built from a design the owner has not approved, so every rule and number in it is a first guess. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
 - The Adder's body follows the exact path of its head. Its head can only turn so far from its neck and backs out when wedged, or segments would overlap. `tests/adder.test.ts` measures this and prints how long the fight takes.
 
 ## Rules that are easy to break

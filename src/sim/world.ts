@@ -20,7 +20,7 @@ import { Grenade } from './special'
 import { Target } from './targets'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
+export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Random cards already taken, for a start further on. */ cards?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, NEW_ROOM = 3.5, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
@@ -94,6 +94,11 @@ export class World {
     this.rifle = new (kit === 'deadeye' ? Revolver : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual,
       foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
+    if (options.cards) {
+      for (let i = 0; i < options.cards; i++) { const offer = this.build.offer(); this.build.take(offer.find((c) => c.type === 'tree') ?? offer[0]!) }
+      this.build.apply(base, tuning); this.player.hp = tuning.health; this.weapon.ammo = tuning.magazine
+      this.weapon.timed = this.build.has('timedReload'); if (this.build.has('shield')) this.player.shield = UTILITY.shield
+    }
     this.player.moves.learn(this.build.path('movement'))
     this.rifle.configure(this.build, tuning)
     this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,

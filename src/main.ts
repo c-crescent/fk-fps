@@ -1,6 +1,6 @@
 import { GUN_SOUNDS } from './platform/guns'
 import { KINDS, ROLES } from './content/machines'
-import { isBoss, ROOMS, waveNumber } from './content/rooms'
+import { isBoss, ROOMS, waveNumber, startAt } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
@@ -96,7 +96,7 @@ async function start(): Promise<void> {
 
   const begin = (fight: boolean) => {
     fresh = false; wasFire = true
-    newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? { wave: Number($<HTMLSelectElement>('s-room').value) } : {}) }); input.yaw = input.pitch = 0
+    newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? startAt(Number($<HTMLSelectElement>('s-room').value)) : {}) }); input.yaw = input.pitch = 0
   }
   /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
   const play = async (start?: 'fight' | 'range') => {
