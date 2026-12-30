@@ -109,25 +109,25 @@ Notes
 Shared across all classes. Every card is a random trade-off: it raises one stat and lowers a different one. Cards stack.
 The two stats are rolled separately, never as set pairs, and never the same stat twice on one card.
 
-The list of stats and the amounts are proposals, not confirmed.
+Raises are about 50% bigger than lowers, and both stay small so Stats never outshines the other categories.
+The list of stats and the exact amounts are proposals, except weapon damage.
 
 | Stat | When raised | When lowered |
 |---|---|---|
-| Weapon damage | +20% | -10% |
-| Weak point damage | +30% | -15% |
-| Fire rate | +20% | -10% |
-| Magazine size | +35% | -15% |
-| Reload speed | +25% | -12% |
-| Max health | +25 | -12 |
-| Health per kill | +40% | -20% |
-| Run speed | +10% | -5% |
-| Movement skill cooldown | 20% shorter | 10% longer |
-| Special cooldown | 20% shorter | 10% longer |
-| Melee damage and reach | +35% | -15% |
+| Weapon damage | +5% | -3% |
+| Weak point damage | +9% | -6% |
+| Fire rate | +5% | -3% |
+| Magazine size | +9% | -6% |
+| Reload speed | +9% | -6% |
+| Max health | +6 | -4 |
+| Health per kill | +12% | -8% |
+| Run speed | +3% | -2% |
+| Movement skill cooldown | 6% shorter | 4% longer |
+| Special cooldown | 6% shorter | 4% longer |
+| Melee damage and reach | +12% | -8% |
 
 Notes
 - 11 stats give 110 different cards.
-- Reading: a raise is about twice the size of a lower, so any mix is worth taking.
 - Reading: every stat has a floor, and a stat at its floor is no longer picked to be lowered. Max health stops at 50, above the hardest single hit (30).
-- Balancing: the rifle needs 2 body shots for a Scrapper (20 damage against 40 health). Any lower to weapon damage makes it 3, so check that one against every enemy.
+- Balancing: the rifle kills a Scrapper with exactly 2 body shots (20 damage, 40 health), so even -3% makes it 3. Suggested fix: Scrapper health 36, which leaves room for three lowers.
 - Statistics improvements from finished Weapon, Special and Movement Skill trees have no downside. Only this category trades.
