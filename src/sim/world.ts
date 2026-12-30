@@ -101,6 +101,7 @@ export class World {
   private register(t: Target | Machine): void {
     this.byCollider.set(t.torso.handle, { target: t, weak: false })
     this.byCollider.set(t.head.handle, { target: t, weak: true })
+    if ('kind' in t && t.twin) this.byCollider.set(t.twin.handle, { target: t, weak: true })
     if ('kind' in t && t.hull) this.byCollider.set(t.hull.handle, { target: t, weak: false })
   }
 

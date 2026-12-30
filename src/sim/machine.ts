@@ -67,6 +67,8 @@ export abstract class Machine {
   readonly head: RAPIER.Collider
   /** Extra solid part for machines wider than their capsule. */
   hull: RAPIER.Collider | null = null
+  /** Second weak point, for machines with a pair of them. */
+  twin: RAPIER.Collider | null = null
   protected vx = 0; protected vy = 0; protected vz = 0
   /** Direction the path suggests; not normalised. */
   protected goX = 0; protected goZ = 0
@@ -102,7 +104,7 @@ export abstract class Machine {
   get blocks(): boolean { return this.alive && !!this.shape.halfWidth }
   /** Height of the body's centre, where aimed attacks should go. */
   get centerY(): number { return this.y + this.shape.height * 0.58 }
-  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on) }
+  private solid(on: boolean): void { this.torso.setEnabled(on); this.head.setEnabled(on); this.hull?.setEnabled(on); this.twin?.setEnabled(on) }
 
   spawn(x: number, y: number, z: number, t: Tuning): void {
     this.x = this.px = this.checkX = x; this.y = this.py = y + 0.03; this.z = this.pz = this.checkZ = z

@@ -86,7 +86,7 @@ export const DEFAULT_TUNING = {
   shellDamage: 25,
 
   kestrelHealth: 900,
-  kestrelBossHealth: 6000,
+  kestrelBossHealth: 9000,
   kestrelSpeed: 7,
   kestrelRun: 17,
   kestrelRest: 1.4,

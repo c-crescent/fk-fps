@@ -6,11 +6,13 @@ import { GROUP, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
 import type { Rng } from './rng'
 
-/** `y` is its underside. The engine sticks out of the back. */
-const SHAPE: Shape = { radius: 0.72, height: 1.5, headY: 0.75, headRadius: 0.45, headForward: -2, halfWidth: 2.6, halfLength: 1.8 }
+/** Gun pods hang clear of the body under each wing, so one is in view from every side. They are the weak points. */
+export const POD = { side: 1.35, up: 0.32, forward: 0.55, radius: 0.32, half: 0.85 }
+/** `y` is its underside. */
+const SHAPE: Shape = { radius: 0.72, height: 1.5, headY: POD.up, headRadius: POD.radius, headForward: POD.forward, halfWidth: 2.6, halfLength: 1.8 }
 export const WING = { x: 2.6, y: 0.1, z: 0.6, up: 0.9 }
 /** Where the shots leave: barrels under the wings, the laser from the nose. */
-export const BARREL = { side: 1.15, up: 0.45, forward: 1.5 }, NOSE = { up: 0.45, forward: 2 }
+export const BARREL = { side: POD.side, up: POD.up, forward: POD.forward + POD.half + 0.4 }, NOSE = { up: 0.45, forward: 2 }
 /** Flight height of the underside, and how far its middle stays from walls and pillars. */
 const ALTITUDE = 4.9, MARGIN = 3, ROOMY = 2.7
 /** Bombing runs pass over the player, but no closer to a wall than this. */
@@ -28,7 +30,7 @@ export type KestrelState = 'spawn' | 'hover' | 'spin' | 'guns' | 'setup' | 'run'
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
 
-/** Gunship: circles above the player for a clear shot. Its attacks decide when it stops turning, which shows the engine at its back. */
+/** Gunship: circles above the player for a clear shot. Its attacks decide when it stops turning. The guns under its wings are its weak points. */
 export class Kestrel extends Machine {
   readonly kind = 'kestrel'
   state: KestrelState = 'spawn'
@@ -58,6 +60,13 @@ export class Kestrel extends Machine {
     this.hull = physics.addBox(this.body, WING.x, WING.y, WING.z, GROUP.heavy)
     this.hull.setTranslationWrtParent({ x: 0, y: WING.up - SHAPE.height / 2, z: 0 })
     this.hull.setEnabled(false)
+    this.twin = physics.addBall(this.body, POD.radius, 0, GROUP.heavy)
+    for (const [pod, side] of [[this.head, POD.side], [this.twin, -POD.side]] as const) {
+      pod.setShape(physics.capsuleShape(POD.half - POD.radius, POD.radius))
+      pod.setRotationWrtParent({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })
+      pod.setTranslationWrtParent({ x: side, y: POD.up - SHAPE.height / 2, z: POD.forward })
+    }
+    this.twin.setEnabled(false)
   }
 
   get attacking(): boolean { return this.alive && this.state !== 'spawn' && this.state !== 'hover' && this.state !== 'setup' && this.state !== 'surge' }

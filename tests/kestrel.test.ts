@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { BOSS_ROOM, LAST_WAVE, ROOMS } from '../src/content/rooms'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
-import { CHARGE_AT, type Kestrel, type KestrelState } from '../src/sim/kestrel'
+import { CHARGE_AT, POD, type Kestrel, type KestrelState } from '../src/sim/kestrel'
 import type { Machine } from '../src/sim/machine'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
 import { World } from '../src/sim/world'
@@ -49,7 +49,7 @@ describe('Kestrel: flight', () => {
 })
 
 describe('Kestrel: bombing run', () => {
-  it('flies straight past you, locks its heading and shows you its engine for over a second', () => {
+  it('flies straight past you, locks its heading and flies on with its back to you for over a second', () => {
     for (const [x, z] of HIDING) {
       const { w, k } = duel(x, z); until(w, k, 'run'); const yaw = k.yaw; let close = 99, back = 0
       run(w, 5, {}, () => {
@@ -127,10 +127,22 @@ describe('Kestrel: supercharged', () => {
 })
 
 describe('Kestrel: being hit', () => {
-  it('the engine sticks out at the back only, and turns with it', () => {
-    const { w, k } = duel(0, 0); until(w, k, 'hover'); run(w, 1.5)
-    const ray = (from: number) => { const s = Math.sin(k.yaw) * from, c = Math.cos(k.yaw) * from, hit = w.physics.castPast(k.x + s * 6, k.y + 0.75, k.z + c * 6, -s, 0, -c, 12); return hit?.collider.handle }
-    expect(ray(-1)).toBe(k.head.handle); expect(ray(1)).toBe(k.torso.handle); const wing = w.physics.castPast(k.x + Math.cos(k.yaw) * 2, 0.5, k.z - Math.sin(k.yaw) * 2, 0, 1, 0, 8); expect(wing?.collider.handle).toBe(k.hull!.handle)
+  it('a gun pod can be hit at any time from wherever you stand', () => {
+    const { w, k } = duel(0, 0); until(w, k, 'hover'); let open = 0, all = 0; const byState = new Map<string, [number, number]>()
+    run(w, 60, { right: 1 }, (c) => {
+      c.yaw += 0.002; if (w.tick % 10) return
+      const p = w.player, eye = p.y + 1.6; if (!w.physics.sees(p.x, eye, p.z, k.x, k.y + 0.3, k.z)) return
+      const hit = [1, -1].some((side) => [-0.6, 0, 0.6].some((f) => { const s = Math.sin(k.yaw), co = Math.cos(k.yaw), dx = k.x + co * side * POD.side + s * (POD.forward + f) - p.x, dy = k.y + POD.up - eye, dz = k.z - s * side * POD.side + co * (POD.forward + f) - p.z, l = Math.hypot(dx, dy, dz)
+        const c1 = w.physics.castPast(p.x, eye, p.z, dx / l, dy / l, dz / l, 60)?.collider.handle; return c1 === k.head.handle || c1 === k.twin!.handle }))
+      all++; if (hit) open++; const b = byState.get(k.state) ?? [0, 0]; b[0] += hit ? 1 : 0; b[1]++; byState.set(k.state, b)
+    })
+    process.stdout.write(`a pod in view ${(100 * open / all).toFixed(1)}% of the time: ${[...byState].map(([n, [a, b]]) => `${n} ${Math.round(100 * a / b)}%`).join(', ')}\n`); expect(open / all).toBeGreaterThan(0.98)
+  })
+  it('both pods count as weak, the body does not', () => {
+    for (const [side, weak] of [[POD.side, 1], [-POD.side, 1], [0, 0]] as const) {
+      const { w, k } = duel(0, 0); until(w, k, 'hover'); k.step = () => {}; const p = w.player, x = k.x + Math.cos(k.yaw) * side, z = k.z - Math.sin(k.yaw) * side, d = Math.hypot(x - p.x, z - p.z)
+      w.tuning.spread = 0; run(w, 0.05, { yaw: Math.atan2(p.x - x, p.z - z), pitch: Math.atan2(k.y + (side ? POD.up : 0.6) - p.y - 1.62, d), fire: true }); expect(w.stats.hits).toBeGreaterThan(0); expect(w.stats.weakHits > 0 ? 1 : 0, `side ${side}`).toBe(weak)
+    }
   })
   it('cannot be pushed, and grenades, marks and slowing work on it', () => { const { w, k } = duel(0, 0); until(w, k, 'hover'); (k as Machine).shove(50, 0, 1); const x = k.x; run(w, 0.1); expect(Math.abs(k.x - x)).toBeLessThan(1.2); k.slowFor = k.frostFor = k.markFor = 5; const hp = k.hp; k.damage(10); expect(hp - k.hp).toBeGreaterThan(10); run(w, 6); expect(k.alive).toBe(true) })
 })
@@ -149,11 +161,11 @@ describe('the boss fight', () => {
   it('replays identically', () => { const go = () => { const w = boss(); let i = 0; run(w, 30, {}, (c) => { c.yaw = i++ / 200; c.forward = 1; c.fire = i % 3 === 0 }); return w.hash() }; expect(go()).toBe(go()) })
   it('a simple player who strafes and shoots can win: how long does it take?', () => {
     const out: string[] = []
-    for (const [name, aim] of [['every shot on the body', 0.0], ['a third misses', 0.33]] as const) {
+    for (const [name, aim, gun] of [['body only', 0, 0], ['always a gun', 0, 1], ['a gun, a third misses', 0.33, 1], ['a gun, two thirds miss', 0.66, 1]] as const) {
       const w = boss({}, 8), k = w.fight!.kestrels[0]!; let i = 0
-      const t = run(w, 200, {}, (c) => { i++; const dx = k.x - w.player.x, dy = k.y + 0.75 - w.player.y - 1.6, dz = k.z - w.player.z, off = i % 90 < 90 * aim ? 0.5 : 0
+      const t = run(w, 200, {}, (c) => { i++; const near = Math.cos(k.yaw) * (w.player.x - k.x) - Math.sin(k.yaw) * (w.player.z - k.z) > 0 ? POD.side : -POD.side, dx = k.x + gun * (Math.cos(k.yaw) * near + Math.sin(k.yaw) * POD.forward) - w.player.x, dy = k.y + (gun ? POD.up : 0.75) - w.player.y - 1.62, dz = k.z + gun * (Math.cos(k.yaw) * POD.forward - Math.sin(k.yaw) * near) - w.player.z, off = i % 90 < 90 * aim ? 0.5 : 0
         c.yaw = Math.atan2(-dx, -dz) + off; c.pitch = Math.atan2(dy, Math.hypot(dx, dz)); c.fire = k.alive; c.right = Math.sin(i / 260) > 0 ? 1 : -1; c.forward = Math.hypot(dx, dz) > 12 ? 1 : 0; c.reload = w.weapon.ammo === 0; return w.wonFor >= 0 })
-      out.push(`${name}: ${t.toFixed(0)} s, ${lost(w).toFixed(0)} damage taken, ${w.stats.weakHits} engine hits`); expect(t).toBeLessThan(200)
+      out.push(`${name}: ${t.toFixed(0)} s, ${lost(w).toFixed(0)} damage taken, ${w.stats.weakHits} weak hits`); expect(t).toBeLessThan(200)
     }
     process.stdout.write(`boss without upgrades. ${out.join('; ')}\n`)
   }, 60000)

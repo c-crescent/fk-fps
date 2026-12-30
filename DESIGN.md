@@ -68,7 +68,7 @@ Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2
 ### Kestrel (cycle 1)
 A gunship, and the first enemy that flies. Numbers are in the Kestrel group of the tuning panel.
 
-| Attack | Warning | Answer | Its back |
+| Attack | Warning | Answer | Movement |
 |---|---|---|---|
 | **Guns**: 10 shots in 1.2 s, 8 damage each | Barrels glow for 0.6 s | Keep strafing, or a pillar | Turns slowly while firing, so passing underneath gets you behind it |
 | **Cluster bomb**: 25 damage, then five pieces of 12 | A bomb under its belly, then marked circles: one big one, then five small ones around it | Leave the big circle | Locks its heading, flies past, and shows its back for 1.5 s before turning round |
@@ -76,8 +76,8 @@ A gunship, and the first enemy that flies. Numbers are in the Kestrel group of t
 
 - Order: guns, guns, bomb. Hiding from its guns for more than 1.2 s brings the bomb.
 - **Supercharged** at 30% health: laser, guns, laser, bomb, with half the rest in between. Only in the boss fight, never as a normal enemy. Guns and lasers take turns.
-- Weak point: the engine at the back. Always vulnerable, like every machine.
-- 6000 health as a boss. Three Scrappers join about every 8 s once the last ones are gone: they are the melee half of the foundation and the player's way to get health back. They fall with the boss.
+- Weak points: the two gun pods under its wings, where the shots come from. At least one is in view from everywhere, in every phase.
+- 9000 health as a boss. Three Scrappers join about every 8 s once the last ones are gone: they are the melee half of the foundation and the player's way to get health back. They fall with the boss.
 - Arena: 44 x 44 m, flat, six pillars from floor to roof, no hazards.
 - As a normal enemy (from cycle 2, not scheduled yet): 900 health, guns and cluster bomb only, 8 threat points, one at a time.
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { BARREL, LASER, NOSE, WING, type Kestrel } from '../sim/kestrel'
+import { LASER, NOSE, POD, WING, type Kestrel } from '../sim/kestrel'
 import { SHOT_COLOR } from './gunners'
 import { box, CrowdView, flat, HEAD, HOT, lerp, WHITE } from './rig'
 
@@ -8,7 +8,7 @@ export const KESTREL_COLOR = 0x1b6f86
 const BODY = new THREE.Color(KESTREL_COLOR), TRIM = new THREE.Color(0xe9a23b), LIVE = new THREE.Color(1.2, 4, 5), STEEL = new THREE.Color(0x4a5257)
 const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.index ? g.toNonIndexed() : g
 
-/** A raptor of a gunship: hooked nose, swept wings with a lift fan in each, guns under the wings and a pale engine at the back. */
+/** A raptor of a gunship: hooked nose, swept wings with a lift fan in each, and a big pale gun pod under each: the weak points. */
 export class KestrelView extends CrowdView {
   private readonly hull = new THREE.Object3D()
   private readonly fans: THREE.Object3D[] = []
@@ -17,7 +17,7 @@ export class KestrelView extends CrowdView {
   private readonly trim: THREE.InstancedMesh
   private readonly guns: THREE.InstancedMesh
   private readonly lens: THREE.InstancedMesh
-  private readonly engine: THREE.InstancedMesh
+  private readonly pods: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   /** Thin line while it aims, thick beam when it fires. Not part of the figure. */
   readonly laser = new THREE.Group()
@@ -54,16 +54,19 @@ export class KestrelView extends CrowdView {
     ])!, new THREE.MeshBasicMaterial(), this.hull)
     // Fan housings and gun mounts
     this.add(mergeGeometries([-1, 1].flatMap((s) => [
-      new THREE.TorusGeometry(0.56, 0.1, 6, 16).rotateX(Math.PI / 2).translate(s * 1.5, up, -0.05), box(0.3, 0.3, 0.9, s * BARREL.side, BARREL.up + 0.12, 0.35), box(0.12, 0.35, 0.3, s * BARREL.side, BARREL.up + 0.35, 0.2),
+      new THREE.TorusGeometry(0.56, 0.1, 6, 16).rotateX(Math.PI / 2).translate(s * 1.5, up, -0.05), box(0.12, 0.4, 0.5, s * POD.side, up - 0.22, 0.45),
+      // Black muzzle plate and two bands, so the pods read as guns
+      new THREE.CylinderGeometry(0.25, 0.25, 0.08, 10).rotateX(Math.PI / 2).translate(s * POD.side, POD.up, POD.forward + POD.half), ...[-0.35, 0.3].map((z) => new THREE.CylinderGeometry(POD.radius + 0.02, POD.radius + 0.02, 0.09, 12).rotateX(Math.PI / 2).translate(s * POD.side, POD.up, POD.forward + z)),
     ].map(plain)))!, flat(0x2b3034), this.hull)
     for (const s of [-1, 1]) {
       const fan = new THREE.Object3D(); fan.position.set(s * 1.5, up - 0.1, -0.05); this.hull.add(fan); this.fans.push(fan)
       this.add(mergeGeometries([box(1.05, 0.03, 0.14), box(0.14, 0.03, 1.05)])!, flat(0x9aa3a8), fan)
     }
-    this.guns = this.add(mergeGeometries([-1, 1].flatMap((s) => [-0.08, 0.08].map((o) => new THREE.CylinderGeometry(0.055, 0.055, 1, 6).rotateX(Math.PI / 2).translate(s * BARREL.side + o, BARREL.up, BARREL.forward - 0.45))))!, new THREE.MeshBasicMaterial(), this.hull)
+    this.guns = this.add(mergeGeometries([-1, 1].flatMap((s) => [[-0.1, -0.08], [0.1, -0.08], [0, 0.1]].map(([x, y]) => new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6).rotateX(Math.PI / 2).translate(s * POD.side + x!, POD.up + y!, POD.forward + POD.half + 0.2))))!, new THREE.MeshBasicMaterial(), this.hull)
     this.lens = this.add(new THREE.IcosahedronGeometry(0.17, 1).translate(0, NOSE.up, NOSE.forward - 0.2), new THREE.MeshBasicMaterial(), this.hull)
-    // The weak point: exactly where its hitbox is
-    this.engine = this.add(new THREE.IcosahedronGeometry(0.45, 1).translate(0, mid, -2), new THREE.MeshLambertMaterial({ flatShading: true, emissive: 0x9a8f74 }), this.hull)   // glows a little: you mostly see it from below, in shade
+    // The weak points: exactly where their hitboxes are. They glow a little, since you see them from below, in shade
+    this.pods = this.add(mergeGeometries([-1, 1].map((s) => new THREE.CapsuleGeometry(POD.radius, 2 * (POD.half - POD.radius), 4, 12).rotateX(Math.PI / 2).translate(s * POD.side, POD.up, POD.forward)))!, new THREE.MeshLambertMaterial({ flatShading: true, emissive: 0x9a8f74 }), this.hull)
+    this.add(new THREE.ConeGeometry(0.42, 0.5, 10).rotateX(Math.PI / 2).translate(0, mid, -1.85), new THREE.MeshBasicMaterial({ color: 0x7d3b1e }), this.hull)
     this.add(new THREE.TorusGeometry(0.5, 0.09, 6, 14).translate(0, mid, -1.78), flat(0x2b3034), this.hull)
     this.hull.add(this.bomb)
     this.add(mergeGeometries([new THREE.CylinderGeometry(0.24, 0.24, 0.7, 8).rotateX(Math.PI / 2), new THREE.SphereGeometry(0.24, 8, 6).translate(0, 0, 0.35)])!, new THREE.MeshBasicMaterial({ color: SHOT_COLOR }), this.bomb)
@@ -104,7 +107,7 @@ export class KestrelView extends CrowdView {
       this.trim.setColorAt(n, this.color.copy(TRIM).lerp(LIVE, live))
       this.guns.setColorAt(n, this.color.copy(STEEL).lerp(HOT, state === 'spin' ? 0.25 + 0.75 * k : firing ? 1 : 0))
       this.lens.setColorAt(n, this.color.copy(STEEL).lerp(HOT, state === 'track' || state === 'lock' || state === 'beam' ? 1 : 0))
-      this.engine.setColorAt(n, this.color.copy(HEAD).lerp(WHITE, m.flash * 0.5))
+      this.pods.setColorAt(n, this.color.copy(HEAD).lerp(HOT, state === 'spin' ? 0.8 * k : firing ? 0.8 : 0))
       n++
       if (state === 'track' || state === 'lock' || state === 'beam') this.showLaser(m)
     }
