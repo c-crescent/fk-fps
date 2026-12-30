@@ -16,7 +16,7 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 
 ## A run
 1. Pick a kit.
-2. Clear 6-8 rooms, choosing 1 of 3 upgrades after each.
+2. Clear 3 rooms of 3 waves, choosing 1 of 3 upgrades after each wave. A room is one arena with its own layout; a wave is one fight, from the first spawn to the last kill.
 3. Beat the boss, which wins the run.
 4. Stop, or loop with the same build through harder rooms until death.
 
@@ -57,7 +57,7 @@ Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2
 | 1. Feel | Room, movement, rifle, tuning panel, stress test | Moving and shooting is fun by itself |
 | 2. Combat | Health and melee, Scrappers; then Gunners; Stomper; Ram and Mortar | One room is worth replaying |
 | 3. Run loop | Room order, kits, upgrades, death and restart | You want one more run |
-| 4. Content | 6-8 rooms, all kits, more upgrades, boss | A full run works start to finish |
+| 4. Content | All 3 rooms finished, all kits, more upgrades, boss | A full run works start to finish |
 | 5. Polish and ship | Art, sound, music, menus, saves, desktop package | Stable on Windows, Mac and Linux |
 
 Frame rate targets: 144 fps on a laptop RTX 4070-class GPU, 60 fps on an M2 MacBook Air.

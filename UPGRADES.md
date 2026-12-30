@@ -3,6 +3,7 @@
 Notes for stage 3. Nothing here is built yet. Items marked "Reading" are interpretations, not decisions; items under "Open" need an answer.
 
 ## Offers
+- A run is 3 rooms of 3 waves, then a boss, so there are 9 upgrade choices before the boss.
 - After each wave, 3 of the 5 categories are offered: Weapon, Special, Movement Skill, Utility, Stats.
 - No category goes 3 waves without being offered.
 
