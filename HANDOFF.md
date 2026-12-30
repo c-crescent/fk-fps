@@ -18,7 +18,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Built on a branch, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
 | Cycle 2 | Not designed: needs 3 new machines and a boss |
 
-With the Reaver and the Dodge Roll tree together, all 475 tests and the three browser checks passed.
+With the Reaver and the Dodge Roll tree together, all 483 tests and the three browser checks passed.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
@@ -28,6 +28,8 @@ The owner's review of Reaver, whose design, numbers and names are all proposals.
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
 ## Latest decisions
+- 36 simulated Deadeye runs and three in the browser, with mixed builds, found no fault in the new tree. Free Reload is the strongest branch by far (waves about 20% faster, about half the damage taken); the owner has not decided whether that is too much.
+- Machines used to stop right above a player who stood beside a ramp or under a bridge. The paths no longer lead down through a floor; `tests/rooms.test.ts` checks the places where it happened.
 - The Dodge Roll tree's readings and numbers are in UPGRADES.md and not confirmed by the owner. The main ones: a stun or a launch breaks off attacks that are still warnings, a stunned machine is immune for 3 s afterwards, and the Kestrel cannot be stunned.
 - Every gun loses damage over distance now, Vector's rifle too. The Dual Wield tree's rules, numbers and readings are in UPGRADES.md; `tests/dual.test.ts` prints how strong each path is.
 - The Revolver tree's numbers are first guesses. A test prints the sustained damage of every path next to the plain revolver.

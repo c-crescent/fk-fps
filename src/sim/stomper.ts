@@ -65,8 +65,8 @@ export class Stomper extends Machine {
           break
         }
         if (this.shouldThink(ctx.tick)) this.followPath(ctx.bigNav, p)
-        // Close enough: hold the ground instead of walking over the player
-        if (dist < 4.5 && Math.abs(dy) < 1) break
+        // Close enough: hold the ground instead of walking over the player, but only where it can also slam
+        if (dist < 4.5 && dy > -0.6 && dy < 1) break
         const l = Math.hypot(this.goX, this.goZ) || 1
         wx = (this.goX / l) * t.stomperSpeed; wz = (this.goZ / l) * t.stomperSpeed
         break

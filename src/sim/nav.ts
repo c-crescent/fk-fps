@@ -1,4 +1,4 @@
-import type { Box } from '../content/range'
+import type { Box, Pit } from '../content/range'
 
 const CELL = 1, STEP = 0.45, CLIMB = 0.47, EDGE = 0.3, DROP = 5.5
 const STRAIGHT = 5, DIAGONAL = 7, RING = 8
@@ -19,7 +19,7 @@ export class Nav {
   private readonly inFrom: Int32Array; private readonly inNode: Int32Array; private readonly inCost: Uint8Array
   private readonly ring: number[][] = Array.from({ length: RING }, () => [])
 
-  constructor(boxes: readonly Box[], bounds: { x: number; z: number }, radius = 0.4, clearance = 1.3) {
+  constructor(boxes: readonly Box[], bounds: { x: number; z: number }, radius = 0.4, clearance = 2.4, pits: readonly Pit[] = [], berth = 0) {
     const solid = boxes.filter((b) => b.only !== 'visible')
     this.minX = -bounds.x; this.minZ = -bounds.z
     this.w = Math.round((bounds.x * 2) / CELL); this.h = Math.round((bounds.z * 2) / CELL)
@@ -30,6 +30,8 @@ export class Nav {
       const x = this.minX + ((c % this.w) + 0.5) * CELL, z = this.minZ + (Math.floor(c / this.w) + 0.5) * CELL
       const tops = solid.filter((b) => covers(b, x, z, 0)).map((b) => topAt(b, z)).sort((a, b) => a - b)
       let last = -99
+      // Big machines keep this far from a pit, so their way must too
+      if (pits.some((p) => Math.abs(x - p.x) < p.w / 2 + berth && Math.abs(z - p.z) < p.d / 2 + berth)) continue
       for (const y of tops) {
         if (y - last < 0.05) continue
         const blocked = solid.some((b) => {
@@ -60,6 +62,8 @@ export class Nav {
           for (let m = this.first[o]!; m < this.first[o + 1]!; m++) {
             const rise = this.y[n]! - this.y[m]!
             if (rise > CLIMB || rise < -DROP) continue
+            // Down from a bridge or a ramp only over its edge, never through it to the floor below
+            if (rise < -CLIMB && this.hasFloor(c, this.y[m]!)) continue
             // No cutting corners, and only walk off ledges straight on
             if (diagonal && (rise < -CLIMB || !this.hasFloor(c + dx, this.y[n]!) || !this.hasFloor(c + dz * this.w, this.y[n]!))) continue
             node.push(m); cost.push((diagonal ? DIAGONAL : STRAIGHT) + (rise < -CLIMB ? 2 : 0))
@@ -127,8 +131,8 @@ export class Nav {
     return reached
   }
 
-  /** True if walking in a straight line stays on connected floor. */
-  clear(ax: number, ay: number, az: number, bx: number, bz: number): boolean {
+  /** True if walking in a straight line stays on connected floor, and ends at height `by` when given: not on a bridge above the place. */
+  clear(ax: number, ay: number, az: number, bx: number, bz: number, by?: number): boolean {
     const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 0.5)
     let y = ay
     for (let i = 1; i <= n; i++) {
@@ -139,7 +143,7 @@ export class Nav {
       for (let k = this.first[c]!; k < this.first[c + 1]!; k++) if (Math.abs(this.y[k]! - y) <= CLIMB) { y = this.y[k]!; found = true; break }
       if (!found) return false
     }
-    return true
+    return by === undefined || Math.abs(y - by) <= CLIMB
   }
 }
 

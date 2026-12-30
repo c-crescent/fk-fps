@@ -170,7 +170,7 @@ export const ROLL = {
   // A machine that was stunned cannot be stunned again for `flashRest`, so nothing can be held still for good
   flashReach: 6, flashSmall: 1.5, flashBig: 0.8, flashRest: 3,
   shoveReach: 2.4, guard: 0.5, guardTime: 1.5,
-  slamSpeed: 32, slamRadius: 4, slamDamage: 40, slamPerMetre: 20, slamMost: 5,
+  slamSpeed: 32, slamRadius: 4, slamDamage: 60, slamPerMetre: 20, slamMost: 5,
   launchUp: 13, slow: 0.5, slowTime: 3, reboundTime: 1,
 }
 /** Damage values are multiples of the revolver's damage; spreads and angles are in degrees. */

@@ -206,7 +206,7 @@ export abstract class Machine {
     // Look a little further ahead when the way is straight, which rounds off the grid's corners
     for (let i = 0; i < 3; i++) {
       const further = nav.next[to]!
-      if (further < 0 || !nav.clear(this.x, this.y, this.z, nav.x[further]!, nav.z[further]!)) break
+      if (further < 0 || !nav.clear(this.x, this.y, this.z, nav.x[further]!, nav.z[further]!, nav.y[further]!)) break
       to = further
     }
     this.goX = nav.x[to]! - this.x; this.goZ = nav.z[to]! - this.z

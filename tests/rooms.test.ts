@@ -51,6 +51,13 @@ describe.each([0, 1, 2, 3])('room %i', (room) => {
   }, 60000)
 })
 
+describe('standing right below a machine', () => {
+  it.each([[0, 'gunners', -16.7, -0.9, -16.7, 2.5, -0.5], [0, 'gunners', 16.9, -3.9, 16.6, 2.3, -3.6], [2, 'scrappers', 20, -14.3, 19.7, 2.4, -14.6], [2, 'scrappers', -0.9, -5.2, -0.1, 3, -5.3], [2, 'stompers', 1.4, 5, 1.4, 3, 5.5], [2, 'rams', 3.4, -5, 3.7, 3, -5.6], [2, 'stompers', -18.7, 14.9, -20.3, 0.9, 18.7], [1, 'gunners', -9.1, 1.5, 3.1, 0, 5.4]] as const)('is no hiding place: room index %i, %s', (room, kind, x, z, mx, my, mz) => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 3, fight: true, room }), f = w.fight!, m = f[kind][0]!; f.nextIn(1e9); w.player.teleport(x, 0.05, z); m.spawn(mx, my, mz, w.tuning)
+    run(w, 15); expect(m.y).toBeLessThan(0.5); expect(Math.hypot(m.x - mx, m.z - mz)).toBeGreaterThan(0.8)
+  })
+})
+
 describe('late waves in the new rooms', () => {
   it.each([[1, 4], [1, 6], [2, 7], [2, 9]])('room index %i, wave %i: every kind takes part and nobody leaves', (room, wave) => {
     const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: wave, fight: true, room, wave }), f = w.fight!, acted = new Set<string>(); let i = 0, bad = 0
