@@ -58,6 +58,8 @@ export class Physics {
     return this.world.createCollider(RAPIER.ColliderDesc.cuboid(x, y, z).setCollisionGroups(group), body)
   }
 
+  capsuleShape(halfHeight: number, radius: number): RAPIER.Shape { return new RAPIER.Capsule(halfHeight, radius) }
+
   castRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number,
     ignore: RAPIER.Collider): RAPIER.RayColliderIntersection | null {
     const { origin: o, dir: d } = this.ray

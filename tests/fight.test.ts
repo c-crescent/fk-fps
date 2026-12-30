@@ -3,6 +3,7 @@ import { arrivalOrder, hasFoundation, waveGroup } from '../src/content/machines'
 import { RANGE } from '../src/content/range'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { newCommand, type Command } from '../src/sim/command'
+import { CANNON } from '../src/sim/mortar'
 import { Nav } from '../src/sim/nav'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
 import { tilted } from '../src/sim/stomper'
@@ -422,11 +423,12 @@ describe('mortar', () => {
     run(chased.w, 5, { forward: 1 }, (c) => { const p = chased.w.player; c.yaw = Math.atan2(p.x - chased.m.x, p.z - chased.m.z); if (Math.hypot(p.x - chased.m.x, p.z - chased.m.z) < 3) near++ })
     expect(near).toBeGreaterThan(200); expect(count(chased.w, 'lob')).toBe(0)
   })
-  it('has its ammo drum on top, open from every side', () => {
-    for (const a of [0, 1.6, 3.14, 4.7]) {
+  it('has its cannon as the weak point, from base to muzzle and from every side', () => {
+    for (const a of [0, 1.6, 3.14, 4.7]) for (const t of [-0.3, 0, 0.6]) {
       const { w, m } = gun(0, 0, 14, 0, 0, 20, { mortarSpeed: 0.001, mortarWindup: 99 }); run(w, 0.8); m.yaw = m.pyaw = a; run(w, 1 / STEP_HZ); m.yaw = a
-      const hp = m.hp, dx = 0 - w.player.x, hz = m.z - Math.cos(a) * 0.3, hx = m.x - Math.sin(a) * 0.3, gap = Math.hypot(hx - w.player.x, hz - w.player.z); void dx
-      run(w, 1 / STEP_HZ, { fire: true, yaw: Math.atan2(w.player.x - hx, w.player.z - hz), pitch: Math.atan2(2.1 - 1.62, gap) }); expect(hp - m.hp, `from ${a}`).toBe(50)
+      const f = CANNON.z + Math.sin(CANNON.tilt) * t, up = CANNON.y + Math.cos(CANNON.tilt) * t, hx = m.x + Math.sin(a) * f, hz = m.z + Math.cos(a) * f
+      const hp = m.hp, gap = Math.hypot(hx - w.player.x, hz - w.player.z)
+      run(w, 1 / STEP_HZ, { fire: true, yaw: Math.atan2(w.player.x - hx, w.player.z - hz), pitch: Math.atan2(up - 1.62, gap) }); expect(hp - m.hp, `from ${a} at ${t}`).toBe(50)
     }
   })
 })

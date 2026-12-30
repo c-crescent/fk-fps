@@ -5,17 +5,19 @@ import { GROUP, type Physics } from './physics'
 import type { Player } from './player'
 import type { Rng } from './rng'
 
-const SHAPE: Shape = { radius: 0.9, height: 1.9, headY: 2.1, headRadius: 0.42, headForward: -0.3, halfWidth: 1.05, halfLength: 1.05 }
+const SHAPE: Shape = { radius: 0.85, height: 1.75, headY: 2.05, headRadius: 0.4, headForward: 0.1, halfWidth: 1.05, halfLength: 1.05 }
+/** The cannon that serves as its head: always tilted this far from straight up, in radians. */
+export const CANNON = { y: SHAPE.headY, z: SHAPE.headForward!, tilt: 0.45, half: 0.7 }
 const HULL = { y: 1.05, h: 0.6 }
 /** Closer than this it cannot aim. Farther than FAR it comes nearer. */
 export const NEAR = 7
 const FAR = 24
 /** How far ahead of a running player each shell of a salvo aims: where you are, then more and more where you are going. */
 const LEADS = [0, 0.4, 0.75]
-const MUZZLE = { up: 2.2, forward: 0.55, side: -0.78 }
+const MUZZLE = { up: CANNON.y + Math.cos(CANNON.tilt) * CANNON.half, forward: CANNON.z + Math.sin(CANNON.tilt) * CANNON.half }
 export type MortarState = 'spawn' | 'walk' | 'load' | 'fire'
 
-/** Squat artillery: keeps its distance and lobs shells over cover onto marked floor. Its ammo drum sits on top. */
+/** Squat artillery: keeps its distance and lobs shells over cover onto marked floor. Its head is a cannon aimed at the sky. */
 export class Mortar extends Machine {
   readonly kind = 'mortar'
   state: MortarState = 'spawn'
@@ -30,6 +32,9 @@ export class Mortar extends Machine {
     this.hull = physics.addBox(this.body, SHAPE.halfWidth!, HULL.h, SHAPE.halfLength!, GROUP.heavy)
     this.hull.setTranslationWrtParent({ x: 0, y: HULL.y - SHAPE.height / 2, z: 0 })
     this.hull.setEnabled(false)
+    // The whole cannon is the weak point, not just a ball in the middle of it
+    this.head.setShape(physics.capsuleShape(CANNON.half - SHAPE.headRadius, SHAPE.headRadius))
+    this.head.setRotationWrtParent({ x: Math.sin(CANNON.tilt / 2), y: 0, z: 0, w: Math.cos(CANNON.tilt / 2) })
   }
 
   get attacking(): boolean { return this.alive && (this.state === 'load' || this.state === 'fire') }
@@ -68,7 +73,7 @@ export class Mortar extends Machine {
       case 'fire':
         if (this.time >= this.shots * t.mortarGap) {
           const s = Math.sin(this.yaw), c = Math.cos(this.yaw)
-          const x = this.x + s * MUZZLE.forward + c * MUZZLE.side, y = this.y + MUZZLE.up, z = this.z + c * MUZZLE.forward - s * MUZZLE.side
+          const x = this.x + s * MUZZLE.forward, y = this.y + MUZZLE.up, z = this.z + c * MUZZLE.forward
           ctx.lob(x, y, z, LEADS[this.shots % LEADS.length]!)
           events.push('lob', x, y, z)
           this.kick = 1
