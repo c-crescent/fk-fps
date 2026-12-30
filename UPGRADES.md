@@ -63,7 +63,7 @@ Notes
 - Steady Hand: a bullet every 0.065 s, each climbing exactly 1.5°. The aim only sinks back once the fan is over.
 - Golden Bullet: 3.5 times the damage. Silver: 2.5 times, and the ammo counter turns white when it is next. The gold one is never announced.
 - Golden Weak Point: twice as much again. Chain: 75% of the golden damage, up to 16 m.
-- Reading: with two guns, each has its own Golden Bullet, and the silver one follows from the same gun. Fanning fires both cylinders.
+- With two guns, each has a Golden Bullet in the same place, so they come one right after the other. A reload loads both guns and picks a new place, again the same for both. The silver ones follow the same way. Fanning fires both cylinders.
 - Right click: Sniper zooms, Fanning fans. Golden Bullet leaves it free.
 - Steady hand kicks the aim straight up, and the player pulls the mouse straight down to hold it on target.
 - Every reload places a new Golden Bullet, also an early one. The Revolver's reload has to be slow enough that reloading right after gold is not worth it.

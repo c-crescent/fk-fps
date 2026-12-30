@@ -42,7 +42,7 @@ export class Weapon {
   busy = false
   /** Golden Bullet: one in every cylinder; with Silver Bullet never the last, and the one after it is silver. */
   private golden = false; private silver = false
-  /** Special bullets, by how many rounds are left when their turn comes. With two guns, each has its own. */
+  /** Special bullets, by how many rounds are left when their turn comes. With two guns, each has one in the same place. */
   private readonly chambers = new Map<number, Bullet>()
   /** What the last shot fired was. */
   bullet: Bullet = 'plain'
@@ -71,15 +71,12 @@ export class Weapon {
     this.golden = golden; this.silver = silver
     this.deal(Math.ceil(this.ammo / this.guns))
   }
-  /** Hides a golden bullet somewhere in each cylinder of `each` rounds. */
+  /** Hides a golden bullet somewhere in the cylinder of `each` rounds; a second gun gets it in the same place. */
   private deal(each: number): void {
     this.chambers.clear()
     if (!this.golden || each < 1) return
-    const last = Math.min(this.silver ? 2 : 1, each)
-    for (let gun = 0; gun < this.guns; gun++) {
-      const left = last + Math.floor(this.rng.next() * (each - last + 1))
-      this.chambers.set(this.guns * (left - 1) + 1 + gun, 'gold')
-    }
+    const last = Math.min(this.silver ? 2 : 1, each), left = last + Math.floor(this.rng.next() * (each - last + 1))
+    for (let gun = 0; gun < this.guns; gun++) this.chambers.set(this.guns * (left - 1) + 1 + gun, 'gold')
   }
   /** The next bullet, as far as the player may know: silver is announced, gold is a secret. */
   get known(): Bullet { return this.chambers.get(this.ammo) === 'silver' ? 'silver' : 'plain' }

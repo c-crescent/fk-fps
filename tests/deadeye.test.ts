@@ -137,11 +137,14 @@ describe('Golden Bullet', () => {
     const rows = cylinders(['golden', 'goldSilver'], 50), places = new Set<number>(); for (const r of rows) { const g = r.indexOf(REVOLVER.gold); places.add(g); expect(r[g + 1]).toBe(REVOLVER.silver); expect(r.filter((d) => d === 1).length).toBe(4) }
     expect([...places].sort()).toEqual([0, 1, 2, 3, 4])
   })
-  it('two guns hold one golden bullet each, and silver follows from the same gun', () => {
+  it('two guns hold a golden bullet in the same place, also after a reload, and silver follows', () => {
     for (let seed = 1; seed < 25; seed++) {
-      const w = arena(['golden', 'goldSilver'], {}, seed); run(w, DT, { special: true }); const all: { kind: string; left: boolean }[] = []
-      for (let i = 0; i < 3 / DT && all.length < 12; i++) { const n = w.stats.shots; run(w, DT, { fire: true }); if (w.stats.shots > n) all.push({ kind: w.weapon.bullet, left: w.weapon.second }) }
-      for (const left of [true, false]) { const one = all.filter((s) => s.left === left).map((s) => s.kind); expect(one.length).toBe(6); expect(one.filter((k) => k === 'gold').length).toBe(1); expect(one.indexOf('silver')).toBe(one.indexOf('gold') + 1) }
+      const w = arena(['golden', 'goldSilver'], {}, seed); run(w, DT, { special: true }); const all: { kind: string; left: boolean }[] = [], places = new Set<string>()
+      for (let i = 0; i < 4.9 / DT && all.length < 18; i++) { const n = w.stats.shots; run(w, DT, { fire: true }); if (w.stats.shots > n) all.push({ kind: w.weapon.bullet, left: w.weapon.second }) }
+      expect(all.length).toBeGreaterThan(12)
+      for (const left of [true, false]) { const one = all.slice(0, 12).filter((s) => s.left === left).map((s) => s.kind); expect(one.length).toBe(6); expect(one.filter((k) => k === 'gold').length).toBe(1); expect(one.indexOf('silver')).toBe(one.indexOf('gold') + 1); places.add(one.join()) }
+      expect(places.size).toBe(1)
+      const next = all.slice(12); for (let i = 0; i + 1 < next.length; i += 2) expect(next[i]!.kind).toBe(next[i + 1]!.kind)
     }
   })
   it('only silver is announced', () => {
