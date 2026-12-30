@@ -64,7 +64,7 @@ async function start(): Promise<void> {
     const kit = KITS[settings.kit]
     for (const b of kitButtons) b.setAttribute('aria-pressed', String(b.dataset.kit === settings.kit))
     $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
-    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : 'Dodge roll, the way you are moving'
+    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'reaver' ? 'Blink, the way you are moving' : 'Dodge roll, the way you are moving'
     // Only this class's upgrades can be tried, so none leaks into another class
     for (const tree of TREE_IDS) {
       const list = trials[tree], nodes = kit.trees[tree]
@@ -197,7 +197,7 @@ async function start(): Promise<void> {
   })
 
   const hear = () => {
-    let shots = 0
+    let shots = 0, walls = 0
     const { events, player } = world, quiet = mode === 'bench' ? 0.35 : 1
     for (let i = 0; i < events.count; i++) {
       const e = events.items[i]!
@@ -206,8 +206,8 @@ async function start(): Promise<void> {
       const pan = Math.max(-0.8, Math.min(0.8, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dist)), near = 1 / (1 + dist * 0.06)
       switch (e.type) {
         // Fanned bullets all leave at once: three of them are loud enough
-        case 'shot': if (++shots <= 3) sound.shot((world.dual ? 0.7 : 0.55) * quiet, !!world.dual); break
-        case 'hitWall': sound.play('wall', 0.5 * near * quiet, pan); break
+        case 'shot': if (world.reap) { if (++shots === 1) sound.shot(0.8 * quiet, 'shotgun') } else if (++shots <= 3) sound.shot((world.dual ? 0.7 : 0.55) * quiet, world.dual ? 'revolver' : undefined); break
+        case 'hitWall': if (++walls <= 3) sound.play('wall', 0.5 * near * quiet, pan); break
         case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
         case 'kill': sound.play(e.value >= 2 ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
         case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
@@ -253,6 +253,10 @@ async function start(): Promise<void> {
         case 'roll': sound.play('dash', 0.5); sound.play('land', 0.4); break
         case 'dual': sound.play('reloaded', 0.8); sound.play('lock', 0.35, -0.3, 0); break
         case 'dualEnd': sound.play('reload', 0.5); break
+        case 'blink': sound.play('dash', 0.75, 0, 0.03); break
+        case 'rift': sound.play('track', 0.35, pan, 0); break
+        case 'reap': sound.play('lock', 0.6, 0, 0); sound.play('raise', 0.4, 0, 0); break
+        case 'reapEnd': sound.play('reload', 0.4); break
         case 'jetStart': sound.play('dash', 0.5); break
         case 'jet': sound.play('jet', 0.4, 0, 0.12); break
         case 'rail': if (e.weak) sound.play('rail', 0.3 + 0.45 * world.rifle.power, 0, 0.03); break

@@ -49,6 +49,20 @@ export const DEFAULT_TUNING = {
   dualTime: 5,
   dualCooldown: 10,
 
+  // Reaver
+  shotgunDamage: 15,               // of one pellet; ten in a shell
+  shotgunSpread: 4.5,
+  shotgunRate: 1.5,
+  shotgunMagazine: 6,
+  shotgunReload: 1.2,
+  shotgunRecoil: 3.2,
+  blinkDistance: 5,
+  blinkCooldown: 1.8,
+  reapTime: 5,
+  reapCooldown: 12,
+  reapResist: 0.5,
+  reapSteal: 0.05,
+
   health: 100,
   healPerKill: 10,
   meleeDamage: 100,
@@ -194,6 +208,20 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'rollCooldown', label: 'Roll cooldown', min: 0, max: 5, step: 0.1, unit: 's' },
     { key: 'dualTime', label: 'Dual wielding lasts', min: 1, max: 20, step: 0.5, unit: 's' },
     { key: 'dualCooldown', label: 'Dual wielding cooldown', min: 0, max: 40, step: 0.5, unit: 's' },
+  ] },
+  { title: 'Reaver', fields: [
+    { key: 'shotgunDamage', label: 'Damage per pellet (10)', min: 1, max: 60, step: 1 },
+    { key: 'shotgunSpread', label: 'Pellet cone', min: 0.5, max: 12, step: 0.25, unit: '°' },
+    { key: 'shotgunRate', label: 'Most shots per second', min: 0.5, max: 6, step: 0.1, unit: '/s' },
+    { key: 'shotgunMagazine', label: 'Shells', min: 1, max: 30, step: 1 },
+    { key: 'shotgunReload', label: 'Shotgun reload', min: 0.3, max: 4, step: 0.1, unit: 's' },
+    { key: 'shotgunRecoil', label: 'Shotgun kick', min: 0, max: 8, step: 0.1, unit: '°' },
+    { key: 'blinkDistance', label: 'Blink distance', min: 1, max: 15, step: 0.5, unit: 'm' },
+    { key: 'blinkCooldown', label: 'Blink cooldown', min: 0, max: 5, step: 0.1, unit: 's' },
+    { key: 'reapTime', label: 'Reap lasts', min: 1, max: 20, step: 0.5, unit: 's' },
+    { key: 'reapCooldown', label: 'Reap cooldown', min: 0, max: 40, step: 0.5, unit: 's' },
+    { key: 'reapResist', label: 'Reap: damage taken off', min: 0, max: 1, step: 0.05, unit: '×' },
+    { key: 'reapSteal', label: 'Reap: damage that heals', min: 0, max: 0.5, step: 0.01, unit: '×' },
   ] },
   { title: 'Health and melee', fields: [
     { key: 'health', label: 'Your health', min: 20, max: 300, step: 5 },

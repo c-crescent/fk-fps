@@ -40,7 +40,11 @@ export class Player {
   stepOffset = 0; prevStepOffset = 0
 
   /** The movement skill. */
-  readonly moves: Moves
+  moves: Moves
+  /** Multiplies running speed. */
+  stride = 1
+  /** Crowds do not slow you down. */
+  sturdy = false
   airJumpsLeft = 0
   sinceGround = 0
   jumpBuffer = 0
@@ -94,7 +98,7 @@ export class Player {
     this.jumpBuffer = cmd.jump ? JUMP_BUFFER : Math.max(0, this.jumpBuffer - dt)
     if (!this.moves.step(cmd, wx, wz, t, dt, events)) {
       if (this.grounded) this.applyFriction(t, dt)
-      this.accelerate(wx, wz, t.runSpeed * (this.crowded ? t.crowdDrag : 1), this.grounded ? t.groundAccel : t.airAccel, dt)
+      this.accelerate(wx, wz, t.runSpeed * this.stride * (this.crowded && !this.sturdy ? t.crowdDrag : 1), this.grounded ? t.groundAccel : t.airAccel, dt)
       this.vy -= t.gravity * dt
     }
     if (this.moves.goBack(dt)) return

@@ -36,6 +36,9 @@ export class Hud {
     const { dual } = world
     if (dual?.kills) chips.push(`Damage +${Math.round(Math.min(dual.kills, DUAL.rageMost) * DUAL.rage * 100)}%`)
     if (dual && dual.fury > 0.005) chips.push(`Fire rate +${Math.round(dual.fury * 100)}%`)
+    const { reap } = world
+    if (reap?.active) chips.push(`Reap ${Math.ceil(reap.active)}`)
+    if (reap?.rush) chips.push(`Fire rate +${Math.round(reap.rush * 100)}%`)
     const all = chips.join('|')
     if (all === this.perks) return
     this.perks = all
@@ -95,6 +98,7 @@ export class Hud {
     this.healTime -= dt; b.health.classList.toggle('up', this.healTime > 0)
     this.red = Math.max(0, this.red - dt * 1.6)
     const red = Math.round(Math.max(this.red, p.hp <= t.health * 0.3 ? 0.35 : 0) * 25) / 25
+    b.hud.classList.toggle('reaping', !!world.reap?.active && world.deadFor < 0)
     if (red !== this.redShown) { this.redShown = red; b.vignette.style.opacity = String(red) }
     this.bannerTime = Math.max(0, this.bannerTime - dt)
     const shown = Math.round(Math.min(1, this.bannerTime * 3) * 12) / 12
@@ -120,7 +124,7 @@ export class Hud {
     e.ammo.classList.toggle('low', w.ammo <= w.size(t) * 0.2)
 
     const pxPerDegree = window.innerHeight / (2 * Math.atan(Math.tan((t.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI))
-    const gap = 8 + Math.round(w.spreadDegrees(t) * pxPerDegree * (1 + (DUAL.adsZoom - 1) * (world.dual?.aim ?? 0)) * 2) / 2
+    const gap = 8 + Math.round((w.spreadDegrees(t) + (world.reap ? t.shotgunSpread : 0)) * pxPerDegree * (1 + (DUAL.adsZoom - 1) * (world.dual?.aim ?? 0)) * 2) / 2
     if (gap !== this.gap) {
       this.gap = gap
       this.cross[0]!.style.transform = `translateX(${-gap}px)`; this.cross[1]!.style.transform = `translateX(${gap}px)`
@@ -146,10 +150,10 @@ export class Hud {
     const left = p.moves.ready(t)
     const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
-    const slot = world.dual ?? world.special
+    const slot = world.dual ?? world.reap ?? world.special
     this.text(this.specialName, r?.fansOnQ ? 'Q: Fanning' : slot.label)
     const special = Math.round(slot.ready(t) * 60) / 60
-    if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active) }
+    if (special !== this.special) { this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active && !world.reap?.active) }
     const alt = world.rifle.altName
     if (alt !== this.altShown) { this.altShown = alt; this.altBox.hidden = !alt; this.altBox.querySelector('span')!.textContent = alt ?? '' }
     if (alt) {

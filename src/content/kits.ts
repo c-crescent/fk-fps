@@ -1,7 +1,8 @@
+import { REAVER_TREES } from './reaver'
 import type { Tuning, TuningKey } from './tuning'
 import { DEADEYE_TREES, TREES, type StatId, type TreeNode } from './upgrades'
 
-export type KitId = 'vector' | 'deadeye'
+export type KitId = 'vector' | 'deadeye' | 'reaver'
 export type Tree = 'weapon' | 'special' | 'movement'
 
 export interface Kit {
@@ -36,6 +37,16 @@ export const KITS: Record<KitId, Kit> = {
       damage: 'revolverDamage', fireRate: 'revolverRate', magazine: 'revolverMagazine', reloadTime: 'revolverReload', recoilUp: 'revolverRecoil',
       spread: 0.05, spreadPerShot: 0.7, spreadMax: 2, spreadRecovery: 9, recoilSide: 0.4, recoilRecovery: 10,
       dashJumpSpeed: 'rollSpeed', dashTime: 'rollTime', dashJumpCooldown: 'rollCooldown',
+    },
+  },
+  reaver: {
+    title: 'Reaver', text: 'Shotgun: ten pellets, deadly up close. Blink through machines, and Reap to heal from the damage you do.',
+    names: { weapon: 'Shotgun', special: 'Reap', movement: 'Blink' }, tries: { weapon: 'Try a shotgun', special: 'Try a Reap' }, special: 'Reap: take less damage and heal from what you deal',
+    trees: REAVER_TREES,
+    improvements: { weapon, special: ['specialCooldown', 'reapTime'], movement: ['movementCooldown', 'blinkDistance'] },
+    numbers: {
+      damage: 'shotgunDamage', fireRate: 'shotgunRate', magazine: 'shotgunMagazine', reloadTime: 'shotgunReload', recoilUp: 'shotgunRecoil',
+      spread: 0, spreadPerShot: 0, recoilSide: 0.5, recoilRecovery: 9, dashJumpCooldown: 'blinkCooldown',
     },
   },
 }

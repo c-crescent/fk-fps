@@ -58,6 +58,8 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 #health { position: absolute; left: 20px; bottom: 20px; width: 270px; padding: 2px 16px 12px; background: rgba(243,244,243,.86); } #health > b { font-size: 60px; line-height: 1; font-variant-numeric: tabular-nums; }
 #health div { height: 10px; background: var(--line); } #health i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; } #health.low > b { color: var(--hot-ink); } #health.low i { background: var(--hot); }
 #health.up { background: #d5f2dc; }
+#hud::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: inset 0 0 110px 26px rgba(150,20,60,.7); }
+#hud.reaping::after { opacity: 1; }
 #vignette { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 130px 40px rgba(214,28,0,.85); }
 #threats { position: absolute; left: 50%; top: 50%; } #threats i { position: absolute; width: 90px; height: 12px; left: -45px; top: -6px; clip-path: polygon(50% 0, 100% 100%, 50% 60%, 0 100%); background: #ffd23d; opacity: 0; } #threats i.hit { background: #e02a00; }
 #banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-weight: 700; font-size: 64px; line-height: 1; color: var(--ink); opacity: 0; }

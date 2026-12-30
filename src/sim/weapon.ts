@@ -21,6 +21,8 @@ export class Weapon {
   private wasFiring = false
   /** Timed Reload: a second press inside the zone finishes at once. */
   timed = false
+  /** Multiplies what the magazine holds. */
+  bulk = 1
   /** Shots per burst, or 0 for full automatic. */
   burst = 0
   /** Multiplies the fire rate; rounds used per shot. */
@@ -52,7 +54,7 @@ export class Weapon {
   private held = false
 
   constructor(t: Tuning, private rng: Rng) { this.ammo = this.size(t) }
-  size(t: Tuning): number { return t.magazine * this.guns }
+  size(t: Tuning): number { return Math.round(t.magazine * this.bulk) * this.guns }
 
   /** Turns the held trigger into "wants to fire". A press slightly too early still counts. */
   trigger(held: boolean, dt: number): boolean {
@@ -66,6 +68,16 @@ export class Weapon {
     if (guns === 2) { this.reloading = 0; this.ammo = this.size(t) } else this.ammo = Math.min(this.ammo, this.size(t))
     this.deal(t.magazine)
   }
+
+  /** Takes up to `n` rounds at once if the gun is ready, and makes the next shot wait. Returns how many it got. */
+  take(n: number, gap: number, _t: Tuning): number {
+    if (this.busy || this.reloading > 0 || this.cooldown > 1e-9 || this.ammo <= 0) return 0
+    const got = Math.min(n, this.ammo)
+    this.ammo -= got; this.cooldown = gap / this.fury
+    return got
+  }
+  /** Rounds put straight into the magazine. */
+  load(n: number, t: Tuning): void { this.ammo = Math.min(this.size(t), this.ammo + n) }
 
   /** Turns the Golden Bullet and its silver on. The rounds already loaded get theirs at once. */
   gild(golden: boolean, silver: boolean): void {
