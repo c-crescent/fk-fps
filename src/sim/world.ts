@@ -1,5 +1,5 @@
 import { RANGE } from '../content/range'
-import { HAZARD, LAST_WAVE, roomOf, ROOMS, WAVES_PER_ROOM } from '../content/rooms'
+import { CYCLES, cycleOf, HAZARD, isBoss, roomOf, ROOMS } from '../content/rooms'
 import { KINDS, THREAT } from '../content/machines'
 import { KITS, type KitId } from '../content/kits'
 import type { Tuning } from '../content/tuning'
@@ -43,7 +43,7 @@ export class World {
   private readonly firm = { x: 0, y: 0, z: 0 }
   /** Which of the rooms you are in, from 0. */
   room: number
-  /** Seconds since the last wave of the run was cleared, or -1. */
+  /** Seconds since the last boss fell, or -1. */
   wonFor = -1
   /** Seconds since the player died, or -1 while alive. */
   deadFor = -1
@@ -138,7 +138,7 @@ export class World {
       if (this.options.upgrades) for (let i = from; i < this.events.count; i++) if (this.events.items[i]!.type === 'waveClear') {
         this.offerIn = CLEAR_TIME
         // The run is won: a last shell in the air cannot take that away
-        if (this.fight.wave === LAST_WAVE) this.safeFor = CLEAR_TIME + 1
+        if (isBoss(this.fight.wave)) this.safeFor = CLEAR_TIME + 1
       }
     }
     this.falls()
@@ -155,7 +155,7 @@ export class World {
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
       if (this.offerIn <= 0) {
-        if (this.fight!.wave === LAST_WAVE) { this.wonFor = 0; this.events.push('won') } else this.offer = this.build.offer()
+        if (isBoss(this.fight!.wave)) { this.wonFor = 0; this.events.push('won') } else this.offer = this.build.offer()
       }
     }
   }
@@ -175,7 +175,17 @@ export class World {
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
-    if (this.fight && this.fight.wave % WAVES_PER_ROOM === 0 && roomOf(this.fight.wave + 1) !== this.room) this.enter(roomOf(this.fight.wave + 1))
+    if (this.fight && roomOf(this.fight.wave + 1) !== this.room) this.enter(roomOf(this.fight.wave + 1))
+  }
+
+  /** A boss is down and there is another cycle to play. */
+  get canGoOn(): boolean { return this.wonFor >= 0 && !!this.fight && cycleOf(this.fight.wave) + 1 < CYCLES }
+  /** Carries on into the next cycle with the same build, at full health. */
+  goOn(): void {
+    if (!this.canGoOn) return
+    this.wonFor = -1; this.offerIn = this.safeFor = 0
+    this.player.hp = this.tuning.health
+    this.enter(roomOf(this.fight!.wave + 1))
   }
 
   private settle(room: number): void { const [x, y, z] = ROOMS[room]!.spawn; Object.assign(this.firm, { x, y, z }); this.hazards.enter(ROOMS[room]!.tiles ?? []) }

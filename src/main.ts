@@ -1,6 +1,6 @@
 import { GUN_SOUNDS } from './platform/guns'
 import { KINDS, ROLES } from './content/machines'
-import { LAST_WAVE } from './content/rooms'
+import { isBoss, ROOMS, waveNumber } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
@@ -242,7 +242,7 @@ async function start(): Promise<void> {
         case 'hurt': sound.play('hurt', 0.8); hud.hurt(); hud.point(e.x, e.z, true); break
         case 'heal': sound.play('heal', 0.35); hud.heal(); break
         case 'death': sound.play('death', 0.8, 0, 0); break
-        case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(world.fight?.boss ? 'Kestrel' : `Wave ${e.value}`); break
+        case 'wave': sound.play('wave', 0.6, 0, 0); hud.announce(world.fight?.boss ? ROOMS[world.room]!.name! : `Wave ${waveNumber(e.value)}`); break
         case 'spin': sound.play('spin', 0.35 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'dive': sound.play('dive', 0.5 + near * 0.3, pan * 0.6); hud.point(e.x, e.z, false); break
         case 'bomb': sound.play('lob', 0.6, pan * 0.5); break
@@ -276,7 +276,7 @@ async function start(): Promise<void> {
         case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce('Revived'); break
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
         case 'shieldDown': sound.play('crash', 0.3); break
-        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce(world.fight?.wave === LAST_WAVE ? 'Kestrel destroyed' : 'Clear'); break
+        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce(world.fight && isBoss(world.fight.wave) && ROOMS[world.room]!.name ? `${ROOMS[world.room]!.name} destroyed` : 'Clear'); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }
@@ -306,6 +306,7 @@ async function start(): Promise<void> {
         if (mode === 'play') {
           input.read(cmd)
           if ((world.deadFor > 0.5 || world.wonFor > 1) && (cmd.reload || (cmd.fire && !wasFire))) again = true
+          else if (world.wonFor > 1 && cmd.melee) { world.goOn(); cmd.melee = false }
           wasFire = cmd.fire
         }
         else if (bench) autopilot(bench.tick++, cmd, world.player.x, world.player.z)

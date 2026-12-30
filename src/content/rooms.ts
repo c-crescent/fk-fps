@@ -94,7 +94,14 @@ const arena: Room = {
 /** Three rooms, then the arena. */
 export const ROOMS: readonly Room[] = [RANGE, island, terraces, arena]
 export const BOSS_ROOM = 3
-/** The boss is the wave after the last room's. */
+/** The boss is the wave after the last room's. Its number also counts as a wave, so a cycle is this long. */
 export const LAST_WAVE = BOSS_ROOM * WAVES_PER_ROOM + 1
-/** The room a wave belongs to. Waves past the boss stay in the last room before it. */
-export const roomOf = (wave: number): number => wave === LAST_WAVE ? BOSS_ROOM : Math.min(BOSS_ROOM - 1, Math.floor((wave - 1) / WAVES_PER_ROOM))
+/** Which cycle a wave belongs to, from 0. */
+export const cycleOf = (wave: number): number => Math.floor((wave - 1) / LAST_WAVE)
+export const isBoss = (wave: number): boolean => wave > 0 && wave % LAST_WAVE === 0
+/** Waves as the player counts them: without the bosses. */
+export const waveNumber = (wave: number): number => wave - cycleOf(wave)
+/** How many cycles there are. Beating the last one's boss ends the run for good. */
+export const CYCLES = 2
+/** The room a wave belongs to: every cycle goes through the same three, then to its boss. */
+export const roomOf = (wave: number): number => { const n = (wave - 1) % LAST_WAVE; return n === LAST_WAVE - 1 ? BOSS_ROOM : Math.floor(n / WAVES_PER_ROOM) }

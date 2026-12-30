@@ -1,5 +1,5 @@
 import { arrivalOrder, ROLES, THREAT, waveGroup, type MachineKind } from '../content/machines'
-import { BOLDER, BOSS_ROOM, LAST_WAVE, ROOMS } from '../content/rooms'
+import { BOLDER, BOSS_ROOM, cycleOf, isBoss, ROOMS, waveNumber } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import { GRENADE } from '../content/upgrades'
 import { Bolts } from './bolts'
@@ -123,6 +123,8 @@ export class Fight {
   /** Starts the next wave this many seconds from now. */
   nextIn(seconds: number): void { this.pause = seconds }
 
+  /** Which cycle this is, from 0. */
+  get cycle(): number { return cycleOf(Math.max(1, this.wave)) }
   get aliveCount(): number { let n = 0; for (const m of this.machines) if (m.alive) n++; return n }
   get remaining(): number { return this.aliveCount + this.queue.length }
 
@@ -145,7 +147,7 @@ export class Fight {
     // Attacks take turns: a limited number at once, never two of a kind starting on the same beat
     this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT
     // Later rooms: more at once, and starting closer together, or the extra turns would never be used
-    const bolder = this.room === BOSS_ROOM ? 0 : this.room * BOLDER
+    const bolder = this.room >= BOSS_ROOM ? 0 : (this.room + this.cycle) * BOLDER
     let melee = 0, shots = 0
     let heavies = 0
     for (const m of this.machines) if (m.attacking) { const role = ROLES[m.kind]; if (role === 'melee') melee++; else if (role === 'ranged') shots++; else heavies++ }
@@ -201,13 +203,13 @@ export class Fight {
   private direct(t: Tuning, p: Player, events: EventQueue): void {
     if (this.pause > 0) {
       this.pause -= DT
-      if (this.pause <= 0 && this.room === BOSS_ROOM && this.wave + 1 === LAST_WAVE) {
+      if (this.pause <= 0 && this.room >= BOSS_ROOM && isBoss(this.wave + 1)) {
         const k = this.boss = this.kestrels[0]!
         this.wave++; this.helpIn = HELP.first
         k.boss = true; k.spawn(0, 0, p.z > 0 ? -12 : 12, t)
         events.push('wave', 0, 0, 0, 0, 0, 0, this.wave)
       } else if (this.pause <= 0) {
-        this.queue.push(...arrivalOrder(waveGroup(++this.wave)))
+        this.queue.push(...arrivalOrder(waveGroup(waveNumber(++this.wave))))
         this.waveTotal = this.queue.reduce((sum, k) => sum + THREAT[k], 0)
         this.release()
         events.push('wave', 0, 0, 0, 0, 0, 0, this.wave)
@@ -216,12 +218,13 @@ export class Fight {
     }
     this.spawnGap -= DT; this.sinceGroup += DT
     if (this.boss) this.help(events)
-    const field = this.fieldPoints
+    const field = this.fieldPoints, later = this.cycle > 0
     // Never quiet during a wave: the next group comes while part of the last one is still fighting
-    if (this.queue.length && this.due === 0 && (field <= this.groupPoints * t.nextGroupAt || this.sinceGroup > t.groupTimeout)) this.release()
+    if (this.queue.length && this.due === 0 && (field <= this.groupPoints * (later ? t.nextGroupAt2 : t.nextGroupAt) || this.sinceGroup > (later ? t.groupTimeout2 : t.groupTimeout))) this.release()
     if (this.due > 0 && (this.spawnGap <= 0 || field === 0)) {
       const free = this.pools[this.queue[0]!].find((m) => !m.alive)
       if (free) {
+        if (free.kind === 'kestrel') (free as Kestrel).boss = false   // here it is one of the crowd
         const at = this.spawnPoint(p)
         free.spawn(at[0], at[1], at[2], t)
         events.push('spawn', at[0], at[1] + 0.5, at[2])
