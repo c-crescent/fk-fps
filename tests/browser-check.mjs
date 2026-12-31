@@ -22,7 +22,7 @@ await page.addInitScript(() => { window.__test = true })
 const shot = (n) => page.screenshot({ path: `test-output/${part}-${n}.png` })
 const get = (f) => page.evaluate(f)
 const step = async (name, fn) => { await fn(); console.log(`ok  ${part}: ${name}`) }
-const wait = (f) => page.waitForFunction(f, null, { timeout: 20000 })
+const wait = (f, arg = null) => page.waitForFunction(f, arg, { timeout: 20000 })
 try {
   // Opened straight from disk: proves it works offline with no server
   await page.goto(pathToFileURL('dist/index.html').href)
@@ -74,6 +74,18 @@ try {
     await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); await wait(() => __game.world.rifle.charge === 0)
     assert.equal(await get(() => __game.world.player.dashTimer), 0)
     await page.keyboard.down('ShiftLeft'); await wait(() => __game.world.player.y > 2); await shot('3b-jet'); await page.keyboard.up('ShiftLeft'); await wait(() => __game.world.player.grounded)
+  })
+  await step('Missile Volley: hold and sweep to mark, let go to fire', async () => {
+    const menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
+    await menu(); await page.selectOption('#s-weapon', 'lockOn lockVolley'); await page.click('#range'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
+    // Two small machines and a big one, standing still
+    await get(() => { const { world: w, input } = __game, f = w.fight, p = w.player; f.nextIn(1e9); p.teleport(0, 0.05, 24); input.yaw = 0.3; input.pitch = 0; [[f.scrappers[0], -4], [f.gunners[0], 0], [f.stompers[0], 5]].forEach(([m, x]) => { m.spawn(x, 0, 11, w.tuning); m.state = 'recover'; m.time = 0; m.step = () => {} }) })
+    assert.equal(await page.innerText('#alt span'), 'Volley'); await page.mouse.down({ button: 'right' })
+    for (const yaw of [0.3, 0, -0.37]) { await get(`__game.input.yaw = ${yaw}`); await wait((n) => __game.world.rifle.marks.length > n, [0.3, 0, -0.37].indexOf(yaw)) }
+    await wait(() => __game.world.rifle.salvo.count === 6); assert.equal(await get(() => document.querySelector('#reticle [data-row=volley]').dataset.level), 'ready'); await get(() => { __game.input.yaw = 0 }); await page.waitForTimeout(300); await shot('3c-marks')
+    await page.mouse.up({ button: 'right' }); await wait(() => __game.world.rifle.salvo.missiles.filter((m) => m.on).length > 2); await shot('3d-missiles')
+    await wait(() => __game.world.rifle.cooldown > 0); assert.equal(await get(() => __game.world.stats.kills), 2)
+    await menu(); await page.selectOption('#s-weapon', ''); await page.click('#range'); await wait(() => __game.mode === 'play' && !__game.world.fight)
   })
   await step('Deadeye: one shot per click, a roll, a second revolver, and no Vector upgrades', async () => {
     const menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }

@@ -40,9 +40,9 @@ export class GunView {
   private both = 0; private wantBoth = false; private wantTwin = false; private revolver = false
   private swayX = 0; private swayY = 0
   private strikeTime = 1
-  /** The shoulder turret, folded away unless active. */
-  private readonly turret = new THREE.Group()
-  private out = 0; private turretKick = 0
+  /** Missile Volley's launcher at your left shoulder, folded away unless it is in use. */
+  private readonly launcher = new THREE.Group()
+  private out = 0; private launcherKick = 0
 
   constructor() {
     const part = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, tilt = 0) => {
@@ -120,10 +120,11 @@ export class GunView {
       part(0.05, 0.012, 0.62, 0, 0, -0.4, 0xe8e9e7), part(0.012, 0.018, 0.6, 0, 0, -0.39, 0x9a5cff), part(0.028, 0.011, 0.07, 0, 0, -0.74, 0xe8e9e7),
     ])!, paint)
     this.swords = new SwordView(this.scene, steelBlade)
-    const pod = new THREE.Mesh(mergeGeometries([
-      part(0.1, 0.09, 0.16, 0, 0, 0, 0xe8e9e7), part(0.03, 0.03, 0.16, -0.022, 0.005, -0.15, 0x202326), part(0.03, 0.03, 0.16, 0.022, 0.005, -0.15, 0x202326),
-      part(0.104, 0.02, 0.1, 0, 0.02, 0.01, 0xff4a1c), part(0.03, 0.9, 0.03, 0, -0.49, 0.03, 0x3a3f44)])!, paint)
-    this.turret.add(pod); this.turret.visible = false; this.scene.add(this.turret)
+    // Six tubes in two rows
+    this.launcher.add(new THREE.Mesh(mergeGeometries([
+      part(0.17, 0.12, 0.2, 0, 0, 0, 0xe8e9e7), part(0.174, 0.02, 0.1, 0, 0, 0.02, 0xff4a1c),
+      ...[-0.052, 0, 0.052].flatMap((x) => [-0.028, 0.028].map((y) => part(0.04, 0.04, 0.02, x, y, -0.1, 0x202326))),
+      part(0.05, 0.9, 0.05, 0, -0.49, 0.04, 0x3a3f44)])!, paint)); this.launcher.scale.setScalar(0.6); this.launcher.visible = false; this.scene.add(this.launcher)
     this.sun.position.set(-1, 2, 1.5)
     this.scene.add(this.sky, this.sun); this.light(1)
   }
@@ -165,16 +166,12 @@ export class GunView {
     this.swords.update(dt, a?.sword, this.drawn, this.blow, x, y)
   }
 
-  turretFire(): void { this.turretKick = 1 }
-  /** yaw and pitch: where the turret points, relative to your view. */
-  updateTurret(dt: number, on: boolean, yaw: number, pitch: number): void {
-    this.out += ((on ? 1 : 0) - this.out) * (1 - Math.exp(-14 * dt)); this.turretKick *= Math.exp(-22 * dt)
-    const t = this.turret
-    t.visible = this.out > 0.02
-    if (!t.visible) return
-    const side = Math.max(-1.3, Math.min(1.3, yaw)), e = 1 - Math.exp(-18 * dt)
-    t.position.set(-0.46, 0.08 - (1 - this.out) * 0.6, -0.86 + this.turretKick * 0.03)
-    t.rotation.order = 'YXZ'; t.rotation.y += (side - t.rotation.y) * e; t.rotation.x += (pitch - t.rotation.x) * e
+  launcherFire(): void { this.launcherKick = 1 }
+  updateLauncher(dt: number, on: boolean): void {
+    this.out += ((on ? 1 : 0) - this.out) * (1 - Math.exp(-14 * dt)); this.launcherKick *= Math.exp(-16 * dt)
+    const l = this.launcher
+    l.visible = this.out > 0.02
+    l.position.set(-0.52, -0.16 - (1 - this.out) * 0.4, -0.86 + this.launcherKick * 0.05); l.rotation.set(0.08 + this.launcherKick * 0.08, -0.12, 0)
   }
 
   strike(): void { this.strikeTime = 0 }

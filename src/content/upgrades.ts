@@ -71,7 +71,7 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
     { id: 'lockOn', title: 'Lock-on', text: 'Right mouse button: for 3 seconds, shots cannot miss machines in front of you.', next: [
       { id: 'lockHead', title: 'Headshots', text: 'Locked shots hit the weak point when you aim close to it.' },
       { id: 'lockWalls', title: 'Through Walls', text: 'Locks on behind walls too. Shots go through them for half damage.' },
-      { id: 'lockTurret', title: 'Shoulder Turret', text: 'Instead of locking on, summons a turret that aims by itself for 6 seconds.' },
+      { id: 'lockVolley', title: 'Missile Volley', text: 'Instead of locking on, hold and sweep over machines to set up to 6 marks. Release to fire a homing missile at each. Big machines take several.' },
     ] },
   ],
   special: [
@@ -197,7 +197,9 @@ export const RIFLE = {
   burstDamage: 1.3, burstRate: 0.95, burstGap: 0.045, areaRate: 0.7, areaRadius: 2.2, thirdRadius: 2.4, thirdDamage: 2.5,
   launcherRate: 0.25, launcherCost: 3, launcherDamage: 4.2, launcherRadius: 2.6, launcherSpeed: 40, launcherDrop: 14,
   lockTime: 3, lockCooldown: 4, lockAngle: 22, lockReach: 50, headAngle: 4.5, wallDamage: 0.5,
-  turretTime: 6, turretCooldown: 8, turretRate: 8, turretDamage: 0.6, turretReach: 35,
+  // Missile Volley: seconds between marks on different machines (`Next`) and on the same one (`Again`), speeds in m/s, turning in radians per second
+  volleyMarks: 6, volleyDamage: 4, volleyCooldown: 6, volleyAngle: 5, volleyNext: 0.06, volleyAgain: 0.2, volleyStagger: 0.06,
+  volleySpeed: 22, volleyPush: 45, volleyMost: 45, volleyTurn: 5, volleyLife: 4,
 }
 export const MOVES = {
   airDashTime: 0.35, airDashAdds: 7, airDashMost: 30, climbSpeed: 14, climbMost: 5.6, wallJump: 7, returnTime: 2, returnSpeed: 45,

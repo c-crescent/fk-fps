@@ -58,6 +58,11 @@ describe('the rows at the crosshair', () => {
     rail.rifle.charge = 0.1; expect(top(rail)).toMatchObject({ id: 'railgun', level: 'rest', notch: 0.2 }); rail.rifle.charge = 0.5; expect(top(rail)!.level).toBe('busy'); rail.rifle.charge = 1; expect(top(rail)!.level).toBe('ready')
     rail.weapon.ammo = 1; run(rail, DT, { reload: true }); rail.rifle.charge = 0.5; expect(reloadRing(rail)).not.toBeNull(); expect(top(rail)!.id).toBe('railgun')
     const lock = make('vector', { weapon: ['lockOn'] }); run(lock, DT, { alt: true }); run(lock, 0.2); expect(top(lock)).toMatchObject({ id: 'lock', level: 'busy' }); run(lock, 3.2); expect(top(lock)).toMatchObject({ id: 'lock', level: 'rest' })
+    const v = make('vector', { weapon: ['lockOn', 'lockVolley'] }), g = v.fight!.gunners[0]!; g.spawn(v.player.x, v.player.y, v.player.z - 10, v.tuning); g.hp = g.maxHp = 1e5; g.step = () => {}
+    expect(top(v)).toBeNull(); run(v, 0.3, { altHeld: true }); expect(top(v)).toMatchObject({ id: 'volley', parts: [1, 1, 0, 0, 0, 0], level: 'busy' }); run(v, 1.5, { altHeld: true }); expect(top(v)).toMatchObject({ level: 'ready' })
+    // From the first missile until it can be used again there is always something to see
+    run(v, DT); let seen = ''; for (let i = 0; i < 20 / DT && (v.rifle.salvo.out || v.rifle.cooldown > 0); i++) { const id = top(v)!.id; if (!seen.endsWith(id)) seen += id; run(v, DT) }
+    expect(seen).toBe('volleylock'); expect(top(v)).toBeNull()
     for (const [weapon, most] of [[['shield', 'shieldThrow'], ARMS.throwWait], [['shield', 'shieldVault'], ARMS.vaultWait], [['sword', 'swordDash'], ARMS.dashWait]] as const) {
       const w = make('reaver', { weapon: [...weapon] }), arm = (w.rifle as Shotgun).arm!
       // The shield's health is above yours, never here

@@ -364,7 +364,9 @@ async function start(): Promise<void> {
         case 'gold': sound.play(e.weak ? 'lock' : 'block', e.weak ? 0.4 : 0.7, 0, 0); break
         case 'launch': sound.play('launch', 0.6); break
         case 'pop': sound.play('pop', 0.2 + near * 0.45, pan * 0.6); break
-        case 'turret': sound.play('turret', 0.3, -0.3); break
+        case 'mark': sound.play('mark', 0.45, 0, 0); break
+        case 'missile': sound.play('missile', 0.4, -0.3, 0.1); break
+        case 'missileHit': sound.play('pop', 0.25 + near * 0.4, pan * 0.6, 0.1); break
         case 'lock': sound.play('lock', 0.5, 0, 0); break
         case 'altReady': sound.play('lock', 0.35, 0.2, 0); break
         case 'block': sound.play('block', 0.8, 0, 0.03); break

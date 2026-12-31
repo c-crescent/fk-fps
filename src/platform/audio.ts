@@ -2,7 +2,7 @@ import { GUN_SOUNDS, RATE, render, REVOLVER, SHOTGUN } from './guns'
 
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
-  | 'coil' | 'hiss' | 'fuse' | 'sight' | 'sightLock' | 'hum' | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'turret' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam' | 'flash' | 'slam'
+  | 'coil' | 'hiss' | 'fuse' | 'sight' | 'sightLock' | 'hum' | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'mark' | 'missile' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam' | 'flash' | 'slam'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -58,7 +58,9 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   lock: [0.22, () => (t) => (Math.sin(TAU * 988 * t) + (t > 0.05 ? Math.sin(TAU * 1480 * t) : 0) + (t > 0.1 ? Math.sin(TAU * 1976 * t) * 0.8 : 0)) * 0.2 * Math.exp(-t * 11)],
   pop: [0.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.5 * (1 - p) ** 3 + 0.03); ph += (60 + 130 * Math.exp(-t * 24)) / 44100; return Math.tanh((lp * 2 * Math.exp(-t * 12) + Math.sin(ph * TAU) * Math.exp(-t * 11)) * 1.5) * 0.75 * (1 - p) } }],
   launch: [0.25, () => { let ph = 0, lp = 0; return (t, p) => { ph += (90 + 260 * Math.exp(-t * 30)) / 44100; lp += (noise() - lp) * 0.2; return Math.tanh((Math.sin(ph * TAU) * 1.4 + lp) * Math.exp(-t * 15) * 1.5) * 0.75 * (1 - p) } }],
-  turret: [0.1, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.6; return (lp + Math.sin(TAU * (520 * t - 1600 * t * t)) * 0.7) * 0.6 * Math.exp(-t * 42) } }],
+  mark: [0.09, () => (t) => (Math.sin(TAU * 1480 * t) + Math.sin(TAU * 2960 * t) * 0.3) * 0.35 * Math.exp(-t * 45)],
+  // A pop out of the tube, then a rush of air that thins out
+  missile: [0.5, () => { let lp = 0; return (t, p) => { lp += (noise() - lp) * (0.12 + 0.35 * p); return Math.tanh(lp * 2.2 * Math.min(1, t * 40) * (1 - p) ** 1.5 + Math.sin(TAU * (150 * t - 200 * t * t)) * Math.exp(-t * 26)) * 0.8 } }],
   // Ticks that speed up over the same 0.8 s the tile takes to fire
   arm: [0.8, () => { let ph = 0; return (t, p) => { ph += (5 + 26 * p * p) / 44100; return (Math.sin(TAU * (900 + 700 * p) * t) * Math.exp(-(ph % 1) * 9) * 0.5 + ((t * 100) % 1 - 0.5) * 0.25 * p) * 0.8 } }],
   // A rattle that tightens over the 2 s of the coil

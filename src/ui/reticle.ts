@@ -30,6 +30,11 @@ export function powerRow(world: World): Row | null {
   const r = world.rifle
   if (r.altName === 'Railgun') return r.charge > 0 ? { id: 'railgun', parts: [r.charge], level: r.charge >= 1 ? 'ready' : r.canRail ? 'busy' : 'rest', notch: RIFLE.railLeast } : null
   if (r.altName === 'Charge') return r instanceof Revolver && r.scope > 0 ? { id: 'charge', parts: [r.charge], level: r.charge >= 1 ? 'ready' : 'busy' } : null
+  // One part per missile: they fill as you mark and empty as the missiles land. The wait only starts after that
+  if (r.salvo.aiming || r.salvo.out) {
+    const n = r.salvo.count, most = RIFLE.volleyMarks
+    return { id: 'volley', parts: Array.from({ length: most }, (_, i) => i < n ? 1 : 0), level: r.salvo.aiming && n >= most ? 'ready' : 'busy' }
+  }
   if (r.active > 0 || r.cooldown > 0) return { id: 'lock', parts: [r.altReady], level: r.active <= 0 ? 'rest' : r.altReady < 0.25 ? 'ready' : 'busy' }
   const arm = r instanceof Shotgun ? r.arm : null
   if (!arm || arm.wait <= 0) return null
