@@ -23,7 +23,7 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 3. Beat the boss, which wins the run and completes a cycle.
 4. Stop, or carry on into the next cycle with the same build and full health, until death. In 0.1 there are two cycles, and beating the Adder ends the run.
 
-Unlocks open new kits for later runs, never permanent power. Upgrades have no unlocks. You start with Vector; the first Kestrel you destroy unlocks Deadeye, the second Reaver.
+Unlocks open new kits for later runs, never permanent power. Upgrades have no unlocks. You start with Vector; each Kestrel you destroy unlocks a random class that is still locked.
 Cycles get harder through more machines, tighter timing and nastier combinations, not extra enemy health.
 
 ### Cycles
