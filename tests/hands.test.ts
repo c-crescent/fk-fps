@@ -146,6 +146,23 @@ describe('hands', () => {
     })
   })
 
+  it('one sword cuts from top right to bottom left, and back from top left to bottom right', () => {
+    const { view, take, go } = setUp('reaver'), { swords } = view as unknown as { swords: { blade(i: number): THREE.Object3D } }
+    const sword = (lands: number, since: number) => take({ tossed: false, sword: { out: true, two: false, lands, full: 0.3, since, dashing: false } })
+    /** Where the blade points on the screen: to the right, and up. */
+    const points = () => { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(swords.blade(0).quaternion); return [d.x, d.y] as const }
+    sword(0, 9); go(1); expect(points()[0]).toBeGreaterThan(0.3); expect(points()[1]).toBeGreaterThan(0.5)
+    for (const side of [1, -1]) {
+      for (let t = 0.3; t > 0.09; t -= STEP) { sword(t, 9); go(STEP) }
+      expect(side * points()[0]).toBeGreaterThan(0.2); expect(points()[1]).toBeGreaterThan(0.4)
+      for (let t = 0.09; t > 0; t -= STEP) { sword(t, 9); go(STEP) }
+      for (let t = 0.01; t < 0.1; t += STEP) { sword(0, t); go(STEP) }
+      expect(side * points()[0]).toBeLessThan(-0.4); expect(points()[1]).toBeLessThan(0)
+      // It waits up on the side that the next cut comes from
+      sword(0, 0.5); go(0.5); expect(side * points()[0]).toBeLessThan(-0.3); expect(points()[1]).toBeGreaterThan(0.5)
+    }
+  })
+
   it('an empty left hand is never in view: with one sword, or with the hammer', () => {
     const blow = { out: true, lands: 0, full: 0.3, since: 9 }
     for (const [kit, held] of [['reaver', { tossed: false, sword: { ...blow, two: false, dashing: false } }], ['tinker', { tossed: false, tank: { fuel: 1, frost: false }, hammer: blow }]] as [KitId, LeftHand][]) {
