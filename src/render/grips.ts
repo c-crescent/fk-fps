@@ -16,8 +16,6 @@ export interface Bench {
   swords: readonly THREE.Object3D[]; hammer: THREE.Object3D | null; shield: THREE.Object3D | null
   /** How far the pump is pulled back. */
   pump: number
-  /** The Sniper's long barrel. */
-  long: boolean
   /** Reload from 0 to 1 that the left hand does; 0 when idle or when it has no hand free. */
   reload: number
 }
@@ -30,8 +28,8 @@ const TRIGGER: Record<Gun, Hold> = {
 }
 const TRIGGER2: Partial<Record<Gun, Hold>> = { revolver: hold(-1, [0, -0.082, 0.066], [0, -0.41, -0.91], [1, 0, 0], 'trigger'), shotgun: hold(-1, [0, -0.088, 0.117], [0, -0.34, -0.94], [1, 0, 0], 'trigger') }
 const under = (y: number, z: number): Hold => hold(-1, [0, y, z], [0.8, 0.35, -0.5], [0.1, 1, 0], 'cup')
-const SUPPORT: Record<Gun, Hold> = { rifle: under(-0.002, -0.28), shotgun: under(-0.024, -0.32), flame: under(0.004, -0.33), revolver: hold(-1, [-0.012, -0.1, 0.045], [0.35, -0.3, -0.9], [1, 0.1, 0.2], 'cup') }
-const LONG = under(0.018, -0.4)
+/** The revolver is a one-handed gun: the left hand only comes up to load it, or with a second one. */
+const SUPPORT: Record<Exclude<Gun, 'revolver'>, Hold> = { rifle: under(-0.002, -0.28), shotgun: under(-0.024, -0.32), flame: under(0.004, -0.33) }
 
 const away: Hold = hold(-1, [-0.16, -0.5, 0.12], [0.3, 0.6, -0.7], [1, 0, 0], 'grip')
 const magazine = hold(-1, [0, -0.15, -0.04], [0.1, -0.1, -1], [1, 0, 0], 'grip')
@@ -43,30 +41,33 @@ const RIFLE: Key[] = [
 const drum = hold(-1, [-0.06, -0.012, -0.03], [0.5, 0.2, -0.85], [0.7, 0.7, 0], 'cup'), loader = (z: number) => hold(-1, [-0.066, 0.006, z], [0.75, 0.3, -0.6], [0.3, 0, -1], 'ball')
 const LOADER_IN = 0.68
 const REVOLVER: Key[] = [
-  { at: 0, hold: SUPPORT.revolver }, { at: 0.12, hold: drum }, { at: 0.22, hold: drum }, { at: 0.38, hold: away }, { at: 0.42, hold: away },
-  { at: 0.58, hold: loader(0.13) }, { at: LOADER_IN, hold: loader(0.055) }, { at: 0.75, hold: drum }, { at: 0.82, hold: drum }, { at: 0.95, hold: SUPPORT.revolver },
+  { at: 0, hold: away }, { at: 0.12, hold: drum }, { at: 0.22, hold: drum }, { at: 0.38, hold: away }, { at: 0.42, hold: away },
+  { at: 0.58, hold: loader(0.13) }, { at: LOADER_IN, hold: loader(0.055) }, { at: 0.75, hold: drum }, { at: 0.82, hold: drum }, { at: 0.97, hold: away },
 ]
 const port = hold(-1, [-0.008, -0.075, -0.03], [0.6, 0.5, -0.6], [0.3, 1, -0.2], 'ball'), belt = hold(-1, [-0.17, -0.3, 0.06], [0.4, 0.4, -0.8], [0.5, 0.8, 0], 'ball')
 /** Three shells go in, one after the other, and then the pump is worked. */
 const SHELLS = [0.12, 0.34, 0.56], SHELL = 0.2
 const SHOTGUN: Key[] = [{ at: 0, hold: SUPPORT.shotgun }, ...SHELLS.flatMap((s) => [{ at: s, hold: belt }, { at: s + SHELL * 0.62, hold: port }, { at: s + SHELL * 0.8, hold: port }]), { at: 0.84, hold: SUPPORT.shotgun }]
 
+/** Where the left hand gets what it throws, below the screen, and when it has it. */
+const POCKET = hold(-1, [-0.27, -0.5, -0.42], [-0.1, 1, 0], [0.4, 0.3, -1], 'ball'), DRAWN = 0.1
 // Gestures of the left hand, in the camera's space and in seconds. All of them stay clear of the crosshair
-const GESTURES: Record<Gesture, { keys: Key[]; time: number; fast: boolean }> = {
-  throw: { time: 0.4, fast: true, keys: [
-    { at: 0, hold: hold(-1, [-0.23, -0.1, -0.46], [-0.1, 1, 0.3], [0.2, 0.3, -1], 'ball') }, { at: 0.06, hold: hold(-1, [-0.23, -0.08, -0.45], [-0.1, 1, 0.4], [0.2, 0.4, -1], 'ball') },
-    { at: RELEASE, hold: hold(-1, [-0.19, -0.08, -0.66], [0, 0.8, -0.6], [0.2, -0.6, -1], 'ball') }, { at: 0.2, hold: hold(-1, [-0.12, -0.18, -0.8], [0.2, -0.1, -1], [0.3, -1, -0.1], 'open') },
-    { at: 0.4, hold: hold(-1, [-0.08, -0.32, -0.7], [0.4, -0.5, -1], [0.3, -1, 0], 'open') }] },
-  fling: { time: 0.34, fast: true, keys: [
+const GESTURES: Record<Gesture, { keys: Key[]; time: number; speed: number }> = {
+  // Down out of sight, and back up with what it throws
+  throw: { time: 0.56, speed: 24, keys: [
+    { at: 0, hold: POCKET }, { at: DRAWN, hold: POCKET }, { at: 0.2, hold: hold(-1, [-0.23, -0.08, -0.45], [-0.1, 1, 0.4], [0.2, 0.4, -1], 'ball') },
+    { at: RELEASE, hold: hold(-1, [-0.19, -0.08, -0.66], [0, 0.8, -0.6], [0.2, -0.6, -1], 'ball') }, { at: 0.36, hold: hold(-1, [-0.12, -0.18, -0.8], [0.2, -0.1, -1], [0.3, -1, -0.1], 'open') },
+    { at: 0.56, hold: hold(-1, [-0.08, -0.32, -0.7], [0.4, -0.5, -1], [0.3, -1, 0], 'open') }] },
+  fling: { time: 0.34, speed: 36, keys: [
     { at: 0, hold: hold(-1, [-0.24, -0.15, -0.55], [0, 0.4, -1], [0.7, -0.7, 0], 'ball') }, { at: 0.12, hold: hold(-1, [-0.17, -0.14, -0.84], [0.1, 0.2, -1], [0.4, -1, 0], 'open') },
     { at: 0.34, hold: hold(-1, [-0.18, -0.32, -0.7], [0.2, -0.3, -1], [0.4, -1, 0], 'open') }] },
-  point: { time: 0.5, fast: true, keys: [
+  point: { time: 0.5, speed: 36, keys: [
     { at: 0, hold: hold(-1, [-0.2, -0.17, -0.58], [0.1, 0.1, -1], [0.8, -0.6, 0], 'point') }, { at: 0.12, hold: hold(-1, [-0.17, -0.13, -0.72], [0.14, 0.12, -1], [0.8, -0.6, 0], 'point') },
     { at: 0.5, hold: hold(-1, [-0.18, -0.15, -0.68], [0.14, 0.1, -1], [0.8, -0.6, 0], 'point') }] },
-  recall: { time: 0.42, fast: true, keys: [
+  recall: { time: 0.42, speed: 36, keys: [
     { at: 0, hold: hold(-1, [-0.18, -0.12, -0.72], [0, 0.7, -0.7], [0.3, -0.5, -1], 'open') }, { at: 0.14, hold: hold(-1, [-0.18, -0.12, -0.74], [0, 0.7, -0.7], [0.3, -0.5, -1], 'open') },
     { at: 0.3, hold: hold(-1, [-0.22, -0.2, -0.54], [0, 0.6, -0.8], [0.6, -0.5, -0.6], 'fist') }, { at: 0.42, hold: hold(-1, [-0.23, -0.24, -0.52], [0, 0.6, -0.8], [0.6, -0.5, -0.6], 'fist') }] },
-  clench: { time: 0.6, fast: true, keys: [
+  clench: { time: 0.6, speed: 36, keys: [
     { at: 0, hold: hold(-1, [-0.2, -0.2, -0.6], [0, 1, -0.2], [0.35, 0.1, 1], 'open') }, { at: 0.12, hold: hold(-1, [-0.2, -0.14, -0.6], [0, 1, -0.1], [0.35, 0.1, 1], 'open') },
     { at: 0.24, hold: hold(-1, [-0.2, -0.15, -0.58], [0, 1, 0], [0.35, 0.1, 1], 'fist') }, { at: 0.6, hold: hold(-1, [-0.2, -0.17, -0.58], [0, 1, 0], [0.35, 0.1, 1], 'fist') }] },
 }
@@ -118,6 +119,8 @@ export class Grips {
     this.thrown = item === undefined ? null : item === 'turret' ? this.turret : this.grenade
     if (typeof item === 'number') this.grenade.material.color.set(item)
   }
+  /** What was thrown has already hit something close by: the hand no longer has it, and goes back to the gun. */
+  spent(): void { if (this.thrown && this.since < RELEASE) this.gesture = this.thrown = null }
   /** The right hand throws its gun away. */
   toss(): void { this.tossed = 0 }
 
@@ -149,14 +152,13 @@ export class Grips {
       if (b.gun === 'shotgun' && k > 0.84) left.p.z += b.pump
       this.load(b.gun, k, left, busy); left = this.on(b.right, left, left); key = 'reload'
     } else {
-      const s = b.long && b.gun === 'revolver' ? LONG : SUPPORT[b.gun]
-      left = this.on(b.right, s, left); key = b.gun
+      left = this.on(b.right, b.gun === 'revolver' ? away : SUPPORT[b.gun], left); key = b.gun
       if (b.gun === 'shotgun' && b.pump) left.p.addScaledVector(this.v.set(0, 0, 1).applyQuaternion(b.right.quaternion), b.pump)
     }
     if (k <= 0 || busy) this.load(b.gun, busy ? k : 0, null, busy)
-    this.hands.update(dt, { key: rightKey, hold: right }, { key, hold: left, fast: busy })
+    this.hands.update(dt, { key: rightKey, hold: right }, { key, hold: left, ...(this.gesture && { speed: GESTURES[this.gesture].speed }) })
 
-    for (const t of [this.grenade, this.turret]) t.visible = busy && this.thrown === t && this.since < RELEASE
+    for (const t of [this.grenade, this.turret]) t.visible = busy && this.thrown === t && this.since >= DRAWN && this.since < RELEASE
     if (busy && this.thrown) { this.thrown.position.copy(this.hands.left.at); this.thrown.quaternion.copy(this.hands.left.turn) }
   }
 

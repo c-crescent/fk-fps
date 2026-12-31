@@ -193,6 +193,8 @@ export class GunView {
   strike(): void { this.strikeTime = 0 }
   /** A throw or a sign with the left hand. `item` is what it throws: the turret, or a grenade of this colour. */
   sign(gesture: Gesture, item?: 'turret' | number): void { this.grips.sign(gesture, item) }
+  /** What the hand is throwing has already arrived. */
+  spent(): void { this.grips.spent() }
   /** One of two shotguns is thrown away. */
   toss(left: boolean): void { if (left) this.grips.sign('fling'); else this.grips.toss() }
 
@@ -238,7 +240,7 @@ export class GunView {
     this.revolvers[0]!.drum.position.set(-0.066 * open, 0.012 - 0.012 * open, -0.04)
     const blades = this.drawn > 0.4 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
     this.grips.update(dt, { gun: kind, right: this.right.group, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && this.drawn > 0.4 ? this.tinker.hammer : null,
-      shield: shield.visible ? shield : null, pump: this.pump.position.z, long: this.long.visible, reload: load }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + fall)
+      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + fall)
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-30 * dt))
   }
 }

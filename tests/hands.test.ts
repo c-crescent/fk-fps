@@ -18,7 +18,7 @@ function setUp(kit: KitId, both = false) {
 }
 
 describe('hands', () => {
-  it.each(['vector', 'deadeye', 'reaver', 'tinker'] as const)('%s holds its gun with both hands, also while it kicks', (kit) => {
+  it.each(['vector', 'reaver', 'tinker'] as const)('%s holds its gun with both hands, also while it kicks', (kit) => {
     const { view, grips, right, go } = setUp(kit), { hands } = grips
     const apart = () => [hands.right, hands.left].map((h) => h.at.distanceTo(right.position))
     const before = apart()
@@ -26,6 +26,14 @@ describe('hands', () => {
     view.fire(DEFAULT_TUNING)
     // The shotgun's pump takes the left hand along after a shot
     go(0.2, 0, () => apart().forEach((d, i) => { if (kit !== 'reaver' || i === 0) expect(d).toBeCloseTo(before[i]!, 4) }))
+  })
+
+  it('holds the revolver with one hand; the other only comes up to load it', () => {
+    const { view, grips, go } = setUp('deadeye'), { left, right } = grips.hands, low = () => left.at.y / -left.at.z
+    expect(right.at.y / -right.at.z).toBeGreaterThan(-0.6)
+    expect(low()).toBeLessThan(-0.75); view.fire(DEFAULT_TUNING); go(0.3, 0, () => expect(low()).toBeLessThan(-0.75))
+    go(0.4, 0.68); expect(low()).toBeGreaterThan(-0.5)
+    go(0.6); expect(low()).toBeLessThan(-0.75)
   })
 
   it('a second gun gets the left hand, on its own side', () => {
@@ -47,10 +55,19 @@ describe('hands', () => {
 
   it('a throw leaves the crosshair free and ends with the hand back on the gun', () => {
     const { view, grips, go } = setUp('vector'), rest = grips.hands.left.at.clone(), { at } = grips.hands.left
-    view.sign('throw', 0xff7a2c); go(STEP); expect(grips.grenade.visible).toBe(true)
-    go(0.6, 0, () => { expect(Math.hypot(at.x, at.y) / -at.z).toBeGreaterThan(0.15) })
+    view.sign('throw', 0xff7a2c)
+    // It comes into view in the hand, from below the screen
+    const edge = Math.tan((29 * Math.PI) / 180), shown: number[] = []
+    go(0.6, 0, () => { if (grips.grenade.visible) shown.push((at.y + 0.04) / -at.z); expect(Math.hypot(at.x, at.y) / -at.z).toBeGreaterThan(0.15) })
+    expect(shown[0]).toBeLessThan(-edge); expect(Math.max(...shown)).toBeGreaterThan(-0.3)
     expect(grips.grenade.visible).toBe(false)
     go(0.6); expect(at.distanceTo(rest)).toBeLessThan(0.002)
+  })
+
+  it('a grenade that hits something right in front of you is not still in the hand', () => {
+    const { view, grips, go } = setUp('vector')
+    view.sign('throw', 0xff7a2c); go(0.15); expect(grips.grenade.visible).toBe(true)
+    view.spent(); go(STEP); expect(grips.grenade.visible).toBe(false)
   })
 
   it('a sword or a shield is held too', () => {

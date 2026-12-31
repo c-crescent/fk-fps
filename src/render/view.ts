@@ -400,7 +400,7 @@ export class View {
         case 'mend': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 12, 3.5, 0.06, TINKER_COLOR); break
         case 'boost': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 24, 6, 0.07, 0xffc21a); this.shake = Math.min(1, this.shake + 0.2); break
         case 'hammerHit': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 14, 6, 0.05, 0xffe0a0); this.shake = Math.min(1, this.shake + 0.35); break
-        case 'turretBuild': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 20, 4, 0.08, 0x8a8f94); break
+        case 'turretBuild': this.gun.spent(); fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 20, 4, 0.08, 0x8a8f94); break
         case 'turretUp': case 'droneUp': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 16, 4, 0.06, TINKER_COLOR); break
         // Shots of turrets and drones end at e; the way back from there leads to the muzzle
         case 'turretShot': {
@@ -429,6 +429,7 @@ export class View {
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
         case 'explode': {
+          if (!world.special.items.some((g) => g.on && !g.mini)) this.gun.spent()
           this.shots.explode(e.x, e.y, e.z, e.value, world.special.color)
           fx.burst(e.x, e.y + 0.1, e.z, 0, 0.6, 0, 50, 9, 0.1, world.special.color); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 26, 6, 0.13, 0x4c5358)
           this.blast.position.set(e.x, e.y + 0.6, e.z); this.blast.intensity = 160

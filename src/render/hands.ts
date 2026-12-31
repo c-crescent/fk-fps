@@ -18,7 +18,7 @@ const SHAPES = {
 export type Shape = keyof typeof SHAPES
 
 /** Seconds until something thrown leaves the hand. The simulation throws at once; this is only how it looks. */
-export const RELEASE = 0.11
+export const RELEASE = 0.27
 const JOIN = 0.16, start = new THREE.Vector3()
 /** Moves something just thrown from its real place to one between your hand and there. Returns how big to draw it: 0 while the hand still has it, then from the size it has in the hand up to 1. `age` is in seconds. */
 export function leaveHand(at: THREE.Vector3, age: number, cam: THREE.Camera): number {
@@ -152,7 +152,7 @@ export class HandsView {
     const colors = CLOTHES[kit].map((c) => new THREE.Color(c)), a = this.geometry.getAttribute('color')
     this.slots.forEach((s, i) => { const c = colors[s]!; a.setXYZ(i, c.r, c.g, c.b) }); a.needsUpdate = true
   }
-  update(dt: number, right: { key: string; hold: Hold }, left: { key: string; hold: Hold; fast?: boolean }): void {
-    this.right.update(dt, right.key, right.hold, REACH); this.left.update(dt, left.key, left.hold, left.fast ? REACH * 2.4 : REACH)
+  update(dt: number, right: { key: string; hold: Hold }, left: { key: string; hold: Hold; speed?: number }): void {
+    this.right.update(dt, right.key, right.hold, REACH); this.left.update(dt, left.key, left.hold, left.speed ?? REACH)
   }
 }
