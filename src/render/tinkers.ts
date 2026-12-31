@@ -9,7 +9,7 @@ import { box, flat, lerp } from './rig'
 export const TINKER_COLOR = 0x35d07f
 const PALE = 0xe8e9e7, STEEL = 0x3a3f44, BLACK = 0x202326, GOLD = 0xffc21a
 const FIRE = 0xff5a14, FROST = 0x7fe0ff, SHOCK = 0xffe94a, SHIELD = 0x4aa3ff
-const PUFFS = 420, SMALL = 64
+const PUFFS = 300, SMALL = 64
 const painted = (g: THREE.BufferGeometry, color: number): THREE.BufferGeometry => {
   const c = new THREE.Color(color), n = g.getAttribute('position').count, plain = g.index ? g.toNonIndexed() : g
   plain.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: plain === g ? n : plain.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3))
@@ -45,7 +45,7 @@ export class TinkerView {
   private readonly shells: THREE.InstancedMesh; private readonly icicles: THREE.InstancedMesh; private readonly bombs: THREE.InstancedMesh
   private readonly wells: { core: THREE.Mesh; rim: THREE.Mesh }[]
   private readonly target: THREE.Mesh
-  private readonly puffs = new Batch(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, fog: false }), PUFFS)
+  private readonly puffs = new Batch(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false, fog: false }), PUFFS)
   /** Position, velocity, age, full life, size, kind. */
   private readonly p = new Float32Array(PUFFS * 10); private live = 0
   private spray = { left: 0, reach: 10, stream: false, frost: false, owed: 0 }
@@ -88,7 +88,7 @@ export class TinkerView {
     const barrels = new Map((Object.keys(BARRELS) as Barrel[]).map((k) => { const m = new THREE.Mesh(mergeGeometries(BARRELS[k]())!, paint); m.visible = false; head.add(m); return [k, m] as const }))
     const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 1), new THREE.MeshBasicMaterial({ fog: false })); orb.position.y = 0.27; head.add(orb)
     const packed = new THREE.Mesh(mergeGeometries([block(0.34, 0.34, 0.34, 0, 0, 0, PALE), block(0.36, 0.1, 0.36, 0, 0, 0, TINKER_COLOR)])!, paint)
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 5, 28), new THREE.MeshBasicMaterial({ color: GOLD, fog: false }))
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.02, 5, 28), new THREE.MeshBasicMaterial({ color: GOLD, fog: false }))
     for (const m of [foot, head, packed]) m.traverse((c) => { c.castShadow = true })
     this.group.add(foot, head, packed, ring)
     return { foot, post, head, barrels, orb, paint, packed, ring, bar: this.makeBar(0.9) }
@@ -103,7 +103,7 @@ export class TinkerView {
     const rotors = spots.map(([x, z]) => { const r = new THREE.Mesh(blade, blur); r.position.set(x * 0.36, 0.13, z * 0.2); air.add(r); return r })
     // Two tracks, wide and low
     ground.add(new THREE.Mesh(mergeGeometries([-1, 1].flatMap((x) => [block(0.16, 0.3, 0.78, x * 0.32, -0.42, 0, BLACK), block(0.18, 0.12, 0.5, x * 0.32, -0.42, 0, STEEL)]).concat(block(0.5, 0.2, 0.42, 0, -0.32, 0, STEEL), pipe(0.06, 0.5, 0, -0.1, 0.36, STEEL)))!, paint))
-    all.add(air, ground); all.traverse((c) => { c.castShadow = true }); this.group.add(all)
+    all.add(air, ground); all.traverse((c) => { c.castShadow = true }); all.scale.setScalar(0.8); this.group.add(all)
     return { all, air, ground, rotors, paint, mark, gun, bar: this.makeBar(0.55) }
   }
 
@@ -185,7 +185,7 @@ export class TinkerView {
       if (!i.alive) return
       b.air.visible = !d.ground; b.ground.visible = d.ground; b.gun.visible = i.role === 'gun' && !d.ground
       b.paint.emissive.setScalar(i.flash * 0.6); b.mark.color.set(i.role === 'shield' ? SHIELD : i.role === 'booster' ? GOLD : i.role === 'bomber' ? 0xff8a2a : TINKER_COLOR)
-      b.all.position.set(x, y + (d.ground ? -0.48 : 0), z)
+      b.all.position.set(x, y + (d.ground ? -0.57 : 0), z)
       // Leans into its flight
       const f = i.vx * Math.sin(i.yaw) + i.vz * Math.cos(i.yaw), s = i.vx * Math.cos(i.yaw) - i.vz * Math.sin(i.yaw), k = d.ground ? 0 : i.diving ? 0.05 : 0.025
       b.all.rotation.set(Math.max(-0.7, Math.min(1.1, f * k)) - i.kick * 0.12, i.yaw, Math.max(-0.5, Math.min(0.5, -s * k)), 'YXZ')
@@ -200,17 +200,17 @@ export class TinkerView {
     s.left -= dt
     if (s.left > 0) {
       // From the nozzle to a point well inside the reach, so both agree where the flame ends
-      s.owed += dt * (s.stream ? 260 : 210) * this.scale
+      s.owed += dt * (s.stream ? 300 : 340) * this.scale
       const from = this.v.set(0.17, -0.13, -0.8).applyMatrix4(cam.matrixWorld), to = this.w.set(0, 0, -s.reach).applyMatrix4(cam.matrixWorld).sub(from), l = to.length(), life = s.stream ? 0.34 : 0.42
       to.divideScalar(l)
       for (; s.owed >= 1; s.owed--) {
         if (this.live >= PUFFS) continue
-        const o = this.live++ * 10, wide = s.stream ? 0.025 : Math.tan((FLAME.cone * Math.PI) / 180) * 0.8, v = (l / life) * (0.8 + Math.random() * 0.25), a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * wide, start = Math.random() * dt
+        const o = this.live++ * 10, wide = s.stream ? 0.025 : Math.tan((FLAME.cone * Math.PI) / 180) * 0.8, v = (l / life) * (0.8 + Math.random() * 0.25), a = Math.random() * 6.283, r = (s.stream ? Math.random() : 0.45 + 0.55 * Math.random()) * wide, start = Math.random() * dt
         // Any two directions across the flame will do
         const ax = Math.cos(a) * r, ay = Math.sin(a) * r, e = cam.matrixWorld.elements
         p[o + 3] = (to.x + e[0]! * ax + e[4]! * ay) * v + player.vx; p[o + 4] = (to.y + e[1]! * ax + e[5]! * ay) * v; p[o + 5] = (to.z + e[2]! * ax + e[6]! * ay) * v + player.vz
         p[o] = from.x + p[o + 3]! * start; p[o + 1] = from.y + p[o + 4]! * start; p[o + 2] = from.z + p[o + 5]! * start
-        p[o + 6] = start; p[o + 7] = life * (0.75 + Math.random() * 0.3); p[o + 8] = (s.stream ? 0.2 : 0.42) * (0.6 + Math.random() * 0.7); p[o + 9] = s.frost ? 1 : 0
+        p[o + 6] = start; p[o + 7] = life * (0.75 + Math.random() * 0.3); p[o + 8] = (s.stream ? 0.17 : 0.34) * (0.6 + Math.random() * 0.7); p[o + 9] = s.frost ? 1 : 0
       }
     } else s.owed = 0
     for (let i = 0; i < this.live; i++) {
@@ -218,7 +218,7 @@ export class TinkerView {
       if (p[o + 6]! >= p[o + 7]!) { const last = --this.live; if (last !== i) { p.copyWithin(o, last * 10, last * 10 + 10); i-- } continue }
       const k = p[o + 6]! / p[o + 7]!, frost = p[o + 9]!
       p[o]! += p[o + 3]! * dt; p[o + 1]! += (p[o + 4]! + (frost ? -0.5 : 1.8) * k) * dt; p[o + 2]! += p[o + 5]! * dt
-      const size = p[o + 8]! * (0.08 + 0.92 * k ** 0.8) * (k > 0.75 ? (1 - k) * 4 : 1), c = this.tint
+      const size = p[o + 8]! * (0.12 + 0.88 * k ** 0.6) * (k > 0.75 ? (1 - k) * 4 : 1), c = this.tint
       if (frost) c.setRGB(lerp(0.85, 0.12, k), lerp(1, 0.55, k), 1); else c.setRGB(1, lerp(0.85, 0.08, k ** 0.7), lerp(0.35, 0, Math.min(1, k * 3)))
       this.puffs.put(i, p[o]!, p[o + 1]!, p[o + 2]!, size); this.puffs.color(i, c.r, c.g, c.b)
     }
@@ -243,7 +243,7 @@ export class TinkerHands {
     this.fuel = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 1, 10).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); this.fuel.position.set(0, -0.085, 0.02)
     this.pilot = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 5).rotateX(-Math.PI / 2).translate(0, 0, -0.03), new THREE.MeshBasicMaterial()); this.pilot.position.set(0, -0.022, -0.5)
     this.gun.add(this.fuel, this.pilot); this.gun.visible = false
-    this.hammer.add(new THREE.Mesh(mergeGeometries([block(0.034, 0.5, 0.034, 0, 0.1, 0, 0x2b2f33), block(0.04, 0.16, 0.04, 0, -0.1, 0, TINKER_COLOR), block(0.1, 0.11, 0.22, 0, 0.37, -0.02, PALE), block(0.115, 0.125, 0.05, 0, 0.37, -0.13, STEEL), block(0.05, 0.07, 0.12, 0, 0.38, 0.13, STEEL)])!, paint)); this.hammer.visible = false
+    this.hammer.add(new THREE.Mesh(mergeGeometries([block(0.034, 0.5, 0.034, 0, 0.1, 0, 0x2b2f33), block(0.04, 0.16, 0.04, 0, -0.1, 0, TINKER_COLOR), block(0.1, 0.11, 0.22, 0, 0.37, -0.02, PALE), block(0.115, 0.125, 0.05, 0, 0.37, -0.13, STEEL), block(0.05, 0.07, 0.12, 0, 0.38, 0.13, STEEL)])!, paint)); this.hammer.visible = false; this.hammer.scale.setScalar(0.62)
   }
   show(fuel: number, frost: boolean): void {
     this.fuel.scale.z = Math.max(0.002, fuel * 0.18); const color = frost ? 0x7fe0ff : 0xff8a2a
@@ -257,7 +257,7 @@ export class TinkerHands {
     // 0 at rest, below 0 raised, 1 struck
     const at = h.lands > 0 ? (k < 0.6 ? -Math.sin((k / 0.6) * Math.PI / 2) : lerp(-1, 1, ((k - 0.6) / 0.4) ** 2)) : h.since < 0.08 ? 1 : Math.max(0, 1 - (h.since - 0.08) / 0.22) ** 2
     const up = Math.max(0, -at), down = Math.max(0, at)
-    this.hammer.position.set(0.25 - down * 0.17 + x, -0.24 + up * 0.13 - down * 0.02 + y - (1 - drawn) * 0.6, -0.48 - down * 0.14 - blow * 0.15)
-    this.hammer.setRotationFromEuler(this.turn.set(-0.25 + up * 0.75 - down * 1.15, 0.1, -0.12 + down * 0.35))
+    this.hammer.position.set(0.27 - down * 0.17 + x, -0.27 + up * 0.13 - down * 0.02 + y - (1 - drawn) * 0.6, -0.48 - down * 0.14 - blow * 0.15)
+    this.hammer.setRotationFromEuler(this.turn.set(-0.45 + up * 0.95 - down * 1.15, 0.1, -0.12 + down * 0.35))
   }
 }

@@ -90,7 +90,7 @@ export const TURRET = {
 }
 /** Damage values are multiples of the drone's own damage. */
 export const DRONE = {
-  rate: 3, range: 18, height: 2.4, side: 1.9, ahead: 2.2, back: 0.8, speed: 15, far: 28,
+  rate: 3, range: 18, height: 2.7, side: 2.3, ahead: 3, back: 0.8, speed: 15, far: 28,
   // Shift: how close to the crosshair a machine has to be, how long the order lasts, and how much faster it then fires
   pick: 12, order: 6, orderRate: 2, orderStop: 4, orderReach: 45,
   shieldEvery: 6, shieldGives: 15, shieldMost: 30,
@@ -101,6 +101,6 @@ export const DRONE = {
   knock: 13, knockTime: 0.28,
   wellRadius: 7, wellTime: 2.2, wellPull: 7, wellDamage: 8, wellBlast: 4,
   // Grounded
-  ground: 1.9, groundHealth: 1.6, groundSpeed: 11, chargeEvery: 6, chargeSpeed: 22, chargeReach: 12, chargeWide: 1.5, charge: 9, chargePush: 10,
+  ground: 1.9, groundHealth: 1.6, groundSpeed: 11, groundAhead: 5.5, chargeEvery: 6, chargeSpeed: 22, chargeReach: 12, chargeWide: 1.5, charge: 9, chargePush: 10,
   waveEvery: 5, wave: 7, waveRadius: 4.5,
 }

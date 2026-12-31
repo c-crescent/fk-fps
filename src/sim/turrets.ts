@@ -68,8 +68,7 @@ export class Turrets {
   /** Nothing to throw, but one to take down. */
   get standing(): boolean { return this.out.length >= this.most }
   get label(): string {
-    const name = this.has('elemental') ? 'Elemental turret' : this.has('rifleTurret') ? 'Rifle turret' : this.has('cannon') ? 'Cannon turret' : 'Turret'
-    return this.pair && this.stock > 0 ? `${name} ${this.stock}` : name
+    return this.pair && this.stock > 0 ? `Turret ${this.stock}` : 'Turret'
   }
   /** What the box in the corner shows: the health of a turret while it stands, and then the wait. */
   ready(t: Tuning): number {

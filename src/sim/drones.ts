@@ -297,6 +297,12 @@ export class Drones extends Moves {
     d.trick = DRONE.chargeEvery; d.dx = dx / l; d.dz = dz / l; d.charging = (l + 2.5) / DRONE.chargeSpeed; d.struck.clear()
     this.d.events.push('droneCharge', d.x, d.middle, d.z, d.dx, 0, d.dz)
   }
+  /** Ahead of you and to the left, where your weapon does not hide it, if there is room. */
+  private beside(d: Drone, i: number, nav: Nav | null): { x: number; z: number } {
+    const { player: p, physics } = this.d, side = i ? DRONE.side : -DRONE.side, c = Math.cos(this.facing), s = Math.sin(this.facing), dx = c * side - s * DRONE.groundAhead, dz = -s * side - c * DRONE.groundAhead, l = Math.hypot(dx, dz), x = p.x + dx, z = p.z + dz
+    const open = physics.wallDistance(p.x, p.y + 0.6, p.z, dx / l, 0, dz / l, l + 0.5) >= l + 0.5 && !physics.inPit(x, z, 0.5) && nav?.clear(d.x, d.y, d.z, x, z) !== false
+    return open ? { x, z } : p
+  }
   private drive(d: Drone, dt: number, t: Tuning): void {
     const { player: p, physics } = this.d, nav = this.d.nav(), i = this.all.indexOf(d), sent = this.order?.alive ? this.order : null
     let wx = 0, wz = 0
@@ -313,7 +319,7 @@ export class Drones extends Moves {
       }
     } else {
       // Straight there if it can, otherwise along the machines' own map, which always leads to you
-      const goal = sent && nav?.clear(d.x, d.y, d.z, sent.x, sent.z) !== false ? sent : p, stop = goal === p ? 2 : DRONE.orderStop + wide(sent!)
+      const goal = sent && nav?.clear(d.x, d.y, d.z, sent.x, sent.z) !== false ? sent : home < 9 ? this.beside(d, i, nav) : p, stop = goal === sent ? DRONE.orderStop + wide(sent!) : goal === p ? 2 : 0.5
       let gx = goal.x - d.x, gz = goal.z - d.z
       const far = Math.hypot(gx, gz)
       if (goal === p && far > 2 && nav && !nav.clear(d.x, d.y, d.z, p.x, p.z)) { const n = nav.nodeAt(d.x, d.y, d.z), to = n < 0 ? -1 : nav.next[n]!; if (to >= 0) { gx = nav.x[to]! - d.x; gz = nav.z[to]! - d.z } }

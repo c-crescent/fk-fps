@@ -46,12 +46,15 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 | Vector | Rifle | Dash along the ground. The Dash Jump and other forms are upgrades | Grenade |
 | Deadeye | Revolver | Dodge Roll | Dual wielding for 5 s |
 | Reaver | Shotgun | Short Blink | Reap: damage resistance and life steal |
+| Tinker | Flamethrower | A flying drone that Shift sends at a machine; no movement of its own | A thrown turret that stays until destroyed |
 
 Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack. All of them are in [UPGRADES.md](UPGRADES.md).
 
-### Later: a builder
-The owner wants a class that builds things. Nothing about it is designed yet. Until then, machines that fight on their own stay out of the other classes' upgrades.
-- To reuse: the Shoulder Turret, once Vector's third Lock-on upgrade. Right click raised a turret at your left shoulder for 6 s, then a wait of 8 s. It shot the closest machine in sight within 35 m, behind you too, 8 times a second for 60% of the rifle's damage. Its code is in git up to commit b3b9cae (`runTurret` in `src/sim/rifle.ts`, `updateTurret` in `src/render/gun.ts`).
+### Tinker, the builder
+The owner's own design: a class whose machines do much of the fighting. Its flamethrower is short and never reloads; its turret and drone keep shooting while you move, and the machines go for them too.
+- Turrets and drones have health, can be hit by every attack, and only belong to this class. Machines that fight on their own stay out of the other classes' upgrades.
+- They never take your place: some machines always come for you, so standing behind a turret is no safe spot.
+- The old Shoulder Turret is not reused. Its code is in git up to commit b3b9cae.
 
 ## Machines
 | Machine | Role | Job | Attack | Weak point |

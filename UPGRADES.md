@@ -1,12 +1,12 @@
 # Upgrades
 
-Every upgrade in version 0.1, with its numbers and the reasoning behind it. Everything here is built: the offers, all Utility and Stats cards, and the three trees of every class. Reaver's Shotgun and Blink trees are the owner's design; the rest of Reaver is built from a proposal that the owner has not confirmed.
+Every upgrade, with its numbers and the reasoning behind it. Everything here is built: the offers, all Utility and Stats cards, and the three trees of every class. Reaver's Shotgun and Blink trees are the owner's design; the rest of Reaver is built from a proposal that the owner has not confirmed.
 
 The numbers are first guesses and will keep changing. The game's own are in `src/content`; if the two differ, the code is right. Items marked "Reading" are interpretations, not decisions.
 
 ## Cooldowns
 The owner's rule for everything here: a cooldown starts counting only when the skill is fully over (DESIGN.md).
-- Counts as part of the skill: a grenade, its splinters and Acid; the way back of Backwards Dash; Rebound's second; Afterguard; Delayed's tracer, Illusion, Vanish and Stampede; the thrown shield; a Vault until it lands; a Dash Cut; Block's 0.3 s.
+- Counts as part of the skill: a grenade, its splinters and Acid; the way back of Backwards Dash; Rebound's second; Afterguard; Delayed's tracer, Illusion, Vanish and Stampede; the thrown shield; a Vault until it lands; a Dash Cut; Block's 0.3 s; a standing turret; a drone's order.
 - Does not count, a reading the owner has not confirmed: what it did to machines (slowed, marked, burning, stunned), health it gave you (Overhealth, Overfill), and Extra Charge's next attack, which has no time limit.
 
 ## Offers
@@ -17,8 +17,9 @@ The owner's rule for everything here: a cooldown starts counting only when the s
 ## Classes
 Each kit is a class with its own upgrade trees.
 - **Vector**: starts with the Rifle, Dash and Grenade.
-- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Unlocked by the first Kestrel.
-- **Reaver**: the Shotgun class. Starts with the Shotgun, Blink and Reap. Unlocked by the second Kestrel.
+- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Unlocked by a Kestrel kill.
+- **Reaver**: the Shotgun class. Starts with the Shotgun, Blink and Reap. Unlocked by a Kestrel kill.
+- **Tinker**: the builder. Starts with the Flamethrower, a Turret and a Drone. Unlocked by a Kestrel kill.
 
 ## Weapon upgrades
 Every weapon has 3 variants, all straight upgrades. Each variant branches into 3 more.
@@ -45,7 +46,7 @@ Notes
 - Right click belongs to the weapon; the dash is on Shift only.
 - Numbers are in `RIFLE` in `src/content/upgrades.ts`. Damage is a multiple of the rifle's damage, so weapon damage upgrades keep counting.
 - Reading: Fork splits towards several enemies behind the first; Pierce carries on in a straight line.
-- Missile Volley replaced the Shoulder Turret, because the owner wants to keep automated helpers for a builder class (DESIGN.md). Its numbers and these readings are first guesses:
+- Missile Volley replaced the Shoulder Turret, because automated helpers belong to the Tinker (DESIGN.md). Its numbers and these readings are first guesses:
   - A missile does 4 times the rifle's damage (80), which destroys a Scrapper, Gunner or Squib. It has no blast, does not hit weak points and loses nothing over distance.
   - It marks what is within 5° of the crosshair, in plain sight and up to 50 m away: a new machine every 0.06 s, the same one again every 0.2 s. No machine gets more marks than it takes to destroy it, so small ones take one (a Lancer two) and big ones up to all six.
   - Marks stay while the button is held, even behind a wall, where they turn blue: missiles steer, but walls stop them. The rifle keeps firing meanwhile.
@@ -278,6 +279,67 @@ Notes
 - Everything of the Reaver's own that glows (tracer, illusion, Burst, Drain Field's ring, the edge of the screen during Reap) is purple. Red stays for danger.
 - The special's box says "Q: Release" while there is extra health to spend. Bonuses, and the wait for the move on left and right click, show above the health bar.
 - `tests/reaver.test.ts` prints how strong each shotgun path is.
+
+## Tinker
+Decided by the owner: the flamethrower, its fuel, the hammer on 2, the turret, the drone, and what every upgrade does. The titles of some cards, the numbers (`src/content/tinker.ts` and the Tinker group of the tuning panel) and the readings below are first guesses. "Summons" are turrets and drones.
+
+- Flamethrower: a cone of 11° to each side, 10 m long. 12 damage, 10 times a second, to everything in it; never a weak point. A full tank of 100 burns for 4 s. It never reloads: after 0.25 s without firing it refills, from empty in 3 s.
+- Turret (Q): thrown, unfolds in 1.2 s, 160 health. 4.5 shots a second of 12, up to 26 m. It stays until it is destroyed or you take it down; only then the 10 s wait begins.
+- Drone (Shift): always there, 60 health, 3 shots a second of 9, up to 18 m. Shift sends it at the machine under the crosshair for up to 6 s, where it shoots twice as fast; then a 5 s wait. Destroyed, it rebuilds itself in 8 s.
+
+### Flamethrower
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Repair** | A hammer on 2: 60 damage to everything within 3.2 m in front, 1.6 times a second, and 45 health for a turret it hits | **Field Service**: also 30 health for drones within 7 m, and each blow brings a destroyed one back 2.5 s sooner |
+| | | **Overclock**: a struck turret does 60% more damage for 8 s |
+| | | **Salvage**: 40% of the hammer's damage to machines repairs the turret, at any distance |
+| **Freezethrower** | 15% less damage, halves movement for 2 s | **Deep Freeze**: stops small machines for 1.8 s after 0.8 s of frost, big ones for 1 s after 2.2 s |
+| | | **Brittle**: 50% more damage from summons for 3 s |
+| | | **Icicles**: 2.5 a second, 46 damage each, fly far, slow, and can hit weak points |
+| **Burn** | 96 damage over 3 s, renewed by every touch | **Spreading Fire**: burning machines light others within 3.5 m |
+| | | **Fire Stream** (right click): 30 m, narrow, 20% more damage, 1.8 times the fuel |
+| | | **Focused Flame**: weak point damage while the crosshair is on one |
+
+### Turret
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Elemental** | Shots take turns: a weak burn, a 30% slow, a jump to a second machine | **Fire**: strong burn, looks for machines that do not burn yet |
+| | | **Frost**: halves movement, 25% more damage, looks for machines not slowed yet |
+| | | **Lightning**: also hits up to 4 machines within 5.5 m of the target |
+| **Rifle** | 1.1 shots a second of 62, up to 36 m | **Sniper**: 150 damage every 1.8 s at any distance, at the machine with the most health |
+| | | **Shotgun**: 108 damage in a 20° cone, 11 m |
+| | | **Sticky**: sticks to walls and roof beams; 72 damage |
+| **Cannon** | 84 damage within 3 m, every 1.7 s | **Mortar**: 120 within 4.2 m, over cover |
+| | | **Acid**: 3 m of acid for 4 s, 18 damage a second and a 30% slow |
+| | | **Heat Missile**: 120 within 4.5 m, follows its target |
+
+### Drone
+| Level 1 | What it does | Level 2: one of |
+|---|---|---|
+| **Second Drone** | Two drones | **Shield Drone**: 15 shield every 6 s, at most 30 |
+| | | **Dive Bomber**: 117 damage within 4 m, then rebuilt in 4 s |
+| | | **Booster**: 35% more damage for your own weapon, 5 of every 10 s |
+| **Cluster Bombs** | Every 4.5 s: 45 damage and four small bombs of 23 | **Knockback**: throws small machines away |
+| | | **Chain Clusters**: each small bomb makes three smaller ones of 13 |
+| | | **Gravity Bomb**: pulls machines within 7 m together for 2.2 s, then 72 damage |
+| **Grounded** | Drives: 1.9 times the damage, 1.6 times the health | **Charge**: every 6 s, 81 damage to all it runs through |
+| | | **Shock Wave**: every 5 s, 63 damage within 4.5 m |
+| | | **Second Turret**: no drone and nothing on Shift, but two turrets at once |
+
+Readings, not confirmed by the owner
+- Q again takes a standing turret down and starts the wait. With Second Turret only once both stand. In a new room, or after falling into a pit, it is back in your hands.
+- About two of three machines go for a turret or drone when it is closer than you. Every third one, the Adder and the Magnet always go for you.
+- Shift without a machine near the crosshair does nothing and costs nothing. The wait starts when the order ends or its target falls.
+- "Lifesteal but only for the turret" is Salvage: the turret gets the health, wherever it stands.
+- The Shield Drone, Dive Bomber and Booster take the second drone's place: it does that instead of shooting. The Dive Bomber's own explosion does not count as a loss.
+- Cluster bombs come on top of the drone's shots. Gravity Bomb replaces the bombs, not the shots.
+- "Icicles can crit" means they can hit weak points. Focused Flame does the same for fire.
+- Brittle counts for everything summons do, burns and acid included. Kills by summons count as yours, for healing too.
+- Every summon's cards stay useful: the class is never offered Timed Reload or weak point damage, and with Second Turret no cards about the drone or the Shift skill.
+
+Notes
+- `tests/tinker.test.ts` prints how strong each turret and drone is, and how long waves take. On one machine: plain turret 54 damage a second, other turrets 45 to 88; plain drone 27, others up to 62. Simulated waves take 0.8 to 1.6 times Vector's time and about as long as the Reaver's.
+- Everything of the Tinker's own is green.
 
 ## Utility upgrades
 Shared across all classes. These have no levels or branches.

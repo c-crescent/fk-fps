@@ -45,6 +45,10 @@ describe('flamethrower', () => {
     run(w, 3, { fire: true }); expect(seen.get('dry')).toBe(1); expect(weapon.reloading).toBe(0); tap(w, { reload: true }); expect(weapon.reloading).toBe(0)
     run(w, T.flameRefill + 0.3); expect(weapon.ammo).toBe(T.flameFuel); expect(seen.has('reload')).toBe(false)
   })
+  it('on the target range everything works on the dummies too', () => {
+    const hits = (o: Partial<Command>, seconds: number) => { const w = new World({ ...T }, { seed: 4, kit: 'tinker' }); w.player.teleport(-3.5, 0.05, 8); tap(w, { special: !o.fire, pitch: -0.3 }); run(w, seconds, o); return w }
+    expect(hits({ fire: true }, 2).stats.kills).toBeGreaterThan(0); expect(hits({}, 6).stats.kills).toBeGreaterThan(0)
+  })
   it('walls stop it', () => { const w = arena({ room: 0 }); w.player.teleport(0, 0.05, 21); alone(w); run(w, 0.1); seen.clear(); run(w, 0.5, { yaw: Math.PI, fire: true }); expect(seen.get('flame')).toBeGreaterThan(3) })
   it('Freezethrower halves movement; Deep Freeze stops machines; Brittle adds to what the turret does', () => {
     const w = arena({ weapon: ['freeze', 'freezeSolid'] }), m = put(w, 0, 5, 0, 'gunners', 1e6, true); alone(w); run(w, 0.3, { ...aimAt(w, m), fire: true }); expect(m.slowFor).toBeGreaterThan(1); expect(m.slowTo).toBe(FLAME.slow)
@@ -103,7 +107,7 @@ describe('turret', () => {
 describe('drone', () => {
   it('is always there, follows you, and shoots what is close', () => {
     const w = arena(), d = w.drones!.all[0]!, m = put(w, 0, 10); run(w, 3); expect(lost(m)).toBeGreaterThan(30); expect(d.alive).toBe(true); expect(w.drones!.all[1]!.alive).toBe(false); w.fight!.gunners[0]!.damage(1e9)
-    run(w, 1.5, { forward: 1 }); run(w, 1.5); expect(Math.hypot(d.x - w.player.x, d.z - w.player.z)).toBeLessThan(3)
+    run(w, 1.5, { forward: 1 }); run(w, 1.5); expect(Math.hypot(d.x - w.player.x, d.z - w.player.z)).toBeLessThan(4.2)
   })
   it('Shift sends it at the machine under the crosshair, never moves you, and the wait starts when the order ends', () => {
     const w = arena(), m = put(w, 0, 30), near = put(w, 1, 6, 3), d = w.drones!.all[0]!, z = w.player.z; tap(w, { ...aimAt(w, m), movement: true }); expect(w.drones!.order).toBe(m); run(w, 2.5); expect(Math.hypot(d.x - m.x, d.z - m.z)).toBeLessThan(7); expect(lost(m)).toBeGreaterThan(20); expect(w.player.z).toBeCloseTo(z, 5)

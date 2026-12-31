@@ -36,6 +36,9 @@ export interface WorldOptions { seed: number; /** The class; Vector unless told 
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, NEW_ROOM = 3.5, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
+/** Many small hits a second: only a hint of the white flash, so a machine keeps its colour. */
+const faint = (t: Foe): void => { t.flash = Math.min(t.flash, 0.35) }
+
 export class World {
   readonly events = new EventQueue()
   readonly physics: Physics
@@ -126,7 +129,7 @@ export class World {
       const turrets = this.turrets = new Turrets(yard), drones = this.drones = new Drones(yard)
       this.player.moves = drones
       summons.lost = (s) => { if (s instanceof Turret) turrets.fell(s); else if (s instanceof Drone) drones.fell(s) }
-      this.rifle = new Flamethrower(gear, { fire, summons: summons.list, sear: (foe, amount, weak) => { if (this.harm(foe, amount, weak)) this.killed(foe, 0, 0.5, 0, weak) }, power: () => drones.power,
+      this.rifle = new Flamethrower(gear, { fire, summons: summons.list, sear: (foe, amount, weak) => { const dead = this.harm(foe, amount, weak); faint(foe); if (dead) this.killed(foe, 0, 0.5, 0, weak) }, power: () => drones.power,
         overclock: (s, seconds) => { if (s instanceof Turret) s.boost = seconds }, hasten: (seconds) => drones.hasten(seconds) })
     } else this.rifle = new (kit === 'deadeye' ? Revolver : kit === 'reaver' ? Shotgun : Rifle)(gear)
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
@@ -433,7 +436,7 @@ export class World {
   private readonly sting = (t: Foe, amount: number): void => {
     this.aided = true
     const dead = this.harm(t, amount)
-    this.aided = false
+    this.aided = false; faint(t)
     if (dead) this.killed(t, 0, 0.5, 0, false)
   }
   private readonly scald = (m: Machine, amount: number): void => this.burn(m, amount * (m.brittleFor > 0 ? FLAME.brittle : 1))
