@@ -42,6 +42,19 @@ export abstract class CrowdView {
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
 export const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0, tilt = 0): THREE.BufferGeometry =>
   new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z)
-export const flat = (color = 0xffffff): THREE.Material => new THREE.MeshLambertMaterial({ color, flatShading: true })
+/** Shared by every machine: how much they glow on their own, so dark limbs do not vanish in a dark room. */
+const glow = { glowBy: { value: 0 }, rimLight: { value: new THREE.Color(0) } }
+export function setGlow(by: number, rim: number, color: number): void { glow.glowBy.value = by; glow.rimLight.value.set(color).multiplyScalar(rim) }
+export const flat = (color = 0xffffff): THREE.Material => {
+  const m = new THREE.MeshLambertMaterial({ color, flatShading: true })
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, glow)
+    s.fragmentShader = 'uniform float glowBy; uniform vec3 rimLight;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
+      `float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+      outgoingLight += diffuseColor.rgb * glowBy + rimLight * (0.06 + edge * edge * 0.5);
+      #include <opaque_fragment>`)
+  }
+  return m
+}
 /** Shared colour language: pale head is the weak point, glowing head means an attack is coming. */
 export const HEAD = new THREE.Color(0xfff3d6), HOT = new THREE.Color(5, 3.6, 0.7), WHITE = new THREE.Color(1, 1, 1)

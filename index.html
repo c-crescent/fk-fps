@@ -5,6 +5,7 @@
 <title>fk-fps</title>
 <meta name="claude:search" content="A first-person shooter test range that runs in the browser with mouse and keyboard. Fight waves of small melee machines and gunners that shoot dodgeable bolts, plus a big stomper whose floor rings you jump over and a ram whose charge you sidestep and a mortar that shells marked floor, in a bright gray-box room by running, jumping, leaping, shooting, striking and throwing grenades. Kills restore health, after each wave you choose one of three upgrades, and a flying gunship boss waits at the end. Also has a target range, live sliders for how everything feels, and a frame-rate stress test.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -14,13 +15,13 @@
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hitmark"><i></i><i></i><i></i><i></i></div>
   <div id="reloadbar" class="reload"><b></b><s id="reloadzone" hidden></s></div><div id="reloadbar2" class="reload"><b></b><s id="reloadzone2" hidden></s></div>
-  <div id="score"><span id="roombox"><b id="room">1</b> room</span><span id="wavebox"><b id="wave">–</b> wave</span><span id="leftbox"><b id="left">0</b> left</span><span><b id="kills">0</b> destroyed</span><span><b id="accuracy">–</b> accuracy</span><span id="weakbox"><b id="weak">0</b> weak-point hits</span></div>
+  <div id="score"><span id="roombox">Room <b id="room">1</b></span><span id="wavebox">Wave <b id="wave">–</b></span><span id="leftbox"><b id="left">0</b> left</span><span class="tally"><b id="kills">0</b> destroyed</span><span class="tally"><b id="accuracy">–</b> accuracy</span><span id="weakbox" class="tally"><b id="weak">0</b> weak-point hits</span></div>
   <div id="boss" hidden><span>Kestrel</span><div class="bars"><div><b></b><i></i></div><div hidden><b></b></div></div></div>
   <div id="ammo"><b id="rounds">30</b><span id="magsize">/ 30</span></div>
   <div id="slots" hidden><span><kbd>1</kbd> Shotgun</span><span><kbd>2</kbd> Sword</span></div>
-  <div id="alt" hidden><span></span><div><b></b></div></div>
-  <div id="special"><span>Grenade</span><div><b></b></div></div>
-  <div id="dash"><span>Dash</span><div><b></b></div></div>
+  <div id="alt" hidden><kbd>RMB</kbd><span></span><div><b></b></div></div>
+  <div id="special"><kbd>Q</kbd><span>Grenade</span><div><b></b></div></div>
+  <div id="dash"><kbd>Shift</kbd><span>Dash</span><div><b></b></div></div>
   <div id="perks"></div>
   <div id="health"><b id="hp">100</b><div><i id="hpbar"></i></div></div>
   <div id="vignette"></div>
@@ -33,7 +34,7 @@
     <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or move the mouse and click</p>
     <p id="card-owned"></p>
   </div>
-  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><p id="unlocked" hidden></p><p id="go-on" hidden>Press <b>E</b> to carry on into cycle 2 with this build.</p><p><b>Click</b> or press <b>R</b> to go again. <b>Esc</b> for the menu.</p></div>
+  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><dl id="dead-stats"></dl><p id="dead-build"></p><p id="unlocked" hidden></p><p id="go-on" hidden><kbd>E</kbd> Carry on into cycle 2 with this build</p><p class="next"><kbd>R</kbd> or click: go again <kbd>Esc</kbd> menu</p></div>
   <div id="keys"><kbd>T</kbd> tune feel <kbd>F</kbd> frame stats <kbd>Esc</kbd> menu</div>
 </div>
 
@@ -49,18 +50,11 @@
   <section id="lead">
     <h1>fk-fps</h1>
     <p id="status">Loading physics…</p>
-    <div class="row" id="kits" role="group" aria-label="Class"></div>
+    <div id="kits" role="group" aria-label="Class"></div>
     <p id="kit-text"></p>
-    <p id="unlock-text" hidden></p>
     <button id="play" class="big" disabled>Fight</button>
     <button id="restart" hidden>Restart run</button>
     <p id="owned" hidden></p>
-    <h2>Controls</h2>
-    <dl class="keys">
-      <dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, left button fires</dd>
-      <dt>Space</dt><dd>Jump</dd><dt>Shift</dt><dd id="shift-does">Dash, or your movement upgrade</dd><dt>Right mouse</dt><dd>Weapon upgrade, once you have one</dd><dt>1 and 2</dt><dd>Shotgun and sword, once a Reaver has it</dd><dt>Q or G</dt><dd id="q-does">Grenade</dd>
-      <dt>E, V or wheel click</dt><dd>Melee</dd><dt>R</dt><dd>Reload</dd>
-    </dl>
   </section>
   <section id="debug" hidden>
     <h2>Debug</h2>
@@ -84,16 +78,29 @@
     <dl class="keys"><dt>T</dt><dd>Tune feel</dd><dt>F</dt><dd>Show or hide frame stats</dd></dl>
   </section>
   <section id="side">
-    <h2>Settings</h2>
-    <div class="row" id="presets"><button data-preset="high">High (Windows)</button><button data-preset="balanced">Balanced (Mac)</button></div>
+    <div class="row" id="tabs" role="tablist"><button role="tab" id="tab-controls" aria-controls="controls">Controls</button><button role="tab" id="tab-settings" aria-controls="settings">Settings</button></div>
+    <div id="controls" role="tabpanel" aria-labelledby="tab-controls">
+    <dl class="keys">
+      <dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, left button fires</dd>
+      <dt>Space</dt><dd>Jump</dd><dt>Shift</dt><dd id="shift-does">Dash, or your movement upgrade</dd><dt>Right mouse</dt><dd>Weapon upgrade, once you have one</dd><dt>1 and 2</dt><dd>Shotgun and sword, once a Reaver has it</dd><dt>Q or G</dt><dd id="q-does">Grenade</dd>
+      <dt>E, V or wheel click</dt><dd>Melee</dd><dt>R</dt><dd>Reload</dd>
+    </dl>
+    </div>
+    <div id="settings" role="tabpanel" aria-labelledby="tab-settings">
+    <h2>Look</h2>
+    <div class="row" id="themes" role="group" aria-label="Theme"><button data-theme="dark">Dark</button><button data-theme="light">Light</button></div>
+    <h2>Mouse and sound</h2>
     <label for="s-sens">Mouse sensitivity <output id="o-sens"></output></label><input id="s-sens" type="range" min="0.1" max="8" step="0.05">
     <label for="s-vol">Volume <output id="o-vol"></output></label><input id="s-vol" type="range" min="0" max="1" step="0.05">
     <label for="s-gun">Rifle sound <select id="s-gun"></select></label>
+    <label class="check"><input id="s-hold" type="checkbox"> Hold to aim down sights</label>
+    <h2>Graphics</h2>
+    <div class="row" id="presets"><button data-preset="high">High (Windows)</button><button data-preset="balanced">Balanced (Mac)</button></div>
     <label for="s-res">Resolution <output id="o-res"></output></label><input id="s-res" type="range" min="0.4" max="1" step="0.05">
     <label class="check"><input id="s-shadow" type="checkbox"> Moving shadows</label>
     <label class="check"><input id="s-fx" type="checkbox"> Full effects</label>
-    <label class="check"><input id="s-hold" type="checkbox"> Hold to aim down sights</label>
-    <dl id="system"><dt>Display</dt><dd id="i-hz">–</dd><dt>Graphics</dt><dd id="i-gpu">–</dd><dt>Mouse input</dt><dd id="i-raw">Checked when you press Play</dd></dl>
+    <details id="system-box"><summary>Display details</summary><dl id="system"><dt>Display</dt><dd id="i-hz">–</dd><dt>Graphics</dt><dd id="i-gpu">–</dd><dt>Mouse input</dt><dd id="i-raw">Checked when you start</dd></dl></details>
+    </div>
     <button id="open-debug" aria-controls="debug">Debug</button>
   </section>
 </main>

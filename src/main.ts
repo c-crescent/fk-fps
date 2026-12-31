@@ -27,8 +27,10 @@ async function start(): Promise<void> {
   const { settings, tuning } = load()
   const persist = () => save({ settings, tuning })
 
+  const showTheme = () => { document.documentElement.dataset.theme = settings.theme }
+  showTheme()
   const hz = await detectRefresh()
-  await Promise.all([initPhysics(), document.fonts.load('700 200px "Saira Condensed"').catch(() => {})])
+  await Promise.all([initPhysics(), document.fonts.load('800 200px "Big Shoulders"').catch(() => {})])
 
   let view: View
   try { view = new View(canvas, settings) } catch (e) {
@@ -67,15 +69,14 @@ async function start(): Promise<void> {
   })
   const showKit = () => {
     if (!playable(settings.kit)) { settings.kit = 'vector'; persist() }
-    const kit = KITS[settings.kit], next = nextUnlock(kestrels)
+    const kit = KITS[settings.kit]
     for (const b of kitButtons) {
       const id = b.dataset.kit as KitId, open = playable(id)
       b.setAttribute('aria-pressed', String(id === settings.kit)); b.disabled = !open
       b.textContent = KITS[id].title
-      if (!open) b.appendChild(document.createElement('small')).textContent = 'Locked'
+      const more = UNLOCK_AT[id] - kestrels
+      b.appendChild(document.createElement('small')).textContent = open ? KITS[id].brief : `Destroy the Kestrel ${more > 1 ? `${more} times` : kestrels ? 'again' : 'once'} to unlock`
     }
-    $('unlock-text').hidden = !next
-    if (next) $('unlock-text').textContent = `Destroy the Kestrel${kestrels ? ' again' : ''} to unlock ${KITS[next].title}.`
     $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
     $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'reaver' ? 'Blink, the way you are moving, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
     // Only this class's upgrades can be tried, so none leaks into another class
@@ -212,6 +213,19 @@ async function start(): Promise<void> {
     bindRange('s-vol', 'o-vol', 'volume', pct, () => sound.setVolume(settings.volume)),
     bindRange('s-res', 'o-res', 'resolution', pct, applyView),
   ]
+  const themeButtons = [...$('themes').querySelectorAll('button')]
+  const showThemes = () => {
+    for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.theme === settings.theme))
+    showTheme(); applyView()
+  }
+  for (const b of themeButtons) b.addEventListener('click', () => { settings.theme = b.dataset.theme as 'dark' | 'light'; showThemes(); persist() })
+  showThemes()
+  const tabs = [...$('tabs').querySelectorAll('button')]
+  const showTab = (name: string) => {
+    for (const t of tabs) { const on = t.getAttribute('aria-controls') === name; t.setAttribute('aria-selected', String(on)); $(t.getAttribute('aria-controls')!).hidden = !on }
+  }
+  for (const t of tabs) t.addEventListener('click', () => showTab(t.getAttribute('aria-controls')!))
+  showTab('controls')
   const shadow = $<HTMLInputElement>('s-shadow'), fx = $<HTMLInputElement>('s-fx')
   const hold = $<HTMLInputElement>('s-hold')
   hold.checked = settings.holdAim
@@ -236,6 +250,7 @@ async function start(): Promise<void> {
   showSettings()
 
   const integrated = /Intel|UHD|Iris|Radeon\(TM\) (Graphics|\d+M)|SwiftShader|Basic Render/i.test(view.gpu) && !/Arc|RTX|GTX/i.test(view.gpu)
+  if (integrated) $<HTMLDetailsElement>('system-box').open = true
   $('i-hz').textContent = `${hz} Hz`
   $('i-gpu').textContent = view.gpu + (integrated ? '. This looks like the slower built-in graphics: set your browser to High performance in Windows graphics settings.' : '')
   canvas.addEventListener('webglcontextlost', (e) => {

@@ -7,7 +7,7 @@ const SPARKS = 900, TRACERS = 24, MARKS = 96
 export class Effects {
   scale = 1
   private readonly sparks = new Batch(new THREE.TetrahedronGeometry(1), new THREE.MeshBasicMaterial(), SPARKS)
-  private readonly marks: THREE.InstancedMesh
+  private readonly marks: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private readonly tracers: THREE.InstancedMesh
   private readonly p = new Float32Array(SPARKS * 9)     // position, velocity, life, full life, size
   private live = 0
@@ -34,6 +34,9 @@ export class Effects {
     }
     scene.add(this.sparks.mesh, this.marks, this.tracers)
   }
+
+  /** The colour of bullet marks: they have to show on the room's walls. */
+  setMark(color: number): void { this.marks.material.color.set(color) }
 
   burst(x: number, y: number, z: number, nx: number, ny: number, nz: number, count: number, speed: number, size: number, color: number): void {
     this.tint.set(color)

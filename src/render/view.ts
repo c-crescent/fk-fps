@@ -31,8 +31,10 @@ import { STOMPER_COLOR, StomperView } from './stompers'
 import { TrapView } from './traps'
 import { ZoneView } from './zones'
 import { KINDS, ROLES } from '../content/machines'
+import { DARK, LIGHT, type Look } from '../content/looks'
+import { flat, setGlow } from './rig'
 
-const SKY = 0xdfe5e6, ACCENT = 0xff4a1c
+const ACCENT = 0xff4a1c
 const RAD = Math.PI / 180
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 /** Debris color by machine, in the order of the 'kill' event's value. */
@@ -45,7 +47,7 @@ export class View {
   readonly effects: Effects
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(70, 1, 0.05, 160)
-  private readonly sun = new THREE.DirectionalLight(0xfff6ea, 2.7)
+  private readonly sun = new THREE.DirectionalLight(); private readonly sky = new THREE.HemisphereLight()
   private readonly blast = new THREE.PointLight(0xffa765, 0, 14, 1.6)
   private torsos!: THREE.InstancedMesh; private heads!: THREE.InstancedMesh; private blobs!: THREE.InstancedMesh
   private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView; mortars: MortarView; kestrels: KestrelView; squibs: SquibView; lancers: LancerView; magnets: MagnetView; adders: AdderView } | null = null
@@ -85,9 +87,9 @@ export class View {
     r.shadowMap.enabled = true
     r.shadowMap.type = THREE.PCFShadowMap
 
-    this.scene.background = new THREE.Color(SKY)
-    this.scene.fog = new THREE.Fog(SKY, 35, 110)
-    this.scene.add(new THREE.HemisphereLight(0xf2f8ff, 0x8d8a84, 1.55), this.sun, this.sun.target, this.blast)
+    this.scene.background = new THREE.Color()
+    this.scene.fog = new THREE.Fog(0)
+    this.scene.add(this.sky, this.sun, this.sun.target, this.blast)
     this.sun.position.set(-20, 38, 16)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
@@ -98,6 +100,19 @@ export class View {
     this.applySettings()
   }
 
+  private look?: Look
+  private showLook(): void {
+    const l = this.settings.theme === 'light' ? LIGHT : DARK
+    if (l === this.look) return
+    this.look = l; this.room = -1
+    ;(this.scene.background as THREE.Color).set(l.sky)
+    const fog = this.scene.fog as THREE.Fog; fog.color.set(l.sky); [fog.near, fog.far] = l.fog
+    this.sky.color.set(l.top); this.sky.groundColor.set(l.bottom); this.sky.intensity = l.ambient
+    this.sun.color.set(l.sun); this.sun.intensity = l.sunlight
+    this.grid?.dispose(); this.grid = this.gridTexture(l.grid)
+    this.gun.light(l.gun); this.effects.setMark(l.bulletMark); setGlow(l.glow, l.rim, l.rimColor)
+  }
+
   private room = -1
   private built: THREE.Mesh[] = []
   private grid?: THREE.Texture
@@ -106,15 +121,19 @@ export class View {
     this.room = room
     for (const m of this.built) { this.scene.remove(m); m.geometry.dispose(); (m.material as THREE.Material).dispose() }
     this.built[1]?.userData.text.dispose()
-    this.built = [this.buildRoom(ROOMS[room]!), this.buildSign(ROOMS[room]!, ROOMS[room]!.name ?? String(room + 1))]
+    const look = this.look!, plan = ROOMS[room]!
+    this.built = [this.buildRoom(plan, look), this.buildSign(plan, plan.name ?? String(room + 1), look)]
+    if (look.lamps) this.built.push(this.buildLamps(plan, look.lamps))
     this.scene.add(...this.built)
     this.effects.clearMarks()
     this.renderer.shadowMap.needsUpdate = true
   }
 
   /** The whole room becomes one mesh, so it costs one draw call. */
-  private buildRoom(room: Room): THREE.Mesh {
+  private buildRoom(room: Room, look: Look): THREE.Mesh {
     const parts: THREE.BufferGeometry[] = [], c = new THREE.Color()
+    // The grid darkens the surface between its lines; the colours in the look are meant without that
+    const lift = 1 / c.setRGB(look.grid[0] / 255, 0, 0, THREE.SRGBColorSpace).r
     for (const b of room.boxes) {
       if (b.only === 'solid') continue
       const [w, h, d] = b.size, g = new THREE.BoxGeometry(w, h, d)
@@ -126,7 +145,7 @@ export class View {
         if (Math.abs(nor.getY(i)) > 0.5) uv.setXY(i, x / 4, z / 4)
         else if (Math.abs(nor.getX(i)) > 0.5) uv.setXY(i, z / 4, y / 4)
         else uv.setXY(i, x / 4, y / 4)
-        c.set(b.color)
+        c.set(look.swap[b.color] ?? b.color).multiplyScalar(lift)
         if (h > 0.6 && h < 20 && pos.getY(i) < 0) c.multiplyScalar(0.74)   // painted-on contact shade
         c.toArray(colors, i * 3)
       }
@@ -134,33 +153,42 @@ export class View {
       if (b.tiltX) g.rotateX(b.tiltX)
       parts.push(g.translate(...b.at))
     }
-    const mesh = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshLambertMaterial({ vertexColors: true, map: (this.grid ??= this.gridTexture()) }))
+    const mesh = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshLambertMaterial({ vertexColors: true, map: this.grid! }))
     mesh.castShadow = mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     return mesh
   }
 
-  private gridTexture(): THREE.Texture {
+  private buildLamps(room: Room, color: number): THREE.Mesh {
+    const beams = room.boxes.filter((b) => b.at[1] > 8.5 && b.size[1] < 0.6)
+    const lamps = beams.flatMap((b) => [-1, 0, 1].map((s) => new THREE.BoxGeometry(5, 0.06, 0.22).translate(s * b.size[0] * 0.3, b.at[1] - 0.28, b.at[2])))
+    const m = new THREE.Mesh(mergeGeometries(lamps)!, new THREE.MeshBasicMaterial({ color }))
+    m.matrixAutoUpdate = false
+    return m
+  }
+
+  private gridTexture([base, fine, main]: Look['grid']): THREE.Texture {
     const s = 512, cv = document.createElement('canvas'); cv.width = cv.height = s
     const g = cv.getContext('2d')!
-    g.fillStyle = '#fff'; g.fillRect(0, 0, s, s)
-    g.strokeStyle = 'rgba(30,36,40,.17)'; g.lineWidth = 2
+    const grey = (v: number) => `rgb(${v},${v},${v})`
+    g.fillStyle = grey(base); g.fillRect(0, 0, s, s)
+    g.strokeStyle = grey(fine); g.lineWidth = 2
     for (let i = 1; i < 4; i++) { const p = (i * s) / 4; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.moveTo(0, p); g.lineTo(s, p); g.stroke() }
-    g.strokeStyle = 'rgba(30,36,40,.42)'; g.lineWidth = 5; g.strokeRect(0, 0, s, s)
+    g.strokeStyle = grey(main); g.lineWidth = 5; g.strokeRect(0, 0, s, s)
     const t = new THREE.CanvasTexture(cv)
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
     return t
   }
 
-  private buildSign(room: Room, label: string): THREE.Mesh {
+  private buildSign(room: Room, label: string, { sign }: Look): THREE.Mesh {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256
     const g = cv.getContext('2d')!
-    g.fillStyle = '#ff4a1c'; g.fillRect(0, 0, 1024, 256)
-    g.fillStyle = '#fff'; g.font = '700 200px "Saira Condensed", sans-serif'; g.textBaseline = 'middle'
+    g.fillStyle = sign.back; g.fillRect(0, 0, 1024, 256)
+    g.fillStyle = sign.text; g.font = '800 200px "Big Shoulders", sans-serif'; g.textBaseline = 'middle'
     if (room.name) { g.textAlign = 'center'; g.fillText(label, 512, 138) } else { g.fillText('fk-fps', 40, 138); g.textAlign = 'right'; g.fillText(label, 984, 138) }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshLambertMaterial({ map: t }))
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshBasicMaterial({ map: t }))
     m.position.set(0, 6.4, 0.02 - room.walls.z); m.userData.text = t
     return m
   }
@@ -190,14 +218,15 @@ export class View {
       this.scene.add(mesh)
       return mesh
     }
-    this.torsos = make(mergeGeometries([shell, foot])!, new THREE.MeshLambertMaterial({ flatShading: true }))
-    this.heads = make(new THREE.IcosahedronGeometry(0.25, 1).translate(0, 1.62, 0), new THREE.MeshLambertMaterial({ flatShading: true }))
+    this.torsos = make(mergeGeometries([shell, foot])!, flat())
+    this.heads = make(new THREE.IcosahedronGeometry(0.25, 1).translate(0, 1.62, 0), flat())
     this.blobs = make(new THREE.CircleGeometry(0.55, 14).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x1b2226, transparent: true, opacity: 0.3, depthWrite: false }))
     this.applySettings()
   }
 
   applySettings(): void {
+    this.showLook()
     const live = this.settings.shadows === 'live'
     this.renderer.shadowMap.autoUpdate = live
     this.renderer.shadowMap.needsUpdate = true

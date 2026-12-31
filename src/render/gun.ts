@@ -124,9 +124,12 @@ export class GunView {
       part(0.1, 0.09, 0.16, 0, 0, 0, 0xe8e9e7), part(0.03, 0.03, 0.16, -0.022, 0.005, -0.15, 0x202326), part(0.03, 0.03, 0.16, 0.022, 0.005, -0.15, 0x202326),
       part(0.104, 0.02, 0.1, 0, 0.02, 0.01, 0xff4a1c), part(0.03, 0.9, 0.03, 0, -0.49, 0.03, 0x3a3f44)])!, paint)
     this.turret.add(pod); this.turret.visible = false; this.scene.add(this.turret)
-    const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-1, 2, 1.5)
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 1.6), sun)
+    this.sun.position.set(-1, 2, 1.5)
+    this.scene.add(this.sky, this.sun); this.light(1)
   }
+  private readonly sun = new THREE.DirectionalLight(0xffffff); private readonly sky = new THREE.HemisphereLight(0xffffff, 0x8a8f94)
+  /** How brightly the gun is lit; 1 in the light theme. */
+  light(k: number): void { this.sun.intensity = 2.4 * k; this.sky.intensity = 1.6 * k }
 
   fire(t: Tuning, power = 1, left = false): void {
     const h = left ? this.left : this.right
