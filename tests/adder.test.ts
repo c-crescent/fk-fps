@@ -25,6 +25,13 @@ function duel(x = 0, z = 0, tuning = {}, seed = 3): { w: World; a: Adder } {
 const alive = (w: World) => w.fight!.adders.filter((a) => a.alive)
 const lost = (w: World) => w.tuning.health - w.player.hp
 const until = (w: World, a: Adder, state: ChainState, seconds = 60): Chain => { let c: Chain | undefined; const t = run(w, seconds, {}, () => !!(c = a.chains.find((q) => q.state === state && q.time >= 0))); expect(t, `never reached ${state}`).toBeLessThan(seconds); w.player.hp = w.tuning.health; return c! }
+it('Drain Field reaches the tail, not only the head', () => {
+  const w = new World({ ...DEFAULT_TUNING, health: 1e6, trapEvery: 1e9 }, { seed: 3, kit: 'reaver', special: ['harvest', 'harvestDrain'], fight: true, room: DEN }), a = w.fight!.adders[0]!
+  w.fight!.nextIn(1e9); w.player.teleport(0, 0.05, 0); a.spawn(0, 0, 18, w.tuning)
+  run(w, 3); const tail = a.segments[SEGMENTS - 1]!, d = Math.hypot(tail.x, tail.z) || 1; w.player.teleport(tail.x - (tail.x / d) * 2.5, 0.05, tail.z - (tail.z / d) * 2.5)
+  expect(Math.hypot(a.x - w.player.x, a.z - w.player.z)).toBeGreaterThan(12)
+  const c = { ...newCommand(), special: true }, before = a.hp; w.step(c); run(w, 0.6); expect(a.hp).toBeLessThan(before)
+})
 const SPOTS: [number, number][] = [[0, 0], [0, 20], [8, 10.2], [-10.3, 8], [23, 23], [-23, 0], [8, 0], [-8, -10.3]]
 
 describe('Adder: body', () => {
