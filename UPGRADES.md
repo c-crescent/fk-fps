@@ -82,6 +82,7 @@ Notes
 - With two guns, each has a Golden Bullet in the same place, so they come one right after the other. A reload loads both guns and picks a new place, again the same for both. The silver ones follow the same way. Fanning fires both cylinders.
 - Right click: Sniper zooms, Fanning fans. Golden Bullet leaves it free.
 - Steady hand kicks the aim straight up, and the player pulls the mouse straight down to hold it on target.
+- A bigger cylinder does not hide it deeper: the Golden Bullet is always one of the first 6 shots, or the first 5 with Silver Bullet. Chosen in the middle of a cylinder, that counts from the next shot, and so it does when dual wielding ends.
 - Every reload places a new Golden Bullet, also an early one. The Revolver's reload has to be slow enough that reloading right after gold is not worth it.
 - Built, the basic Revolver: 70 damage, 6 shots, at most 3.5 per second, one per click, 1.2 s reload. About the same damage over time as the Rifle.
 - Built, basic dual wielding: 5 s, 10 s cooldown. Both guns start loaded, even in the middle of a reload. Holding the trigger fires them in turn, twice as fast as one.
