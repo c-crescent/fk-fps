@@ -57,6 +57,7 @@ export class Blink extends Moves {
     if (lure.left > 0) return lure.left / (lure.all ? BLINK.unseenTime : BLINK.decoyTime)
     return this.stock >= this.most ? 1 : (this.stock + 1 - Math.min(1, this.r.player.dashJumpCooldown / (t.dashJumpCooldown || 1))) / this.most
   }
+  override now(t: Tuning): ReturnType<Moves['now']> { return this.busy ? { kind: this.tracer ? 'again' : 'run', left: this.ready(t) } : null }
   override blocked(): void {}
 
   /** Never sets the player's velocity, so you keep the speed you had. Only Stampede does. */

@@ -201,14 +201,17 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => { skip = 2; if (document.hidden) endBench('The window was hidden, so the browser paused it') })
 
   // Settings
-  const bindRange = (id: string, out: string, key: 'sensitivity' | 'volume' | 'resolution', text: (v: number) => string, apply = () => {}) => {
+  const bindRange = (id: string, out: string, key: 'sensitivity' | 'volume' | 'resolution' | 'reticle', text: (v: number) => string, apply = () => {}) => {
     const el = $<HTMLInputElement>(id)
     const show = () => { el.value = String(settings[key]); $(out).textContent = text(settings[key]) }
     el.addEventListener('input', () => { settings[key] = Number(el.value); show(); apply(); persist(); showPreset() })
     return show
   }
   const pct = (v: number) => `${Math.round(v * 100)}%`, applyView = () => view.applySettings()
+  const showRows = () => $('reticle').style.setProperty('--boost', String(settings.reticle))
+  showRows()
   const shows = [
+    bindRange('s-reticle', 'o-reticle', 'reticle', (v) => v ? pct(v) : 'Off', showRows),
     bindRange('s-sens', 'o-sens', 'sensitivity', (v) => v.toFixed(2)),
     bindRange('s-vol', 'o-vol', 'volume', pct, () => sound.setVolume(settings.volume)),
     bindRange('s-res', 'o-res', 'resolution', pct, applyView),

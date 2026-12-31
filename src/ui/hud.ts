@@ -7,13 +7,14 @@ import { SwordArm } from '../sim/arms'
 import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
 import { $ } from './dom'
+import { Reticle } from './reticle'
 
 /** Only touches the page when a value really changed; page updates are a common cause of dropped frames. */
 export class Hud {
   private readonly last = new Map<HTMLElement, string>()
   private readonly cross = [...$('cross').children] as HTMLElement[]
   private readonly mark = $('hitmark')
-  private readonly reloads = [$('reloadbar'), $('reloadbar2')].map((el) => ({ el, fill: el.firstElementChild as HTMLElement, shown: -1 }))
+  private readonly reticle = new Reticle()
   private readonly dashFill = $('dash').querySelector('b')!
   private readonly specialName = $('special').querySelector('span')!
   private readonly dashName = $('dash').querySelector('span')!
@@ -21,7 +22,7 @@ export class Hud {
   private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
   private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), room: $('room'), wave: $('wave'), fade: $('fade'), deadTitle: $('dead-title'), left: $('left'), dead: $('dead'), deadText: $('dead-text'), deadStats: $('dead-stats'), deadBuild: $('dead-build'), goOn: $('go-on') }
-  private readonly scopeBox = $('scope'); private readonly chargeBar = this.scopeBox.querySelector('div')!; private scope = 0; private charge = -1
+  private readonly scopeBox = $('scope'); private scope = 0
   private readonly bossBox = $('boss'); private readonly bossName = this.bossBox.querySelector('span')!; private readonly bossFills = [...this.bossBox.querySelectorAll('b')]; private boss = -2; private boss2 = -2
   private readonly arrows = Array.from({ length: 10 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
   private nextArrow = 0
@@ -109,7 +110,6 @@ export class Hud {
     if (boss !== this.boss) { this.boss = boss; this.bossBox.hidden = boss < 0; if (boss >= 0) this.text(this.bossName, ROOMS[world.room]!.name ?? ''); this.bossFills[0]!.style.transform = `scaleX(${Math.max(0, boss)})` }
     if (boss2 !== this.boss2) { this.boss2 = boss2; this.bossFills[1]!.parentElement!.hidden = boss2 < 0; this.bossBox.classList.toggle('two', boss2 >= 0); this.bossFills[1]!.style.transform = `scaleX(${Math.max(0, boss2)})` }
     if (f.boss) this.bossBox.classList.toggle('charged', f.boss.charged)
-    if ($('reloadzone').hidden === world.weapon.timed) $('reloadzone').hidden = $('reloadzone2').hidden = !world.weapon.timed
     this.fade = Math.max(0, this.fade - dt * 1.8)
     const fade = Math.round(this.fade * 30) / 30
     if (fade !== this.fadeShown) { this.fadeShown = fade; b.fade.style.opacity = String(fade) }
@@ -166,11 +166,7 @@ export class Hud {
     if (scope !== this.scope) {
       this.scope = scope; this.scopeBox.style.opacity = String(scope ** 2); $('cross').style.opacity = String(1 - scope)
     }
-    const charge = scope && r!.altName === 'Charge' ? Math.round(r!.charge * 60) / 60 : -1
-    if (charge !== this.charge) {
-      this.charge = charge; this.chargeBar.hidden = charge < 0; this.chargeBar.className = charge >= 1 ? 'full' : ''
-      ;(this.chargeBar.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.max(0, charge)})`
-    }
+    $('cross').classList.toggle('reloading', this.reticle.update(world, t, dt, gap))
     this.markTime = Math.max(0, this.markTime - dt)
     const shown = Math.min(1, Math.round(this.markTime * 100) / 8)
     if (shown !== this.markShown) { this.markShown = shown; this.mark.style.opacity = String(shown) }
@@ -192,17 +188,11 @@ export class Hud {
       if (full !== this.alt) { this.alt = full; this.altFill.style.transform = `scaleX(${full})` }
       this.altBox.classList.toggle('waiting', !world.rifle.altUsable)
       this.altBox.classList.toggle('rail', alt === 'Railgun')
+      // A shield is health, so it sits right above yours
+      this.altBox.classList.toggle('guard', alt === 'Shield')
     }
     // The shotgun and the sword, and which one you hold
     const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null, held = arm instanceof SwordArm ? (arm.out ? 2 : 1) : 0
     if (held !== this.held) { this.held = held; this.slots.hidden = !held; [...this.slots.children].forEach((el, i) => el.classList.toggle('on', i + 1 === held)); e.ammo.classList.toggle('stowed', held === 2) }
-    // Two guns have a bar each, on their own side
-    this.box.hud.classList.toggle('twin', !!twin)
-    ;[w, twin].forEach((g, i) => {
-      const bar = this.reloads[i]!, done = g && g.reloading > 0 && !g.stowed ? Math.max(0.01, Math.round(g.reloaded * 60) / 60) : 0
-      if (done === bar.shown) return
-      bar.shown = done; bar.el.style.visibility = done ? 'visible' : 'hidden'
-      bar.fill.style.transform = `scaleX(${done})`
-    })
   }
 }
