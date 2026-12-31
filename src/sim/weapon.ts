@@ -80,10 +80,10 @@ export class Weapon {
   get ready(): boolean { return !this.busy && this.reloading <= 0 && this.cooldown <= 1e-9 && this.ammo > 0 }
   /** Decides instead of the fire button, when not null. */
   override: boolean | null = null
+  /** The reload key is meant for the other gun. */
+  spared = false
   /** The last shot came from take(): an empty magazine then waits out its gap before it reloads by itself. */
   private taken = false
-  /** Rounds put straight into the magazine. */
-  load(n: number, t: Tuning): void { this.ammo = Math.min(this.size(t), this.ammo + n); this.twin?.load(n, t) }
   /** Reaver's second shotgun, with a magazine of its own. */
   twin: Weapon | null = null
 

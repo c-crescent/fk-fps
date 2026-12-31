@@ -71,6 +71,8 @@ export abstract class Machine {
   /** Speed of its attacks and whether they go for the ghost. Both are fixed when an attack starts, so a warning never changes partway. */
   tempo = 1
   fooled = false
+  /** Goes for the player's lure instead of the player. */
+  lured = false
   /** Seconds left stunned, and how long it then cannot be stunned again. */
   stunFor = 0
   private steady = 0
@@ -126,6 +128,17 @@ export abstract class Machine {
   /** `mayAttack` is the director's permission to start an attack now. */
   abstract step(dt: number, ctx: FightContext, mayAttack: boolean): void
 
+  /** What it is after right now. */
+  protected prey(ctx: FightContext): Aim { return this.lured ? ctx.player.lure : this.fooled ? ctx.ghost : ctx.player }
+  /** Decides about the lure. An attack that has begun may turn to it, but never back to the player. */
+  tempt(p: Player): void {
+    const l = p.lure
+    if (l.left <= 0) { if (!this.attacking) this.lured = false; return }
+    if (this.lured || (this.attacking && (this.kind === 'kestrel' || this.kind === 'magnet' || this.kind === 'adder'))) return
+    // An illusion draws every second machine, and all that stand closer to it than to you
+    this.lured = l.all || this.index % 2 === 0 || Math.hypot(l.x - this.x, l.z - this.z) < Math.hypot(p.x - this.x, p.z - this.z)
+  }
+
   /** Whether the player has to walk around it. */
   get blocks(): boolean { return this.alive && !!this.shape.halfWidth }
   /** The part of it closest to a point, for blasts and melee. */
@@ -141,7 +154,7 @@ export abstract class Machine {
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
     if (this.zone) this.zone.on = false
     this.begin(t)
-    this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = false
+    this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = this.lured = false
     this.maxHp = this.hp; this.ripe = false; this.shoved = this.stunFor = this.steady = 0; this.tossed = false
     this.solid(true); this.sync(true)
   }

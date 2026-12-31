@@ -26,6 +26,8 @@ export interface Field {
   /** Damages one machine and reports the hit. The normal points out of it, the direction is the shot's. */
   wound(t: Foe, amount: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dx: number, dy: number, dz: number, weak: boolean): void
   blast(x: number, y: number, z: number, radius: number, damage: number, skip?: Foe): void
+  /** An attack went off and hit these. */
+  attacked?(foes: Iterable<Foe>): void
 }
 export interface Hit { x: number; y: number; z: number; nx: number; ny: number; nz: number; d: number; foe: Foe | null; weak: boolean; solid: boolean }
 export interface Round { on: boolean; x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; life: number }

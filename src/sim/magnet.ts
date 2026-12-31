@@ -38,10 +38,10 @@ export class Magnet extends Machine {
   private enter(s: MagnetState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx
+    const { t, player: p, events } = ctx, at = this.lured ? p.lure : p
     this.tickTimers(dt)
     this.rest = Math.max(0, this.rest - dt * this.tempo)
-    const dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
+    const dx = at.x - this.x, dz = at.z - this.z, dy = at.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     let wx = 0, wz = 0
 
     switch (this.state) {
@@ -58,7 +58,7 @@ export class Magnet extends Machine {
             this.enter('hum'); events.push('hum', this.x, this.y + 1.4, this.z, 0, 0, 0, (t.magnetWindup + t.magnetPull) / this.tempo)
             break
           }
-          this.followPath(ctx.bigNav, p)
+          this.followPath(ctx.bigNav, at)
         }
         if (dist < 4 && Math.abs(dy) < 1) break
         const l = Math.hypot(this.goX, this.goZ) || 1

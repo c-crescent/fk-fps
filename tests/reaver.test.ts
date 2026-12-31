@@ -69,11 +69,11 @@ describe('Blink', () => {
     const w = arena(); run(w, 0.2, { forward: 1 }, (c, i) => { c.jump = i === 0 }); const { y, vz, z } = w.player; expect(y).toBeGreaterThan(0.8); tap(w, { forward: 1, movement: true }); expect(z - w.player.z).toBeGreaterThan(4.9); expect(w.player.y).toBeCloseTo(y, 0); expect(w.player.vz).toBeCloseTo(vz, 0)
   })
   it('never leaves a room or ends in something solid', () => {
-    for (let room = 0; room < 4; room++) for (const movement of [[], ['long'], ['long', 'longGhost'], ['long', 'longClose']]) {
+    for (let room = 0; room < 4; room++) for (const movement of [[], ['nova', 'novaPower'], ['tracer', 'tracerDecoy'], ['tracer', 'tracerCharge']]) {
       const w = make({ fight: true, room, wave: 3, movement }, { blinkCooldown: 0.05, health: 1e6 }), rng = new Rng(room + 1); let yaw = 0, pitch = 0
       for (let i = 0; i < 2400; i++) {
         if (i % 30 === 0) { yaw = rng.next() * 6.3; pitch = rng.range(-0.5, 0.9) }
-        w.step({ ...newCommand(), forward: 1, yaw, pitch, movement: i % 15 === 0 }); w.events.clear(); const p = w.player
+        w.step({ ...newCommand(), forward: 1, yaw, pitch, movement: i % (movement[1] === 'tracerCharge' ? 130 : 15) === 0 }); w.events.clear(); const p = w.player
         expect(Math.abs(p.x)).toBeLessThanOrEqual(w.physics.walls.x); expect(Math.abs(p.z)).toBeLessThanOrEqual(w.physics.walls.z); expect(p.y).toBeGreaterThan(-5)
       }
       // Whatever it ended up in, you can walk away
@@ -149,12 +149,14 @@ describe('Shotgun tree', () => {
 
   it('Double: two guns, two magazines, and a longer reload', () => {
     const w = armed(['double']), m = put(w, 0, 3, 0, 'gunners'); tap(w, { ...aimAt(w, m, 1.2), ...HOLD }); expect(lost(m)).toBeCloseTo(150); expect([twin(w).ammo, w.weapon.ammo]).toEqual([5, 6]); tap(w, { ...aimAt(w, m, 1.2), fire: true }); expect([twin(w).ammo, w.weapon.ammo]).toEqual([5, 5])
-    tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.8, 1); expect(twin(w).reloading).toBeCloseTo(1.8, 1); run(w, 1.9); expect([twin(w).ammo, w.weapon.ammo]).toEqual([6, 6]); run(w, 6, HOLD); expect(w.weapon.ammo).toBe(6)
+    tap(w, { reload: true }); tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.8, 1); expect(twin(w).reloading).toBeCloseTo(1.8, 1); run(w, 1.9); expect([twin(w).ammo, w.weapon.ammo]).toEqual([6, 6]); run(w, 6, HOLD); expect(w.weapon.ammo).toBe(6)
   })
-  it('Double: Quick Load and Bloodlust count for both guns', () => {
-    const w = arena({ weapon: ['double'], movement: ['cut', 'cutLoad'] }); w.weapon.ammo = twin(w).ammo = 1; put(w, 0, 2); tap(w, { movement: true }); expect([twin(w).ammo, w.weapon.ammo]).toEqual([3, 3])
-    w.reap!.rush = 0.4; run(w, 0.02); expect(twin(w).fury).toBeCloseTo(1.4)
+  it('Double: each gun reloads on its own, and the other keeps firing', () => {
+    const w = armed(['double']); w.weapon.ammo = 4; twin(w).ammo = 2; tap(w, { reload: true }); expect(twin(w).reloading).toBeGreaterThan(0); expect(w.weapon.reloading).toBe(0); run(w, 1, { fire: true }); expect(w.weapon.ammo).toBe(2); expect(twin(w).reloading).toBeGreaterThan(0)
+    tap(w, { reload: true }); expect(w.weapon.reloading).toBeGreaterThan(1.7); run(w, 0.9); expect(twin(w).ammo).toBe(6); expect(w.weapon.reloading).toBeGreaterThan(0); run(w, 0.5, HOLD); expect(twin(w).ammo).toBe(5); run(w, 1); expect(w.weapon.ammo).toBe(6)
+    const v = armed(['double']); v.weapon.ammo = 1; run(v, 0.8, { fire: true }); expect(v.weapon.reloading).toBeGreaterThan(0); expect(twin(v).reloading).toBe(0); run(v, 0.1, HOLD); expect(twin(v).ammo).toBe(5)
   })
+  it('Double: Bloodlust counts for both guns', () => { const w = arena({ weapon: ['double'] }); w.reap!.rush = 0.4; run(w, 0.02); expect(twin(w).fury).toBeCloseTo(1.4) })
   it('Long Shot: both at once, tight, and each still fires alone', () => {
     const at = (d: number, cmd: Partial<Command>) => { const w = armed(['double', 'doubleLong']); w.player.teleport(0, 0.05, 20); run(w, 0.1); const m = put(w, 0, d, 0, 'gunners'); run(w, 0.1, { ...aimAt(w, m, 1.2), ...cmd }); return { hit: lost(m), ammo: [twin(w).ammo, w.weapon.ammo], shots: w.stats.shots } }
     const both = at(20, BOTH), one = at(20, { fire: true }); expect(both.ammo).toEqual([5, 5]); expect(both.shots).toBe(1); expect(one.ammo).toEqual([6, 5]); expect(both.hit).toBeGreaterThan(one.hit * 3.5); expect(at(3, BOTH).hit).toBeCloseTo(300); expect(at(3, HOLD).ammo).toEqual([5, 6])
@@ -162,7 +164,7 @@ describe('Shotgun tree', () => {
   })
   it('Throwaway: each reload throws that gun, which explodes, and a full one follows', () => {
     const w = armed(['double', 'doubleToss']), m = put(w, 0, 6, 0, 'gunners'); w.weapon.ammo = 1; run(w, 0.02, { yaw: 2, fire: true }); run(w, 0.8); expect(lost(m)).toBeGreaterThan(100); expect(w.weapon.reloading).toBeGreaterThan(0); expect(twin(w).ammo).toBe(6); run(w, 1.9); expect(w.weapon.ammo).toBe(6)
-    const v = armed(['double', 'doubleToss']), n = put(v, 0, 6, 0, 'gunners'); v.weapon.ammo = twin(v).ammo = 3; tap(v, { reload: true }); run(v, 1); expect(lost(n)).toBeGreaterThan(250); const was = lost(n); run(v, 3); expect(lost(n)).toBe(was)
+    const v = armed(['double', 'doubleToss']), n = put(v, 0, 6, 0, 'gunners'); v.weapon.ammo = twin(v).ammo = 3; tap(v, { reload: true }); tap(v, { reload: true }); run(v, 1); expect(lost(n)).toBeGreaterThan(250); const was = lost(n); run(v, 3); expect(lost(n)).toBe(was)
   })
   it('Back Blast: hits what is behind you and launches you up and forward, below the beams', () => {
     const w = armed(['double', 'doubleBack']), behind = put(w, 0, -3, 0, 'gunners'), ahead = put(w, 1, 9, 5, 'gunners'), { z } = w.player; let top = 0; run(w, 0.05, BOTH); run(w, 1, {}, () => { top = Math.max(top, w.player.y) }); expect(lost(behind)).toBeGreaterThan(200); expect(lost(ahead)).toBe(0); expect(top).toBeGreaterThan(1.2); expect(z - w.player.z).toBeGreaterThan(5); expect([twin(w).ammo, w.weapon.ammo]).toEqual([5, 5])
@@ -208,35 +210,61 @@ describe('Reap tree', () => {
 })
 
 describe('Blink tree', () => {
-  const off = (movement: string[], tuning = {}) => arena({ movement }, tuning)
-  it('Cut Through: damages what you pass, and nothing else', () => {
-    const w = off(['cut']), a = put(w, 0, 2), b = put(w, 1, 4, 0.4, 'gunners'), c = put(w, 2, 3, 4); tap(w, { movement: true }); expect([lost(a), lost(b), lost(c)].map(Math.round)).toEqual([BLINK.cut, BLINK.cut, 0])
+  const off = (movement: string[], tuning = {}, more: Partial<WorldOptions> = {}) => arena({ movement, ...more }, tuning), B = { movement: true }
+  const blink = (w: World) => w.player.moves as Blink, spare = (id: string, more = {}) => off(['spare', id], {}, more)
+  it('Burst: hurts what is around where you land, not where you left', () => {
+    const w = off(['nova']), a = put(w, 0, 6), b = put(w, 1, 5, 7), c = put(w, 2, -2); tap(w, B); expect(lost(a)).toBeGreaterThan(40); expect(lost(a)).toBeLessThanOrEqual(60); expect(lost(b)).toBe(0); expect(lost(c)).toBe(0)
   })
-  it('Chain Cut: a kill makes it ready at once', () => { const w = off(['cut', 'cutChain']); put(w, 0, 2, 0, 'scrappers', 36); tap(w, { movement: true }); expect(w.player.moves.stock).toBe(1); run(w, 0.3); tap(w, { movement: true }); expect(w.player.moves.stock).toBe(0) })
-  it('Stagger: they stop for a second, then go on and cannot be stopped again at once', () => {
-    const w = off(['cut', 'cutStagger']), m = put(w, 0, 2, 0, 'scrappers', 1e6, true); tap(w, { movement: true }); run(w, 0.3); const { x, z } = m; run(w, 0.5); expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.2); expect(m.attacking).toBe(false); run(w, 1); m.stun(1); expect(m.stunFor).toBe(0); expect(Math.hypot(m.x - x, m.z - z)).toBeGreaterThan(1)
+  it('Full Force: as much as a shotgun blast, and weapon damage counts', () => {
+    const at = (tuning: object) => { const w = off(['nova', 'novaPower'], tuning), m = put(w, 0, 5.4); tap(w, B); return lost(m) }
+    expect(at({})).toBeGreaterThan(120); expect(at({})).toBeLessThanOrEqual(150); expect(at({ shotgunDamage: 30 }) / at({})).toBeCloseTo(2)
   })
-  it('Quick Load: two shells for each', () => { const w = off(['cut', 'cutLoad']); w.weapon.ammo = 1; put(w, 0, 2); put(w, 1, 4); tap(w, { movement: true }); expect(w.weapon.ammo).toBe(5) })
-  it('Long Blink: nine metres where you look, up onto ledges; two with Second Charge', () => {
-    const w = off(['long']), { z } = w.player; tap(w, { movement: true }); expect(z - w.player.z).toBeCloseTo(9, 1)
-    const v = make({ fight: true, room: 1, movement: ['long'] }); v.fight!.nextIn(1e9); v.player.teleport(9.5, 0.05, 3); run(v, 0.1); tap(v, { yaw: Math.PI / 2, pitch: 0.75, movement: true }); run(v, 1); expect(v.player.y).toBeGreaterThan(2.9)
-    const u = off(['long', 'longCharge']); expect(u.player.moves.label).toBe('Blink 2'); tap(u, { movement: true }); run(u, 0.3); tap(u, { movement: true }); expect(u.player.moves.stock).toBe(0)
+  it('Stun: holds them for a second, and not again at once; Launch: throws small ones up', () => {
+    const w = off(['nova', 'novaStun']), m = put(w, 0, 6, 0, 'gunners', 1e6, true), big = put(w, 0, 7, 3, 'stompers', 1e6, true); tap(w, B); expect(m.stunFor).toBeGreaterThan(0.9); expect(big.stunFor).toBeGreaterThan(0.9); const { x, z } = m; run(w, 0.9); expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.3); run(w, 0.3); m.stun(1); expect(m.stunFor).toBe(0)
+    const v = off(['nova', 'novaLaunch']), a = put(v, 0, 6, 0, 'scrappers', 1e6, true), b = put(v, 0, 7, 3, 'stompers', 1e6, true); let top = 0, high = 0; tap(v, B); run(v, 1, {}, () => { top = Math.max(top, a.y); high = Math.max(high, b.y) }); expect(top).toBeGreaterThan(0.9); expect(high).toBeLessThan(0.3)
   })
-  it('Close In: lands in front of the machine you aim at', () => {
-    const w = off(['long', 'longClose']), m = put(w, 0, 15, 0, 'stompers'); tap(w, { ...aimAt(w, m, 1.4), movement: true }); expect(w.player.z - m.z).toBeCloseTo(2.5 + 1.45, 0)
+  it('Delayed: the tracer flies where you look; press again to go there, or never', () => {
+    const w = off(['tracer']), { z } = w.player; tap(w, B); expect(w.player.z).toBeCloseTo(z, 1); run(w, 1); const at = blink(w).tracer!; expect(z - at.z).toBeCloseTo(14, 0); expect(at.y).toBeLessThan(0.3); const there = at.z; tap(w, B); expect(Math.abs(w.player.z - there)).toBeLessThan(0.3); expect(blink(w).tracer).toBeNull()
+    const v = off(['tracer']); tap(v, B); run(v, 3.1); expect(blink(v).tracer).toBeNull(); expect(v.player.z).toBeCloseTo(z, 1); expect(blink(v).stock).toBe(0); run(v, 1.8); expect(blink(v).stock).toBe(1)
   })
-  it('Ghost Walk: through a pillar, which stops the others', () => {
-    const go = (movement: string[]) => { const w = off(movement); w.player.teleport(5.5, 0.05, 13); run(w, 0.1); tap(w, { movement: true }); return w.player.z }
-    expect(go(['long', 'longGhost'])).toBeLessThan(5); expect(go(['long'])).toBeGreaterThan(10)
+  it('The wait for the next Blink starts when all of it is over: tracer, illusion, cover, charge', () => {
+    for (const [path, lasts] of [[['tracer', 'tracerDecoy'], BLINK.decoyTime], [['tracer', 'tracerVanish'], BLINK.unseenTime], [['tracer', 'tracerCharge'], BLINK.chargeTime]] as const) {
+      const w = off([...path]); tap(w, B); if (path[1] !== 'tracerCharge') { run(w, 0.5); tap(w, B) }
+      run(w, lasts - 0.1); expect(blink(w).busy).toBe(true); run(w, 1.7); expect(blink(w).stock).toBe(0); run(w, 0.4); expect(blink(w).stock).toBe(1)
+    }
   })
-  it('Rift: gathers small machines, slows big ones, and ends', () => {
-    const w = off(['rift']); const a = put(w, 0, -3, 2, 'gunners', 1e6, true), b = put(w, 1, 1, -4, 'gunners', 1e6, true), big = put(w, 0, 4, 1, 'stompers', 1e6, true), at = { x: w.player.x, z: w.player.z }, far = (m: M) => Math.hypot(m.x - at.x, m.z - at.z)
-    tap(w, { right: 1, movement: true }); run(w, 0.2); expect(big.slowFor).toBeGreaterThan(0); run(w, 0.7); expect(far(a)).toBeLessThan(2); expect(far(b)).toBeLessThan(2); run(w, 1); expect((w.player.moves as Blink).rifts.some((r) => r.on)).toBe(false)
+  it('Delayed: upwards onto a ledge, down along the floor, and it waits at walls', () => {
+    const w = make({ fight: true, room: 1, movement: ['tracer'] }); w.fight!.nextIn(1e9); w.player.teleport(13, 0.05, 3); run(w, 0.1); const up = { yaw: Math.PI / 2, pitch: 0.6 }; tap(w, { ...up, ...B }); run(w, 0.55, up); tap(w, { ...up, ...B }); run(w, 1); expect(w.player.y).toBeGreaterThan(2.9)
+    const v = off(['tracer']); tap(v, { pitch: -0.5, ...B }); run(v, 1); expect(blink(v).tracer!.y).toBeLessThan(0.3); expect(16 - blink(v).tracer!.z).toBeGreaterThan(10)
+    const u = off(['tracer']); tap(u, { yaw: Math.PI, ...B }); run(u, 2.5); const t = blink(u).tracer!; expect(t.z - t.pz).toBeLessThan(0.01); tap(u, B); expect(u.player.z).toBeGreaterThan(20); expect(u.player.z).toBeLessThanOrEqual(22 - PLAYER.radius)
+    const s = off(['tracer']); tap(s, { pitch: 1.5, ...B }); run(s, 2); expect(blink(s).tracer!.y).toBeLessThanOrEqual(BLINK.tracerCeiling)
   })
-  it('Collapse explodes, Twin opens two, Deep lasts', () => {
-    const w = off(['rift', 'riftBurst']), m = put(w, 0, 1.5); tap(w, { right: 1, movement: true }); run(w, 1.4); expect(lost(m)).toBe(0); run(w, 0.2); expect(lost(m)).toBeGreaterThan(60)
-    const open = (movement: string[], after = 0.1) => { const v = off(movement); tap(v, { movement: true }); run(v, after); return (v.player.moves as Blink).rifts.filter((r) => r.on).length }
-    expect(open(['rift', 'riftTwin'])).toBe(2); expect(open(['rift', 'riftDeep'], 3.5)).toBe(1); expect(open(['rift'], 3.5)).toBe(0)
+  it('Illusion: some machines go for it, and it stops their shots', () => {
+    const w = off(['tracer', 'tracerDecoy']), at = { x: w.player.x, z: w.player.z }, near = put(w, 1, 3, 1, 'gunners', 1e6, true), far = put(w, 3, 24, 1, 'gunners', 1e6, true); w.player.hp = 1e4; tap(w, B); run(w, 1.1); tap(w, B); run(w, 0.05); expect(near.lured).toBe(true); expect(far.lured).toBe(false)
+    expect(w.player.lure).toMatchObject(at); let hit = 0; for (let i = 0; i < 2.5 / DT; i++) { w.step(newCommand()); for (let k = 0; k < w.events.count; k++) { const e = w.events.items[k]!; if (e.type === 'boltWall' && Math.hypot(e.x - at.x, e.z - at.z) < 0.8) hit++ } w.events.clear() }
+    expect(hit).toBeGreaterThan(0); run(w, 4); expect(near.lured).toBe(false)
+  })
+  it('Vanish: nobody begins an attack or knows where you are, for two seconds', () => {
+    const w = off(['tracer', 'tracerVanish']); for (let i = 0; i < 3; i++) put(w, i, 12 + i, i * 2 - 2, 'gunners', 1e6, true); w.player.hp = 1e4; tap(w, B); run(w, 0.4); tap(w, B); const f = w.fight!, before = f.machines.filter((m) => m.attacking); let begun = 0
+    run(w, 1.9, { right: 1 }, () => { begun += f.machines.filter((m) => m.attacking && !before.includes(m)).length }); expect(begun).toBe(0); expect(f.gunners[0]!.lured).toBe(true); run(w, 3); expect(f.gunners[0]!.lured).toBe(false); expect(f.gunners.slice(0, 3).some((g) => g.attacking || w.player.hp < 1e4)).toBe(true)
+  })
+  it('Stampede: three seconds where you look, small machines fly aside, and a press ends it', () => {
+    const w = off(['tracer', 'tracerCharge']), { z } = w.player, a = put(w, 0, 5, 0.3, 'gunners', 1e6, true); tap(w, B); run(w, 0.6); expect(z - w.player.z).toBeGreaterThan(8); expect(blink(w).tracer).toBeNull(); expect(Math.hypot(a.x - 0.3, a.z - (z - 5))).toBeGreaterThan(3); run(w, 0.5, { yaw: 1.5 }); const { x } = w.player; run(w, 0.2, { yaw: 1.5 }); expect(x - w.player.x).toBeGreaterThan(2)
+    tap(w, B); expect(blink(w).charging).toBe(0); run(w, 0.5); expect(Math.hypot(w.player.vx, w.player.vz)).toBeLessThan(1); tap(w, B); expect(blink(w).charging).toBe(0); const v = off(['tracer', 'tracerCharge']); tap(v, B); run(v, 2.9); expect(blink(v).charging).toBeGreaterThan(0); run(v, 0.2); expect(blink(v).charging).toBe(0)
+  })
+  it('Extra Charge: two Blinks', () => { const u = off(['spare']); expect(blink(u).label).toBe('Blink 2'); tap(u, B); run(u, 0.3); tap(u, B); expect(blink(u).stock).toBe(0); run(u, 3.6); expect(blink(u).stock).toBe(2) })
+  it('Parry: the attack after a Blink sends a shot back, the one after that does not', () => {
+    const go = (blinks: boolean) => { const w = spare('spareParry'), m = put(w, 0, 12, 0, 'gunners'); w.player.hp = 1e4; if (blinks) tap(w, { ...B, forward: -1 }); run(w, 0.1); const p = w.player; w.fight!.bolts.fire(m.x, 1.78, m.z, p, w.tuning, w.events); const b = w.fight!.bolts.items.find((i) => i.on)!; for (let i = 0; i < 200 && Math.abs(b.z - p.z) > 3.5; i++) tap(w, {}); tap(w, { fire: true, pitch: 1.4 }); run(w, 1.5); return { hurt: 1e4 - p.hp, back: lost(m) } }
+    expect(go(true)).toEqual({ hurt: 0, back: 80 }); expect(go(false).hurt).toBeGreaterThan(0)
+  })
+  it('Stunning Hit and Pull: whatever the next attack hits, once', () => {
+    const w = spare('spareStun'), m = put(w, 0, 8, 0, 'gunners', 1e6, true); w.player.hp = 1e4; tap(w, { ...B, forward: -1 }); expect(blink(w).edge).toBe('Stun'); tap(w, { ...aimAt(w, m, 1.2), fire: true }); expect(m.stunFor).toBeGreaterThan(0.9); expect(blink(w).edge).toBeNull()
+    const v = spare('sparePull'), a = put(v, 0, 9, 0, 'gunners', 1e6, true); v.player.hp = 1e4; tap(v, B); const d = () => Math.hypot(a.x - v.player.x, a.z - v.player.z); tap(v, { ...aimAt(v, a, 1.2), fire: true }); run(v, 0.5); expect(d()).toBeLessThan(3.6); expect(d()).toBeGreaterThan(1.5)
+    const u = spare('sparePull'), big = put(u, 0, 12, 0, 'stompers', 1e6, true); tap(u, { ...B, forward: -1 }); tap(u, { ...aimAt(u, big, 1.4), fire: true }); const was = big.z; run(u, 0.4); expect(big.z - was).toBeGreaterThan(1.5); expect(big.z - was).toBeLessThan(5)
+  })
+  it('the added effect also works with a sword and by hand', () => {
+    const w = spare('spareStun', { weapon: ['sword'] }), m = put(w, 0, 6.5, 0, 'gunners', 1e6, true); tap(w, B); tap(w, { altHeld: true }); expect(m.stunFor).toBeGreaterThan(0.9)
+    const v = spare('spareStun'), n = put(v, 0, 6.3, 0, 'gunners', 1e6, true); tap(v, B); tap(v, { melee: true }); expect(n.stunFor).toBeGreaterThan(0.9)
   })
 })
 

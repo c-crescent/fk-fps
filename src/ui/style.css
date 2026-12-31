@@ -47,8 +47,9 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 #scope i { position: absolute; background: rgba(20,24,26,.75); } #scope i:first-child { left: calc(50% - 36vh); width: 72vh; height: 1px; top: 50%; } #scope i:nth-child(2) { top: calc(50% - 36vh); height: 72vh; width: 1px; left: 50%; }
 #scope div { position: absolute; left: calc(50% - 60px); top: calc(50% + 60px); width: 120px; height: 6px; background: rgba(28,32,35,.45); } #scope b { display: block; height: 100%; background: #fff; transform-origin: 0 50%; } #scope div.full b { background: var(--hot); }
 #ammo.silver b { color: #fff; text-shadow: 0 0 3px #4d5a63, 0 0 3px #4d5a63, 0 0 10px #4d5a63; }
-#reloadbar { position: absolute; left: calc(50% - 40px); top: calc(50% + 34px); width: 80px; height: 5px; background: rgba(28,32,35,.45); visibility: hidden; }
-#reloadbar b, #dash b, #special b, #alt b { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
+#hud.twin #reloadbar { left: calc(50% + 5px); width: 60px; } #reloadbar2 { margin-left: -25px; } #hud.twin #reloadbar2 { width: 60px; }
+.reload { position: absolute; left: calc(50% - 40px); top: calc(50% + 34px); width: 80px; height: 5px; background: rgba(28,32,35,.45); visibility: hidden; }
+.reload b, #dash b, #special b, #alt b { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
 #score, #ammo, #dash, #keys, #perf, #special, #alt { background: rgba(243,244,243,.86); }
 #score { position: absolute; left: 20px; top: 20px; padding: 8px 14px; display: flex; gap: 18px; } #score b { font-size: 22px; font-variant-numeric: tabular-nums; }
 #ammo { position: absolute; right: 20px; bottom: 20px; padding: 2px 16px; font-variant-numeric: tabular-nums; } #ammo b { font-size: 60px; line-height: 1; } #ammo span { color: var(--soft); font-size: 22px; margin-left: 6px; } #ammo.low b { color: var(--hot-ink); }
@@ -60,12 +61,14 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 #health.up { background: #d5f2dc; }
 #hud::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: inset 0 0 90px 14px rgba(96,28,170,.55); }
 #hud.reaping::after { opacity: 1; }
+#hud.unseen::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(40,20,70,0) 45%, rgba(40,20,70,.6)); }
+#hud.edged #cross i { background: #c58bff; }
 #vignette { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 130px 40px rgba(214,28,0,.85); }
 #threats { position: absolute; left: 50%; top: 50%; } #threats i { position: absolute; width: 90px; height: 12px; left: -45px; top: -6px; clip-path: polygon(50% 0, 100% 100%, 50% 60%, 0 100%); background: #ffd23d; opacity: 0; } #threats i.hit { background: #e02a00; }
 #banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-weight: 700; font-size: 64px; line-height: 1; color: var(--ink); opacity: 0; }
 #dead { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--paper); padding: 26px 40px; text-align: center; } #dead h2 { font-size: 56px; } #dead p { font-size: 20px; margin-top: 8px; }
 #hud:not(.range) #keys, #hud.range #health, #hud.range #roombox, #hud.range #wavebox, #hud.range #leftbox, #hud:not(.range) #weakbox { display: none; }
-#hud.over #cross, #hud.over #reloadbar { display: none; }
+#hud.over #cross, #hud.over .reload { display: none; }
 #perf { position: fixed; right: 20px; top: 20px; padding: 8px 12px; width: 220px; font-size: 15px; pointer-events: none; font-variant-numeric: tabular-nums; }
 #perf b { font-size: 34px; line-height: 1; } #graph { width: 100%; height: 48px; display: block; margin: 4px 0; }
 #perf dl { display: grid; grid-template-columns: 1fr auto; } #perf dt { color: var(--soft); }
@@ -87,7 +90,7 @@ body.in-menu #perf, body.in-tuning #perf { display: none; }
 #report footer { display: flex; gap: 10px; } #report footer button { flex: 1; }
 
 #perks { position: absolute; left: 20px; bottom: 124px; display: flex; gap: 6px; font-weight: 700; } #perks span { background: rgba(243,244,243,.86); padding: 3px 10px; }
-#reloadzone { position: absolute; left: 45%; width: 23%; top: -3px; bottom: -3px; border: 2px solid #ffd23d; }
+#reloadzone, #reloadzone2 { position: absolute; left: 45%; width: 23%; top: -3px; bottom: -3px; border: 2px solid #ffd23d; }
 #cards { position: absolute; inset: 0; background: rgba(28,32,35,.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; color: #fff; text-align: center; }
 #cards h2 { font-size: 44px; } #cards kbd { background: var(--paper); color: var(--ink); padding: 1px 9px; margin: 0; } #card-owned { max-width: 900px; }
 #card-row { display: flex; gap: 18px; justify-content: center; width: min(960px, 100%); }

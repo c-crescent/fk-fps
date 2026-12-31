@@ -11,6 +11,7 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 - Attacks take turns: a few small machines at once, one major attack from a big machine at a time.
 - Every room and wave has at least one melee machine and one ranged machine that fires straight shots. They need not be the Scrapper and the Gunner, but this push and pull is the foundation that every other machine builds on.
 - Every kill restores health, however you get it.
+- A cooldown starts counting only when the skill is fully over, for every kit and every upgrade. That includes whatever it still has going: something in the air or on the floor, an effect on yourself, or a second press you may still make. Holding two charges changes nothing: the wait stands still while either is in use.
 - Guns have magazines and reloads. Reserve ammo is infinite and there are no ammo pickups.
 - Everyone has one normal jump and a quick melee attack. A double jump only comes from an upgrade.
 

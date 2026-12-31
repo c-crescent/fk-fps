@@ -155,16 +155,18 @@ export class Fight {
     this.remember(p)
     this.direct(t, p, events)
 
+    // Out of their sight: they know neither where you are nor the way there
+    const lost = p.lure.left > 0 && p.lure.all
     this.navGap -= DT
-    if (this.navGap <= 0) {
+    if (this.navGap <= 0 && !lost) {
       const node = this.nav.nodeAt(p.x, p.y, p.z)
       if (node !== this.navNode) { this.navNode = node; this.nav.aim(p.x, p.y, p.z); this.navGap = 0.12 }
     }
 
     this.tallGap -= DT
-    if (this.tallGap <= 0 && this.machines.some((m) => m.alive && ROLES[m.kind] === 'ranged')) { this.tallNav.aim(p.x, p.y, p.z); this.tallGap = 0.2 }
+    if (this.tallGap <= 0 && !lost && this.machines.some((m) => m.alive && ROLES[m.kind] === 'ranged')) { this.tallNav.aim(p.x, p.y, p.z); this.tallGap = 0.2 }
     this.bigGap -= DT
-    if (this.bigGap <= 0 && this.machines.some((m) => m.alive && ROLES[m.kind] === 'heavy')) { this.bigNav.aim(p.x, p.y, p.z); this.bigGap = 0.25 }
+    if (this.bigGap <= 0 && !lost && this.machines.some((m) => m.alive && ROLES[m.kind] === 'heavy')) { this.bigNav.aim(p.x, p.y, p.z); this.bigGap = 0.25 }
 
     // Attacks take turns: a limited number at once, never two of a kind starting on the same beat
     this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT
@@ -177,8 +179,9 @@ export class Fight {
     for (const m of this.machines) {
       if (!m.alive) continue
       const role = ROLES[m.kind], was = m.attacking
+      m.tempt(p)
       if (m.helpless) m.hold(DT, ctx)
-      else m.step(DT, ctx, role === 'heavy' ? heavies < 1 && p.stunFor <= 0 && this.heavyGap <= this.patience(m.kind)
+      else m.step(DT, ctx, lost ? false : role === 'heavy' ? heavies < 1 && p.stunFor <= 0 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
       if (!was && m.attacking) {
         if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst, magnet: t.magnetWindup + t.magnetPull, adder: 0 }[m.kind as 'ram'] / m.tempo + 0.9 }

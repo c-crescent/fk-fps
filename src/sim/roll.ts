@@ -45,9 +45,11 @@ export class Roll {
     // A roll straight into a wall begins and ends in one step, and still counts
     const began = p.moves.roll && p.moves.used && !p.moves.slamming && height < 0
     if (began) { this.rolling = true; this.shoved.clear(); if (this.has('rollFlash')) this.flash() }
-    if (!this.rolling) return
-    if (this.has('rollShove')) this.shove()
-    if (p.dashTimer <= 0) { this.rolling = false; this.done(t) }
+    if (this.rolling) {
+      if (this.has('rollShove')) this.shove()
+      if (p.dashTimer <= 0) { this.rolling = false; this.done(t) }
+    }
+    p.moves.lasting = this.guardFor > 0
   }
 
   private done(t: Tuning): void {

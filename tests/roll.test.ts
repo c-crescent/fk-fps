@@ -85,6 +85,9 @@ describe('Protected', () => {
     const go = (nodes: string[]) => { const w = arena(nodes), a = put(w, 'scrappers', 0, 1.8, 0.6), b = put(w, 'stompers', 0, 3, -3); const at = { x: a.x, z: a.z }, big = { x: b.x, z: b.z }; roll(w, { forward: 1 }); run(w, 0.5); return { small: Math.hypot(a.x - at.x, a.z - at.z), big: Math.hypot(b.x - big.x, b.z - big.z) } }
     const with_ = go(['rollSafe', 'rollShove']); expect(with_.small).toBeGreaterThan(3); expect(with_.big).toBeLessThan(0.05); expect(go(['rollSafe']).small).toBeLessThan(with_.small - 1.5)
   })
+  it('Afterguard: the wait for the next roll starts when it is over', () => {
+    const w = arena(['rollSafe', 'rollGuard']); roll(w); run(w, 0.4 + ROLL.guardTime + 0.9); expect(w.player.moves.stock).toBe(0); expect(w.roll.guardFor).toBe(0); run(w, 0.3); expect(w.player.moves.stock).toBe(1)
+  })
   it('Afterguard: half damage for a while after the roll', () => {
     const w = arena(['rollSafe', 'rollGuard']); expect(hurt(w)).toBe(20); roll(w); run(w, 0.36); expect(hurt(w)).toBe(10); run(w, ROLL.guardTime - 0.1); expect(hurt(w)).toBe(10); run(w, 0.2); expect(hurt(w)).toBe(20)
   })
@@ -123,7 +126,7 @@ describe('Slam', () => {
   it('Rebound: back up to the same height, within its time, and without a new roll', () => {
     const go = (nodes: string[], wait: number, y = 0) => { const w = arena(nodes), h = slam(w, y); run(w, wait); let top = 0; roll(w); const again = w.player.moves.slamming || w.player.dashTimer > 0; run(w, 0.8, {}, () => { top = Math.max(top, w.player.y) }); return { h, top, again } }
     const low = go(['slam', 'slamRebound'], 0.2), high = go(['slam', 'slamRebound'], 0.5, 5); expect(low.top).toBeCloseTo(low.h, 0); expect(high.top).toBeGreaterThan(4.6); expect(high.top).toBeLessThan(5.3); expect(low.again).toBe(false)
-    expect(go(['slam'], 0.2).top).toBeLessThan(0.3); const late = go(['slam', 'slamRebound'], 1.3); expect(late.again).toBe(true); expect(late.top).toBeLessThan(0.3)
+    expect(go(['slam'], 0.2).top).toBeLessThan(0.3); expect(go(['slam', 'slamRebound'], 1.3).again).toBe(false); const late = go(['slam', 'slamRebound'], 2.3); expect(late.again).toBe(true); expect(late.top).toBeLessThan(0.3)
   })
   it('Rebound: a second slam from the top needs a fresh roll, and then hits just as hard', () => {
     const go = (refund: boolean) => { const w = arena(['slam', 'slamRebound']), m = put(w, 'stompers', 0, 2); slam(w, 3); const first = lost(m); roll(w); run(w, 0.4); if (refund) { w.player.moves.refund(9, w.tuning); run(w, DT) } roll(w); const again = w.player.moves.slamming; run(w, 0.3); return { first, again, second: lost(m) - first } }

@@ -268,7 +268,13 @@ async function start(): Promise<void> {
         case 'dual': sound.play('reloaded', 0.8); sound.play('lock', 0.35, -0.3, 0); break
         case 'dualEnd': sound.play('reload', 0.5); break
         case 'blink': sound.play('dash', 0.75, 0, 0.03); break
-        case 'rift': sound.play('track', 0.35, pan, 0); break
+        case 'nova': sound.play('pop', 0.6); sound.play('slam', 0.4); break
+        case 'tracer': sound.play('throw', 0.7); sound.play('track', 0.25, 0, 0); break
+        case 'decoy': sound.play('lock', 0.3, 0, 0); break
+        case 'vanish': sound.play('reload', 0.4); sound.play('lock', 0.3, 0, 0); break
+        case 'stampede': sound.play('dash', 0.9); sound.play('raise', 0.4, 0, 0); break
+        case 'knock': sound.play('smack', 0.5, pan); break
+        case 'edge': sound.play('flash', 0.35); break
         case 'reap': sound.play('lock', 0.6, 0, 0); sound.play('raise', 0.4, 0, 0); break
         case 'reapEnd': sound.play('reload', 0.4); break
         case 'flash': sound.play('flash', 0.6); break

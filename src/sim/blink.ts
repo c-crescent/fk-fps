@@ -7,23 +7,34 @@ import type { Machine } from './machine'
 import { Moves } from './moves'
 import { GROUP, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
-import type { Weapon } from './weapon'
+import type { Foe } from './rifle'
 
 /** What Blink needs from the world around it. */
 export interface Rim {
-  player: Player; physics: Physics; events: EventQueue; weapon: Weapon
+  player: Player; physics: Physics; events: EventQueue
   readonly machines: readonly Machine[]
-  /** Damage with hit sparks, from the player. */
-  cut(m: Machine, amount: number, dx: number, dz: number): void
-  blast(x: number, y: number, z: number, radius: number, damage: number): void
+  /** `touch` is called for every machine in reach, just before it is damaged. */
+  blast(x: number, y: number, z: number, radius: number, damage: number, skip: Foe | undefined, touch: (m: Machine) => void): void
+  /** Sends shots in front of you back. False when there were none. */
+  deflect(yaw: number, reach: number): boolean
 }
-export interface Rift { on: boolean; x: number; y: number; z: number; left: number; reach: number; time: number }
+/** Where a Delayed Blink will take you: feet position. */
+export interface Tracer { x: number; y: number; z: number; px: number; py: number; pz: number; dx: number; dy: number; dz: number; left: number }
+export type Edge = 'Parry' | 'Stun' | 'Pull'
 
-const BUFFER = 0.2, STEP = 0.25
+const BUFFER = 0.2, STEP = 0.25, UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }, RAD = Math.PI / 180
+const heavy = (m: Machine): boolean => m.shape.radius > 0.7
 
 /** Reaver's movement skill: gone from here and there at once, past machines but not walls. */
 export class Blink extends Moves {
-  readonly rifts: Rift[] = Array.from({ length: 6 }, () => ({ on: false, x: 0, y: 0, z: 0, left: 0, reach: 0, time: 0 }))
+  tracer: Tracer | null = null
+  /** Stampede: seconds left. */
+  charging = 0
+  /** What Blink added to the next attack. */
+  edge: Edge | null = null
+  private parryFor = 0
+  private heading = 0
+  private readonly knocked = new Map<Machine, number>()
   private path: ReadonlySet<string> = new Set()
   private wait_ = 0
   private to: { x: number; y: number; z: number } | null = null
@@ -32,20 +43,44 @@ export class Blink extends Moves {
   constructor(private r: Rim) { super(r.player, r.physics) }
 
   override learn(path: readonly string[]): void { this.path = new Set(path); super.learn(path) }
-  override reset(): void { super.reset(); this.to = null; this.wait_ = 0; for (const f of this.rifts ?? []) f.on = false }
-  override halt(): void { super.halt(); this.to = null }
-  override get most(): number { return this.path?.has('longCharge') ? 2 : 1 }
-  override get label(): string { return this.most > 1 ? `Blink ${this.stock}` : 'Blink' }
-  override ready(t: Tuning): number { return this.stock >= this.most ? 1 : (this.stock + 1 - Math.min(1, this.r.player.dashJumpCooldown / (t.dashJumpCooldown || 1))) / this.most }
+  override reset(): void { super.reset(); this.stop(); this.wait_ = this.parryFor = 0; this.edge = null }
+  override halt(): void { super.halt(); this.stop() }
+  private stop(): void { this.to = this.tracer = null; this.charging = 0; if (this.r) this.r.player.lure.left = 0; this.knocked?.clear() }
+  override get most(): number { return this.path?.has('spare') ? 2 : 1 }
+  /** Under way, or its illusion or cover still there. */
+  override get busy(): boolean { return this.charging > 0 || !!this.tracer || this.r.player.lure.left > 0 }
+  override get label(): string { return this.charging > 0 || this.path.has('tracerCharge') ? 'Stampede' : this.tracer ? 'Go to tracer' : this.most > 1 ? `Blink ${this.stock}` : 'Blink' }
+  override ready(t: Tuning): number {
+    if (this.charging > 0) return this.charging / BLINK.chargeTime
+    if (this.tracer) return this.tracer.left / BLINK.tracerTime
+    const { lure } = this.r.player
+    if (lure.left > 0) return lure.left / (lure.all ? BLINK.unseenTime : BLINK.decoyTime)
+    return this.stock >= this.most ? 1 : (this.stock + 1 - Math.min(1, this.r.player.dashJumpCooldown / (t.dashJumpCooldown || 1))) / this.most
+  }
   override blocked(): void {}
 
-  /** Never sets the player's velocity: you keep the speed you had. */
+  /** Never sets the player's velocity, so you keep the speed you had. Only Stampede does. */
   override step(cmd: Command, wx: number, wz: number, t: Tuning, dt: number, _events: EventQueue): boolean {
     const p = this.r.player
-    if (this.stock < this.most && (p.dashJumpCooldown -= dt) <= 0) { this.stock++; p.dashJumpCooldown = this.stock < this.most ? t.dashJumpCooldown : 0 }
-    for (const f of this.rifts) if (f.on) this.pull(f, dt)
+    p.lure.left = Math.max(0, p.lure.left - dt)
+    if (this.parryFor > 0) { this.parryFor -= dt; this.r.deflect(cmd.yaw, BLINK.parryReach) }
+    if (!this.busy && this.stock < this.most && (p.dashJumpCooldown -= dt) <= 0) { this.stock++; p.dashJumpCooldown = this.stock < this.most ? t.dashJumpCooldown : 0 }
+    if (this.tracer) this.drift(this.tracer, t, dt)
     this.wait_ = cmd.movement ? BUFFER : Math.max(0, this.wait_ - dt)
-    if (this.wait_ > 0 && this.stock > 0) this.go(cmd, wx, wz, t)
+    if (this.charging > 0) {
+      // Pressing again ends it early
+      if (cmd.movement) { this.charging = this.wait_ = 0; return false }
+      return this.charge(cmd, t, dt)
+    }
+    if (this.wait_ <= 0) return false
+    if (this.tracer) { const { x, y, z } = this.tracer; this.tracer = null; this.jump({ x, y, z }, t); return false }
+    if (this.stock <= 0) return false
+    if (this.stock === this.most) p.dashJumpCooldown = t.dashJumpCooldown
+    this.stock--; this.wait_ = 0
+    if (this.path.has('tracerCharge')) { this.charging = BLINK.chargeTime; this.heading = cmd.yaw; this.used = true; this.knocked.clear(); this.r.events.push('stampede'); return this.charge(cmd, t, dt) }
+    if (this.path.has('tracer')) { this.send(cmd); return false }
+    const l = Math.hypot(wx, wz)
+    this.jump(this.reachable(l > 0.01 ? wx / l : -Math.sin(cmd.yaw), 0, l > 0.01 ? wz / l : -Math.cos(cmd.yaw), t.blinkDistance), t)
     return false
   }
   override goBack(_dt: number): boolean {
@@ -58,39 +93,27 @@ export class Blink extends Moves {
     return true
   }
 
-  private go(cmd: Command, wx: number, wz: number, t: Tuning): void {
-    const { player: p, events, weapon } = this.r, l = Math.hypot(wx, wz), long = this.path.has('long')
-    let dx = l > 0.01 ? wx / l : -Math.sin(cmd.yaw), dy = 0, dz = l > 0.01 ? wz / l : -Math.cos(cmd.yaw)
-    // Long Blink goes where you look, unless the keys say sideways or back
-    if (long && cmd.right === 0 && cmd.forward >= 0) {
-      const c = Math.cos(cmd.pitch)
-      dx = -Math.sin(cmd.yaw) * c; dz = -Math.cos(cmd.yaw) * c; dy = Math.sin(cmd.pitch)
-      if (dy < 0 && p.grounded) { dy = 0; dx = -Math.sin(cmd.yaw); dz = -Math.cos(cmd.yaw) }
-    }
-    const far = t.blinkDistance * (long ? BLINK.long : 1)
-    const to = (this.path.has('longClose') && this.closeIn(cmd)) || this.reachable(dx, dy, dz, far)
-    if (this.stock === this.most) p.dashJumpCooldown = t.dashJumpCooldown
-    this.stock--; this.wait_ = 0; this.used = true; this.to = to
-    const { x, y, z } = p
+  /** The Blink itself, and what it does here and there. */
+  private jump(to: { x: number; y: number; z: number }, t: Tuning): void {
+    const { player: p, events } = this.r, { x, y, z } = p, { path } = this
+    this.wait_ = 0; this.used = true; this.to = to
     // Upwards it carries you over the edge instead of dropping you at once
     if (to.y > y + 0.5) p.vy = Math.max(p.vy, 2)
     events.push('blink', x, y, z, to.x, to.y, to.z)
-    if (this.path.has('rift')) { this.open(x, y, z); if (this.path.has('riftTwin')) this.open(to.x, to.y, to.z) }
-    if (!this.path.has('cut')) return
-    const ax = to.x - x, ay = to.y - y, az = to.z - z, d2 = ax * ax + az * az || 1, d = Math.sqrt(d2)
-    for (const m of this.r.machines) {
-      if (!m.alive) continue
-      const k = Math.max(0, Math.min(1, ((m.x - x) * ax + (m.z - z) * az) / d2)), py = y + ay * k
-      if (Math.hypot(m.x - x - ax * k, m.z - z - az * k) > (m.shape.halfWidth ?? m.shape.radius) + 0.5 || py > m.y + m.shape.height || py + PLAYER.height < m.y) continue
-      if (this.path.has('cutLoad')) weapon.load(BLINK.shells, t)
-      this.r.cut(m, BLINK.cut, ax / d, az / d)
-      if (m.alive && this.path.has('cutStagger')) m.stun(BLINK.stagger)
-      if (!m.alive && this.path.has('cutChain')) { this.stock = this.most; p.dashJumpCooldown = 0 }
+    if (path.has('tracerDecoy')) { Object.assign(p.lure, { x, y, z, left: BLINK.decoyTime, all: false }); events.push('decoy', x, y + 1, z) }
+    if (path.has('tracerVanish')) { Object.assign(p.lure, { x, y, z, left: BLINK.unseenTime, all: true }); events.push('vanish', x, y + 1, z) }
+    if (path.has('nova')) {
+      events.push('nova', to.x, to.y, to.z, 0, 1, 0, BLINK.novaRadius)
+      this.r.blast(to.x, to.y + 0.8, to.z, BLINK.novaRadius, path.has('novaPower') ? t.damage * BLINK.novaPellets : BLINK.nova, undefined, (m) => {
+        if (path.has('novaStun')) m.stun(BLINK.stun)
+        if (path.has('novaLaunch') && !heavy(m)) m.toss(BLINK.launch)
+      })
     }
+    this.edge = path.has('spareParry') ? 'Parry' : path.has('spareStun') ? 'Stun' : path.has('sparePull') ? 'Pull' : null
   }
 
   /** As far as the room lets you go that way. */
-  reachable(dx: number, dy: number, dz: number, far: number, ghost = this.path.has('longGhost')): { x: number; y: number; z: number } {
+  reachable(dx: number, dy: number, dz: number, far: number): { x: number; y: number; z: number } {
     const p = this.r.player, { physics } = this.r, kcc = physics.playerController
     kcc.computeColliderMovement(p.colliderRef, { x: dx * far, y: dy * far, z: dz * far }, undefined, GROUP.playerMoves)
     const m = kcc.computedMovement(), to = this.inside(p.x + m.x, p.y + m.y, p.z + m.z)
@@ -101,18 +124,7 @@ export class Blink extends Moves {
       if (!this.free(n.x, n.y, n.z)) break
       to.x = n.x; to.z = n.z
     }
-    const went = Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z)
-    if (!ghost || went > far - 0.3) return to
-    // The farthest free spot that no wall thicker than the limit lies in front of
-    let best = to, bestD = Math.max(0, (to.x - p.x) * dx + (to.y - p.y) * dy + (to.z - p.z) * dz), solid = 0
-    for (let d = STEP; d <= far + 1e-6; d += STEP) {
-      const x = p.x + dx * d, y = p.y + dy * d + 0.05, z = p.z + dz * d, held = this.inside(x, y, z)
-      if (held.x !== x || held.z !== z) break
-      if (!this.free(x, y, z)) { if ((solid += STEP) > BLINK.wall + 2 * PLAYER.radius) break; continue }
-      solid = 0
-      if (d > bestD) { bestD = d; best = { x, y, z } }
-    }
-    return best
+    return to
   }
   private inside(x: number, y: number, z: number): { x: number; y: number; z: number } {
     const w = this.r.physics.walls, mx = w.x - PLAYER.radius - 0.02, mz = w.z - PLAYER.radius - 0.02
@@ -121,44 +133,79 @@ export class Blink extends Moves {
   private free(x: number, y: number, z: number): boolean {
     return !this.r.physics.world.intersectionWithShape({ x, y: y + PLAYER.height / 2, z }, { x: 0, y: 0, z: 0, w: 1 }, this.body, undefined, GROUP.wallsOnly)
   }
-  /** In front of the machine under the reticle, if there is one and room for you. */
-  private closeIn(cmd: Command): { x: number; y: number; z: number } | null {
-    const { player: p, physics } = this.r, eye = p.y + PLAYER.eye, c = Math.cos(cmd.pitch), fx = -Math.sin(cmd.yaw) * c, fy = Math.sin(cmd.pitch), fz = -Math.cos(cmd.yaw) * c
-    let best: Machine | null = null, most = Math.cos((BLINK.closeAngle * Math.PI) / 180)
-    for (const m of this.r.machines) {
-      const x = m.x - p.x, y = m.centerY - eye, z = m.z - p.z, d = Math.hypot(x, y, z) || 1, a = (x * fx + y * fy + z * fz) / d
-      if (m.alive && d < BLINK.closeReach && a > most && physics.sees(p.x, eye, p.z, m.x, m.centerY, m.z)) { most = a; best = m }
+
+  // --- Delayed ---
+
+  private send(cmd: Command): void {
+    const { player: p, events } = this.r, c = Math.cos(cmd.pitch), { x, y, z } = p
+    this.tracer = { x, y: y + 0.02, z, px: x, py: y, pz: z, dx: -Math.sin(cmd.yaw) * c, dy: Math.sin(cmd.pitch), dz: -Math.cos(cmd.yaw) * c, left: BLINK.tracerTime }
+    events.push('tracer', x, y + 1, z)
+  }
+  /** Moves like something of your size, so there is always room for you where it is. Slides along floors and walls. */
+  private drift(s: Tracer, t: Tuning, dt: number): void {
+    s.px = s.x; s.py = s.y; s.pz = s.z
+    if ((s.left -= dt) <= 0) { this.tracer = null; return }
+    let left = t.blinkDistance * BLINK.tracerSpeed * dt, { dx, dy, dz } = s
+    for (let i = 0; i < 3 && left > 1e-4; i++) {
+      const hit = this.r.physics.world.castShape({ x: s.x, y: s.y + PLAYER.height / 2, z: s.z }, UPRIGHT, { x: dx, y: dy, z: dz }, this.body, 0.01, left, true, undefined, GROUP.wallsOnly)
+      const go = hit ? Math.max(0, Math.min(left, hit.time_of_impact)) : left
+      s.x += dx * go; s.y += dy * go; s.z += dz * go; left -= go
+      if (!hit) break
+      let { x, y, z } = hit.normal1, into = x * dx + y * dy + z * dz
+      if (into > 0) { x = -x; y = -y; z = -z; into = -into }
+      const floor = y > 0.5
+      if (!floor && Math.hypot(dx, dz) > 0.1 && this.free(s.x + dx * 0.15, s.y + 0.5, s.z + dz * 0.15)) { s.y += 0.5; continue }      // a step
+      dx -= x * into; dy -= y * into; dz -= z * into
+      const l = Math.hypot(dx, dy, dz)
+      if (l < 0.05) break
+      dx /= l; dy /= l; dz /= l
+      // From the floor it goes on along it at full speed; along a wall it slides, and goes on as before past its end
+      if (floor) { s.dx = dx; s.dy = dy; s.dz = dz; s.y += 0.005 } else left *= l
     }
-    if (!best) return null
-    const x = best.x - p.x, z = best.z - p.z, d = Math.hypot(x, z) || 1, body = best.shape.halfWidth ? Math.max(best.shape.halfWidth, best.shape.halfLength ?? 0) : best.shape.radius
-    for (let stop = BLINK.closeStop + body; stop < d; stop += 0.75) {
-      const ax = p.x + (x / d) * (d - stop), az = p.z + (z / d) * (d - stop)
-      // On the machine's own floor, or your own when it flies
-      for (const y of best.y > p.y + 4 ? [p.y] : [best.y, p.y]) if (!physics.inPit(ax, az, 0.3) && this.free(ax, y + 0.06, az)) return this.inside(ax, y + 0.03, az)
-    }
-    return { x: p.x, y: p.y, z: p.z }
+    if (s.y > BLINK.tracerCeiling) { s.y = BLINK.tracerCeiling; const l = Math.hypot(s.dx, s.dz) || 1; s.dy = 0; if (l > 0.1) { s.dx /= l; s.dz /= l } }
+    const { x, z } = this.inside(s.x, s.y, s.z)
+    s.x = x; s.z = z
   }
 
-  // --- Rifts ---
-
-  private open(x: number, y: number, z: number): void {
-    const deep = this.path.has('riftDeep'), f = this.rifts.find((r) => !r.on) ?? this.rifts[0]!
-    Object.assign(f, { on: true, x, y, z, left: deep ? BLINK.deepTime : BLINK.riftTime, reach: deep ? BLINK.deepReach : BLINK.riftReach, time: 0 })
-    this.r.events.push('rift', x, y + 1, z)
-  }
-  private pull(f: Rift, dt: number): void {
-    f.left -= dt; f.time += dt
-    if (f.left <= 0) {
-      f.on = false
-      if (this.path.has('riftBurst')) { this.r.events.push('explode', f.x, f.y + 0.8, f.z, 0, 1, 0, BLINK.burstRadius); this.r.blast(f.x, f.y + 0.8, f.z, BLINK.burstRadius, BLINK.burst) }
-      return
-    }
+  private charge(cmd: Command, t: Tuning, dt: number): boolean {
+    const p = this.r.player, turn = Math.atan2(Math.sin(cmd.yaw - this.heading), Math.cos(cmd.yaw - this.heading)), most = BLINK.chargeTurn * RAD * dt
+    this.charging = Math.max(0, this.charging - dt)
+    this.heading += Math.max(-most, Math.min(most, turn))
+    const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), v = t.blinkDistance * BLINK.chargeSpeed
+    p.vx = fx * v; p.vz = fz * v; p.vy -= t.gravity * dt
+    for (const [m, left] of this.knocked) if (left <= dt) this.knocked.delete(m); else this.knocked.set(m, left - dt)
     for (const m of this.r.machines) {
-      const dx = f.x - m.x, dz = f.z - m.z, d = Math.hypot(dx, dz) || 1
-      // What has begun to attack finishes it as warned
-      if (!m.alive || d > f.reach || m.attacking || Math.abs(m.y - f.y) > 2.5 || !this.r.physics.sees(f.x, f.y + 1, f.z, m.x, m.centerY, m.z)) continue
-      if (m.shape.radius > 0.7) { m.slowTo = m.slowFor > 0 ? Math.min(m.slowTo, BLINK.riftSlow) : BLINK.riftSlow; m.slowFor = Math.max(m.slowFor, 0.15) }
-      else if (d > 0.7) m.shove((dx / d) * BLINK.riftPull, (dz / d) * BLINK.riftPull, 0.03)
+      const dx = m.x - p.x, dz = m.z - p.z
+      if (!m.alive || heavy(m) || this.knocked.has(m) || Math.hypot(dx, dz) > BLINK.knockReach || Math.abs(m.y - p.y) > 1.8 || dx * fx + dz * fz < -0.3) continue
+      // Ahead and out of the way, to the side it is on
+      const side = dz * fx - dx * fz >= 0 ? 1 : -1
+      m.shove(fx * BLINK.knockSpeed - fz * side * BLINK.knockAside, fz * BLINK.knockSpeed + fx * side * BLINK.knockAside, BLINK.knockTime)
+      this.knocked.set(m, BLINK.knockGap)
+      this.r.events.push('knock', m.x, m.centerY, m.z, fx, 0.3, fz)
     }
+    return true
+  }
+
+  // --- Extra Charge ---
+
+  /** A shot, a slice or a melee hit went off and hit these. Uses up what Blink added. */
+  attacked(foes: Iterable<Foe>): void {
+    const { edge } = this, p = this.r.player
+    if (!edge) return
+    this.edge = null
+    this.r.events.push('edge', p.x, p.y + 1.2, p.z)
+    if (edge === 'Parry') { this.parryFor = BLINK.parryTime; return }
+    for (const m of foes) {
+      if (!('kind' in m) || !m.alive) continue
+      if (edge === 'Stun') m.stun(BLINK.stun); else this.pull(m)
+    }
+  }
+  private pull(m: Machine): void {
+    const p = this.r.player, dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, big = heavy(m)
+    // Bosses and big machines in the middle of an attack do not budge
+    if (m.kind === 'kestrel' || m.kind === 'adder' || (big && m.attacking)) return
+    const far = d - (big ? BLINK.pullBigStop : BLINK.pullStop), v = Math.min(big ? BLINK.pullBigSpeed : BLINK.pullSpeed, far / 0.2)
+    // What is left of the speed carries it the last bit
+    if (far > 0) m.shove((dx / d) * v, (dz / d) * v, Math.max(0.05, Math.min(big ? BLINK.pullBigMost : BLINK.pullMost, far / v - 0.1)))
   }
 }

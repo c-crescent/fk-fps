@@ -142,7 +142,7 @@ export class Adder extends Machine {
   private enter(c: Chain, s: ChainState, time = 0): void { c.state = s; c.time = time }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
+    const { t, player: p, events } = ctx, at = this.prey(ctx)
     this.tickTimers(dt)
     for (const s of this.segments) { s.px = s.x; s.py = s.y; s.pz = s.z; s.pyaw = s.yaw }
     if (this.rising > 0) { this.rising = Math.max(0, this.rising - dt); this.y = -2.2 * (this.rising / RISE) ** 2; this.lay(); return }

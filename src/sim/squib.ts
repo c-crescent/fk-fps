@@ -22,7 +22,7 @@ export class Squib extends Machine {
   private enter(s: SquibState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
+    const { t, events } = ctx, at = this.prey(ctx)
     this.tickTimers(dt)
     const dx = at.x - this.x, dz = at.z - this.z, dy = at.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     let wx = 0, wz = 0

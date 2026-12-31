@@ -56,8 +56,11 @@ export class Grenade {
     return this.stock >= this.most ? 1 : (this.stock + 1 - Math.min(1, this.cooldown / (t.grenadeCooldown || 1))) / this.most
   }
 
+  /** A grenade or splinter is still out, or acid still on the floor: the wait has not begun. */
+  get busy(): boolean { return this.items.some((g) => g.on) || this.pools.some((a) => a.on) }
+
   step(dt: number, cmd: Command, t: Tuning): void {
-    if (this.stock < this.most && (this.cooldown -= dt) <= 0) {
+    if (!this.busy && this.stock < this.most && (this.cooldown -= dt) <= 0) {
       this.stock++; this.cooldown = this.stock < this.most ? t.grenadeCooldown : 0
       this.f.events.push('specialReady')
     }

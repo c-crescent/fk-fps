@@ -44,7 +44,7 @@ export class Mortar extends Machine {
   private enter(s: MortarState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
+    const { t, player: p, events } = ctx, at = this.prey(ctx)
     this.tickTimers(dt)
     this.rest = Math.max(0, this.rest - dt * this.tempo); this.kick = Math.max(0, this.kick - dt * 4)
     const dx = at.x - this.x, dz = at.z - this.z, dist = Math.hypot(dx, dz) || 0.001
@@ -64,7 +64,7 @@ export class Mortar extends Machine {
           this.backing = near < NEAR + 3
           if (this.backing) this.backOff(ctx.bigNav, p, near)
           // The last one standing comes out of hiding, so that you never have to look for it
-          else if (dist > FAR || (ctx.machines.every((m) => m === this || !m.alive) && !this.physics.sees(this.x, this.y + 1.5, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z))) this.followPath(ctx.bigNav, p)
+          else if (dist > FAR || (ctx.machines.every((m) => m === this || !m.alive) && !this.physics.sees(this.x, this.y + 1.5, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z))) this.followPath(ctx.bigNav, at)
           else this.goX = this.goZ = 0
         }
         const l = Math.hypot(this.goX, this.goZ)

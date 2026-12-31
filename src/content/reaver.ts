@@ -13,7 +13,7 @@ export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
       { id: 'swordTempo', title: 'Tempo', text: 'Shotgun hits speed up your sword, and sword hits speed up your shotgun. Up to 50%.' },
       { id: 'swordDash', title: 'Dash Cut', text: 'Left and right click together: dash forward and cut every machine you pass through.' },
     ] },
-    { id: 'double', title: 'Double', text: 'A second shotgun in your left hand. Right mouse button fires it. Each has its own shells and takes longer to reload.', next: [
+    { id: 'double', title: 'Double', text: 'A second shotgun in your left hand. Right mouse button fires it. Each reloads on its own, and takes longer.', next: [
       { id: 'doubleLong', title: 'Long Shot', text: 'Left and right click together: both fire one tight blast that reaches much farther.' },
       { id: 'doubleToss', title: 'Throwaway', text: 'Instead of reloading, you throw the shotgun forward. It explodes, and you draw a new one.' },
       { id: 'doubleBack', title: 'Back Blast', text: 'Left and right click together: both fire behind you and launch you up and forward.' },
@@ -37,20 +37,20 @@ export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
     ] },
   ],
   movement: [
-    { id: 'cut', title: 'Cut Through', text: 'Blinking through a machine does 60 damage to it.', next: [
-      { id: 'cutChain', title: 'Chain Cut', text: 'A kill with Blink makes it ready again at once.' },
-      { id: 'cutStagger', title: 'Stagger', text: 'Machines you blink through stop for 1 second and drop any attack they are preparing.' },
-      { id: 'cutLoad', title: 'Quick Load', text: 'Every machine you blink through loads 2 shells.' },
+    { id: 'nova', title: 'Burst', text: 'Blink ends in a burst that hurts every machine around you.', next: [
+      { id: 'novaStun', title: 'Stun', text: 'The burst also stops machines for 1 second and breaks off attacks they are preparing.' },
+      { id: 'novaLaunch', title: 'Launch', text: 'The burst also throws small machines into the air.' },
+      { id: 'novaPower', title: 'Full Force', text: 'The burst does as much damage as a full shotgun blast, and grows with your weapon damage.' },
     ] },
-    { id: 'long', title: 'Long Blink', text: 'Blinks almost twice as far, to where you look, also up onto ledges.', next: [
-      { id: 'longCharge', title: 'Second Charge', text: 'Holds two Blinks.' },
-      { id: 'longClose', title: 'Close In', text: 'Aim at a machine within 16 metres to land right in front of it.' },
-      { id: 'longGhost', title: 'Ghost Walk', text: 'Blinks through cover and walls up to 3 metres thick.' },
+    { id: 'tracer', title: 'Delayed', text: 'Blink sends a tracer to where you look, also upwards. Press again within 3 seconds to blink to it.', next: [
+      { id: 'tracerDecoy', title: 'Illusion', text: 'Blinking to the tracer leaves an illusion behind. Many machines attack it instead of you.' },
+      { id: 'tracerCharge', title: 'Stampede', text: 'No tracer and no Blink: you charge for 3 seconds where you look and knock small machines away.' },
+      { id: 'tracerVanish', title: 'Vanish', text: 'After blinking to the tracer, no machine sees you for 2 seconds.' },
     ] },
-    { id: 'rift', title: 'Rift', text: 'Leaves a rift where you were. It pulls small machines together and slows big ones.', next: [
-      { id: 'riftBurst', title: 'Collapse', text: 'The rift explodes when it ends.' },
-      { id: 'riftTwin', title: 'Twin Rift', text: 'A second rift opens where you land.' },
-      { id: 'riftDeep', title: 'Deep Rift', text: 'The rift lasts 4 seconds and reaches farther.' },
+    { id: 'spare', title: 'Extra Charge', text: 'Holds two Blinks.', next: [
+      { id: 'spareParry', title: 'Parry', text: 'Blink charges your next attack: it sends shots in front of you back at the machines.' },
+      { id: 'spareStun', title: 'Stunning Hit', text: 'Blink charges your next attack: every machine it hits stops for 1 second.' },
+      { id: 'sparePull', title: 'Pull', text: 'Blink charges your next attack: every machine it hits is pulled towards you.' },
     ] },
   ],
 }
@@ -88,7 +88,13 @@ export const REAP = {
   perPoint: 0.4, most: 10, rush: 0.08, rushMost: 0.4, drain: 20, drainReach: 6, drainTick: 0.25, early: 0.5,
 }
 export const BLINK = {
-  cut: 60, stagger: 1, shells: 2,
-  long: 1.8, closeReach: 16, closeAngle: 5, closeStop: 2.5, wall: 3,
-  riftTime: 1.5, riftReach: 5, riftPull: 9, riftSlow: 0.6, deepTime: 4, deepReach: 8, burst: 120, burstRadius: 4.5,
+  // Burst: damage of its own, or with Full Force in pellets
+  nova: 60, novaPellets: 10, novaRadius: 4.5, stun: 1, launch: 8,
+  // Delayed. Speeds are in Blink distances a second, so that number improves them too
+  tracerTime: 3, tracerSpeed: 2.8, tracerCeiling: 7,
+  decoyTime: 4, unseenTime: 2,
+  chargeTime: 3, chargeSpeed: 3, chargeTurn: 200, knockReach: 1.9, knockSpeed: 18, knockAside: 7, knockTime: 0.35, knockGap: 0.5,
+  // Extra Charge: how long after the attack shots still go back, and from how far
+  parryTime: 0.25, parryReach: 5,
+  pullStop: 2.5, pullSpeed: 22, pullMost: 0.6, pullBigStop: 5, pullBigSpeed: 9, pullBigMost: 0.35,
 }

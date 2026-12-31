@@ -80,9 +80,10 @@ export class Shotgun extends Rifle {
       for (let i = 0; i < SHOTGUN.inner; i++) { const a = turn + (i / SHOTGUN.inner) * Math.PI * 2; send(Math.cos(a) * cone * SHOTGUN.innerAt, Math.sin(a) * cone * SHOTGUN.innerAt, second) }
       for (let i = 0; i < SHOTGUN.outer; i++) { const a = turn + ((i + 0.5) / SHOTGUN.outer) * Math.PI * 2; send(Math.cos(a) * cone, Math.sin(a) * cone, second) }
     }
-    if (!struck.size) return
+    if (!struck.size) { this.f.attacked?.([]); return }
     stats.hits++; this.arm?.gunHit()
     if ([...struck.values()].some((s) => s.weak)) stats.weakHits++
     for (const [foe, s] of struck) if (foe.alive) this.f.wound(foe, s.amount, s.h.x, s.h.y, s.h.z, s.h.nx, s.h.ny, s.h.nz, s.way.dx, s.way.dy, s.way.dz, s.weak)
+    this.f.attacked?.(struck.keys())
   }
 }

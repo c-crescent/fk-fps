@@ -1,4 +1,5 @@
 import { ARMS } from '../content/reaver'
+import { UTILITY } from '../content/upgrades'
 import type { Tuning } from '../content/tuning'
 import { Blink } from './blink'
 import type { Command } from './command'
@@ -73,7 +74,7 @@ export class ShieldArm extends Arm {
 
   step(dt: number, h: Hands, t: Tuning): boolean {
     const { weapon, events, player: p } = this.f
-    this.yaw = h.cmd.yaw; this.sinceHit += dt; if (!this.disc) this.wait = Math.max(0, this.wait - dt)
+    this.yaw = h.cmd.yaw; this.sinceHit += dt; if (!this.disc && this.leap < 0) this.wait = Math.max(0, this.wait - dt)
     if (this.gone > 0 && (this.gone -= dt) <= 0) { this.gone = 0; this.hp = ARMS.shield; events.push('guardUp') }
     if (this.disc) this.fly(dt, t)
     if (this.leap >= 0) this.land(dt, t)
@@ -187,7 +188,8 @@ export class SwordArm extends Arm {
   step(dt: number, h: Hands, t: Tuning): boolean {
     const { weapon: w } = this.f, guard = this.has('swordGuard')
     this.yaw = h.cmd.yaw; this.since += dt
-    this.wait = Math.max(0, this.wait - dt); this.cooldown = Math.max(0, this.cooldown - dt)
+    if (!this.dash) this.wait = Math.max(0, this.wait - dt)
+    this.cooldown = Math.max(0, this.cooldown - dt)
     if ((this.quickFor -= dt) <= 0) this.quick = 0
     if ((this.rushFor -= dt) <= 0) this.rush = 0
     w.fury *= 1 + this.rush; w.haste /= 1 + this.rush
@@ -214,15 +216,17 @@ export class SwordArm extends Arm {
     this.pressed = 0; this.since = 0; this.cooldown = this.full = 1 / (ARMS.sliceRate * (1 + this.quick))
     events.push('slice', p.x + fx, p.y + 1.2, p.z + fz)
     let hit = false
+    const struck: Foe[] = []
     for (const m of [...this.f.foes]) {
       if (!m.alive) continue
       const a = at(m, p.x, p.z), dx = a.x - p.x, dz = a.z - p.z, flat = Math.hypot(dx, dz) || 1, apart = Math.max(m.y - p.y - PLAYER.height, p.y - m.y - tall(m))
       if (flat - wide(m) > ARMS.sliceReach || apart > 0.8) continue
       if (flat > wide(m) + 0.7 && (dx * fx + dz * fz) / flat < Math.cos(ARMS.sliceAngle * RAD)) continue
       if (!physics.sees(p.x, eye, p.z, a.x, centre(m), a.z)) continue
-      hit = true; this.strike(m, t.damage * ARMS.slice, dx / flat, dz / flat)
+      hit = true; struck.push(m); this.strike(m, t.damage * ARMS.slice, dx / flat, dz / flat)
     }
     if (hit) this.cut()
+    this.f.attacked?.(struck)
   }
   /** The sword hit something. */
   private cut(): void { if (this.has('swordTempo')) { this.rush = Math.min(ARMS.tempoMost, this.rush + ARMS.tempo); this.rushFor = ARMS.tempoTime } }
@@ -233,7 +237,7 @@ export class SwordArm extends Arm {
     const { player: p, events } = this.f, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw)
     if (!(p.moves instanceof Blink)) return
     // Through machines, but never through walls
-    const to = p.moves.reachable(fx, 0, fz, ARMS.dash, false)
+    const to = p.moves.reachable(fx, 0, fz, ARMS.dash)
     this.dash = { x: p.x, y: p.y, z: p.z, dx: to.x - p.x, dy: to.y - p.y, dz: to.z - p.z, time: 0, far: Math.hypot(to.x - p.x, to.z - p.z), done: new Set() }
     this.wait = ARMS.dashWait; this.since = 0
     events.push('dashCut', p.x, p.y + 1, p.z, fx, 0, fz)
@@ -295,12 +299,23 @@ export class TwinArm extends Arm {
       if (this.has('doubleLong') ? together : this.back > 0) this.blast(h.cmd, t)
     }
     this.wasLeft = h.left; this.wasRight = h.right; this.leftFor = h.leftFor; this.rightFor = h.rightFor
-    if (twin.step(right, h.cmd.reload, t, dt, events, false)) {
+    // One gun at a time, so the other stays ready
+    const next = h.cmd.reload ? this.reloads(t) : null
+    w.spared = next !== w
+    if (twin.step(right, next === twin, t, dt, events, false)) {
       this.tapRight = 0
       this.fire(h.cmd, t, { cone: t.shotgunSpread, right: 0, left: 1 }); w.kick(t)
     }
     if (this.has('doubleToss')) this.toss(h.cmd, dt, t)
     return false
+  }
+  /** Which gun the reload key is for: one whose Timed Reload can be hit right now, or else the emptier one that is not loading. */
+  private reloads(t: Tuning): Weapon | null {
+    const { weapon: w } = this.f, { twin } = this
+    const due = [w, twin].find((g) => g.timed && g.reloaded >= UTILITY.reloadFrom && g.reloaded <= UTILITY.reloadTo)
+    if (due) return due
+    const can = [w, twin].filter((g) => g.reloading <= 0 && g.ammo < g.size(t))
+    return can.length > 1 && twin.ammo < w.ammo ? twin : can[0] ?? null
   }
   /** The main gun fired: a short press has done its work. */
   spent(): void { this.tapLeft = 0 }

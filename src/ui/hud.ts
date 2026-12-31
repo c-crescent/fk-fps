@@ -2,6 +2,7 @@ import type { Tuning } from '../content/tuning'
 import { BOSS_ROOM, cycleOf, ROOMS, waveNumber, WAVES_PER_ROOM } from '../content/rooms'
 import { DUAL, ROLL } from '../content/upgrades'
 import { Revolver } from '../sim/revolver'
+import { Blink } from '../sim/blink'
 import { SwordArm } from '../sim/arms'
 import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
@@ -12,7 +13,7 @@ export class Hud {
   private readonly last = new Map<HTMLElement, string>()
   private readonly cross = [...$('cross').children] as HTMLElement[]
   private readonly mark = $('hitmark')
-  private readonly reloadBar = $('reloadbar'); private readonly reloadFill = this.reloadBar.firstElementChild as HTMLElement
+  private readonly reloads = [$('reloadbar'), $('reloadbar2')].map((el) => ({ el, fill: el.firstElementChild as HTMLElement, shown: -1 }))
   private readonly dashFill = $('dash').querySelector('b')!
   private readonly specialName = $('special').querySelector('span')!
   private readonly dashName = $('dash').querySelector('span')!
@@ -25,7 +26,7 @@ export class Hud {
   private readonly arrows = Array.from({ length: 10 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
   private nextArrow = 0
   private hp = -1; private red = 0; private redShown = -1; private bannerTime = 0; private bannerShown = -1; private healTime = 0
-  private gap = -1; private markTime = 0; private markShown = 0; private dash = -1; private reload = -1
+  private gap = -1; private markTime = 0; private markShown = 0; private dash = -1
 
   /** Short states of the upgrades you own, above the health bar. */
   private updatePerks(world: World): void {
@@ -42,7 +43,9 @@ export class Hud {
     const { reap } = world
     if (reap?.active) chips.push(`Reap ${Math.ceil(reap.active)}`)
     if (reap && reap.power > 1) chips.push(`Damage +${Math.round((reap.power - 1) * 100)}%`)
-    // Bloodlust and Spin-Up together
+    if (p.moves instanceof Blink && p.moves.edge) chips.push(`Next attack: ${p.moves.edge}`)
+    if (p.lure.left > 0) chips.push(`${p.lure.all ? 'Unseen' : 'Illusion'} ${Math.ceil(p.lure.left)}`)
+    // Bloodlust and Tempo together
     if (reap && world.weapon.fury > 1.005) chips.push(`Fire rate +${Math.round((world.weapon.fury - 1) * 100)}%`)
     const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null
     if (arm?.trick) chips.push(arm.wait > 0 ? `${arm.trick} in ${Math.ceil(arm.wait)}` : `${arm.trick} ready`)
@@ -96,7 +99,7 @@ export class Hud {
     if (boss !== this.boss) { this.boss = boss; this.bossBox.hidden = boss < 0; if (boss >= 0) this.text(this.bossName, ROOMS[world.room]!.name ?? ''); this.bossFills[0]!.style.transform = `scaleX(${Math.max(0, boss)})` }
     if (boss2 !== this.boss2) { this.boss2 = boss2; this.bossFills[1]!.parentElement!.hidden = boss2 < 0; this.bossBox.classList.toggle('two', boss2 >= 0); this.bossFills[1]!.style.transform = `scaleX(${Math.max(0, boss2)})` }
     if (f.boss) this.bossBox.classList.toggle('charged', f.boss.charged)
-    if ($('reloadzone').hidden === world.weapon.timed) $('reloadzone').hidden = !world.weapon.timed
+    if ($('reloadzone').hidden === world.weapon.timed) $('reloadzone').hidden = $('reloadzone2').hidden = !world.weapon.timed
     this.fade = Math.max(0, this.fade - dt * 1.8)
     const fade = Math.round(this.fade * 30) / 30
     if (fade !== this.fadeShown) { this.fadeShown = fade; b.fade.style.opacity = String(fade) }
@@ -128,7 +131,10 @@ export class Hud {
 
   update(world: World, t: Tuning, dt: number, yaw: number): void {
     this.updateFight(world, t, dt, yaw)
+    const { moves, lure } = world.player
     this.box.hud.classList.toggle('reaping', !!world.reap?.active && world.deadFor < 0)
+    this.box.hud.classList.toggle('unseen', lure.left > 0 && lure.all && world.deadFor < 0)
+    this.box.hud.classList.toggle('edged', moves instanceof Blink && !!moves.edge)
     const { stats: s, weapon: w, player: p } = world, e = this.el
     this.text(e.kills, String(s.kills)); this.text(e.weak, String(s.weakHits))
     this.text(e.accuracy, s.shots ? `${Math.round((100 * s.hits) / s.shots)}%` : '–')
@@ -177,13 +183,13 @@ export class Hud {
       this.altBox.classList.toggle('waiting', !world.rifle.altUsable)
       this.altBox.classList.toggle('rail', alt === 'Railgun')
     }
-    // Of two reloads, the one that ends first
-    const loading = twin && twin.reloading > 0 && (w.reloading <= 0 || twin.reloading < w.reloading) ? twin : w
-    const reload = loading.reloading > 0 ? Math.max(0.01, Math.round(loading.reloaded * 60) / 60) : 0
-    if (reload !== this.reload) {
-      this.reload = reload
-      this.reloadBar.style.visibility = reload ? 'visible' : 'hidden'
-      this.reloadFill.style.transform = `scaleX(${reload})`
-    }
+    // Two guns have a bar each, on their own side
+    this.box.hud.classList.toggle('twin', !!twin)
+    ;[w, twin].forEach((g, i) => {
+      const bar = this.reloads[i]!, done = g && g.reloading > 0 ? Math.max(0.01, Math.round(g.reloaded * 60) / 60) : 0
+      if (done === bar.shown) return
+      bar.shown = done; bar.el.style.visibility = done ? 'visible' : 'hidden'
+      bar.fill.style.transform = `scaleX(${done})`
+    })
   }
 }

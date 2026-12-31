@@ -43,6 +43,9 @@ export class Player {
   /** Hides the sudden height change of stairs from the camera; decays to zero. */
   stepOffset = 0; prevStepOffset = 0
 
+  /** Something machines go for instead of you, while `left` lasts: an illusion, or with `all` the spot where every one of them last saw you. */
+  readonly lure = { x: 0, y: 0, z: 0, vx: 0, vz: 0, left: 0, all: false }
+
   /** The movement skill. */
   moves: Moves
   /** Multiplies running speed. */
