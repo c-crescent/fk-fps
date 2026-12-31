@@ -64,7 +64,7 @@ export const DEFAULT_TUNING = {
   reapSteal: 0.05,
 
   // Tinker
-  flameDamage: 11,                 // of one tick, to every machine in the flame
+  flameDamage: 12,                 // of one tick, to every machine in the flame
   flameRate: 10,
   flameReach: 10,
   flameFuel: 100,

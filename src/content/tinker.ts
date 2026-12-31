@@ -80,17 +80,17 @@ export const TURRET = {
   weakFire: 1.5, weakSlow: 0.7, weakSlowTime: 1.5, arcReach: 5.5, arcDamage: 0.6, arcs: 4,
   fire: 5, fireTime: 3, frostSlow: 0.5, frostTime: 2.5, frostDamage: 1.25,
   rifle: { rate: 1.1, damage: 5.2, range: 36 },
-  sniper: { rate: 0.55, damage: 14, range: 90 },
+  sniper: { rate: 0.55, damage: 12.5, range: 90 },
   shotgun: { rate: 1.1, damage: 9, range: 11 }, shotgunAngle: 20, shotgunFar: 0.5,
   sticky: 6,
   cannon: { rate: 0.6, damage: 7, range: 30 }, cannonRadius: 3, shellSpeed: 28,
   mortar: { rate: 0.45, damage: 10, range: 45 }, mortarNear: 4, mortarRadius: 4.2, mortarTime: 1.1,
-  acidRadius: 3, acidTime: 4, acidDamage: 2.4, acidSlow: 0.7, acidTick: 0.25,     // damage per second
+  acidRadius: 3, acidTime: 4, acidDamage: 1.5, acidSlow: 0.7, acidTick: 0.25,     // damage per second
   heat: { rate: 0.5, damage: 10, range: 40 }, heatRadius: 4.5, heatSpeed: 20, heatTurn: 6,
 }
 /** Damage values are multiples of the drone's own damage. */
 export const DRONE = {
-  rate: 3, range: 18, height: 2.4, side: 1.5, back: 0.8, speed: 15, far: 28,
+  rate: 3, range: 18, height: 2.4, side: 1.9, ahead: 2.2, back: 0.8, speed: 15, far: 28,
   // Shift: how close to the crosshair a machine has to be, how long the order lasts, and how much faster it then fires
   pick: 12, order: 6, orderRate: 2, orderStop: 4, orderReach: 45,
   shieldEvery: 6, shieldGives: 15, shieldMost: 30,

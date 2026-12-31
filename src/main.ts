@@ -11,6 +11,7 @@ import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
 import { DT, initPhysics } from './sim/physics'
+import { Flamethrower } from './sim/flamethrower'
 import { World } from './sim/world'
 import { Cards } from './ui/cards'
 import { $ } from './ui/dom'
@@ -77,7 +78,7 @@ async function start(): Promise<void> {
       b.appendChild(document.createElement('small')).textContent = open ? KITS[id].brief : lockedKits(unlocked).length > 1 ? 'Each Kestrel you destroy unlocks a random class' : 'Destroy the Kestrel to unlock'
     }
     $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
-    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'reaver' ? 'Blink, the way you are moving, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
+    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'tinker' ? 'Send your drone at the machine under the crosshair' : settings.kit === 'reaver' ? 'Blink, the way you are moving, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
     // Only this class's upgrades can be tried, so none leaks into another class
     for (const tree of TREE_IDS) {
       const list = trials[tree], nodes = kit.trees[tree]
@@ -374,6 +375,32 @@ async function start(): Promise<void> {
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
         case 'shieldDown': sound.play('crash', 0.3); break
         case 'waveClear': if (mode === 'play' && e.value === LAST_WAVE) kestrelDown(); sound.play('clear', 0.6, 0, 0); hud.announce(world.fight && isBoss(world.fight.wave) && ROOMS[world.room]!.name ? `${ROOMS[world.room]!.name} destroyed` : 'Clear'); break
+        case 'flame': { const cold = world.rifle instanceof Flamethrower && world.rifle.frost; sound.play(cold ? 'gas' : 'flame', (e.weak ? 0.55 : 0.42) * quiet, 0.1, e.weak ? 0.03 : 0.1); break }
+        case 'icicle': sound.play('launch', 0.4); sound.play('gas', 0.4); break
+        case 'frozen': sound.play('flash', 0.3 * near + 0.1, pan); break
+        case 'mend': sound.play('reloaded', 0.35, pan); break
+        case 'boost': sound.play('clang', 0.5, 0, 0.03); sound.play('upgrade', 0.35, 0, 0); break
+        case 'hammer': sound.play('melee', 0.7); break
+        case 'hammerHit': sound.play('clang', 0.6, 0, 0.05); break
+        case 'turretThrow': sound.play('throw', 0.7); break
+        case 'turretBuild': sound.play('ratchet', 0.15 + near * 0.4, pan, 0); break
+        case 'turretUp': sound.play('specialReady', 0.15 + near * 0.25, pan, 0); break
+        case 'turretShot': if (world.turrets?.has('cannon')) sound.play('launch', 0.15 + near * 0.35, pan); else sound.play('pew', (e.weak ? 0.2 : 0.1) + near * (e.weak ? 0.4 : 0.2), pan); break
+        case 'arc': sound.play('zip', 0.15 * near + 0.05, pan); break
+        case 'turretDown': if (e.value) sound.play('reload', 0.5, pan); else { sound.play('crash', 0.3 + near * 0.4, pan); hud.announce('Turret destroyed', 0.9) } break
+        case 'summonHurt': sound.play('wall', 0.2 + near * 0.5, pan); break
+        case 'droneShot': sound.play('zip', 0.04 + near * 0.1, pan); break
+        case 'droneDown': sound.play('pop', 0.15 + near * 0.35, pan); break
+        case 'droneUp': sound.play('specialReady', 0.2, pan, 0); break
+        case 'order': sound.play('lock', 0.4, 0, 0); break
+        case 'noOrder': sound.play('dry', 0.5); break
+        case 'droneDive': sound.play('leap', 0.15 + near * 0.3, pan); break
+        case 'droneDrop': sound.play('throw', 0.3 * near, pan); break
+        case 'droneCharge': sound.play('dash', 0.2 + near * 0.35, pan); break
+        case 'droneWave': sound.play('slam', 0.15 + near * 0.35, pan); break
+        case 'well': sound.play('dive', 0.12 + near * 0.2, pan); break
+        case 'giveShield': sound.play('specialReady', 0.25, pan, 0); break
+        case 'giveDamage': sound.play('upgrade', 0.3, pan, 0); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }

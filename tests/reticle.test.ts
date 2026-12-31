@@ -14,8 +14,13 @@ beforeAll(initPhysics)
 const paths = (tree: TreeNode[]) => [[], ...tree.flatMap((v) => [[v.id], ...v.next!.map((n) => [v.id, n.id])])]
 const make = (kit: KitId, o: Partial<WorldOptions> = {}) => {
   const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 4, kit, fight: true, room: 3, ...o })
-  w.fight!.nextIn(1e9); run(w, 0.3); return w
+  w.fight!.nextIn(1e9)
+  // The Tinker's drone needs a machine to be sent at
+  if (kit === 'tinker') { const g = w.fight!.gunners[0]!; g.spawn(w.player.x, w.player.y, w.player.z - 12, w.tuning); g.hp = g.maxHp = 1e6; g.step = () => {} }
+  run(w, 0.3); return w
 }
+/** Ends what the drone was sent to do, so its wait begins. */
+const finish = (w: World) => { if (w.drones?.order) { w.drones.orderFor = DT / 2; run(w, DT * 2) } }
 function run(w: World, seconds: number, cmd: Partial<Command> = {}, each?: () => void): void {
   for (let i = 0; i < Math.max(1, Math.round(seconds / DT)); i++) { w.step({ ...newCommand(), ...cmd }); w.events.clear(); each?.() }
 }
@@ -26,6 +31,8 @@ describe('the rows at the crosshair', () => {
     const { trees } = KITS[kit]
     it(`${kit}: the Shift skill shows below in every movement build until it is ready again`, () => {
       for (const movement of paths(trees.movement)) {
+        // Second Turret gives the skill up
+        if (movement.includes('groundNone')) { const w = make(kit, { movement }); run(w, 0.5, { movement: true }); expect(bottom(w)).toBeNull(); w.dispose(); continue }
         const w = make(kit, { movement }), m = w.player.moves
         expect(bottom(w), movement.join()).toBeNull()
         run(w, DT, { movement: true, movementHeld: true }); run(w, 0.3, { movementHeld: true })
@@ -39,11 +46,14 @@ describe('the rows at the crosshair', () => {
       for (const weapon of paths(trees.weapon)) for (const special of [[], ...trees.special.map((v) => [v.id])]) {
         const w = make(kit, { weapon, special }), name = `${weapon} ${special}`
         run(w, DT, { special: true }); run(w, 0.1); expect(top(w), name).toBeNull()
-        run(w, DT, { movement: true }); run(w, 0.4); expect(bottom(w)?.id, name).toBe('moves')
+        run(w, DT, { movement: true }); run(w, 0.4); finish(w); expect(bottom(w)?.id, name).toBe('moves')
         w.dispose()
       }
     })
-    it(`${kit}: a reload is a circle of its own in every weapon build and takes neither row`, () => {
+    if (kit === 'tinker') it('tinker: never reloads, so there is never a circle', () => {
+      for (const weapon of paths(trees.weapon)) { const w = make(kit, { weapon }); w.weapon.ammo = 1; run(w, 0.3, { reload: true, fire: true }, () => expect(reloadRing(w)).toBeNull()); w.dispose() }
+    })
+    else it(`${kit}: a reload is a circle of its own in every weapon build and takes neither row`, () => {
       for (const weapon of paths(trees.weapon)) {
         const w = make(kit, { weapon })
         expect(reloadRing(w)).toBeNull(); w.weapon.ammo = 1; run(w, DT, { reload: true, movement: true }); run(w, 0.4)

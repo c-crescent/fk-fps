@@ -3,6 +3,7 @@ import { BOSS_ROOM, cycleOf, ROOMS, waveNumber, WAVES_PER_ROOM } from '../conten
 import { DUAL, ROLL } from '../content/upgrades'
 import { Revolver } from '../sim/revolver'
 import { Blink } from '../sim/blink'
+import { Flamethrower } from '../sim/flamethrower'
 import { SwordArm } from '../sim/arms'
 import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
@@ -35,9 +36,10 @@ export class Hud {
     if (world.safeFor > 0) chips.push(`Invulnerable ${Math.ceil(world.safeFor)}`)
     if (p.over > 0) chips.push(`Overhealth ${Math.ceil(p.over)}`)
     if (world.roll.guardFor > 0) chips.push(`Damage taken −${Math.round((1 - ROLL.guard) * 100)}%`)
-    if (build.has('shield')) chips.push(`Shield ${Math.ceil(p.shield)}`)
+    if (build.has('shield') || p.shield > 0) chips.push(`Shield ${Math.ceil(p.shield)}`)
     if (build.has('block')) chips.push(world.blockCooldown > 0 ? `Block in ${Math.ceil(world.blockCooldown)}` : 'Block ready')
     if (build.has('revive') && !world.revived) chips.push('Revive ready')
+    if (world.drones?.boostFor) chips.push(`Damage +${Math.round((world.drones.power - 1) * 100)}%`)
     const { dual } = world
     if (dual?.kills) chips.push(`Damage +${Math.round(Math.min(dual.kills, DUAL.rageMost) * DUAL.rage * 100)}%`)
     if (dual && dual.fury > 0.005) chips.push(`Fire rate +${Math.round(dual.fury * 100)}%`)
@@ -150,7 +152,7 @@ export class Hud {
     this.text(e.accuracy, s.shots ? `${Math.round((100 * s.hits) / s.shots)}%` : '–')
     // The left gun's shells stand on the left
     const { twin } = w
-    this.text(e.rounds, twin ? `${twin.ammo} | ${w.ammo}` : String(w.ammo)); this.text(e.mag, `/ ${w.size(t)}`)
+    this.text(e.rounds, twin ? `${twin.ammo} | ${w.ammo}` : String(Math.ceil(w.ammo))); this.text(e.mag, `/ ${w.size(t)}`)
     e.ammo.classList.toggle('low', Math.min(w.ammo, twin?.ammo ?? 99) <= w.size(t) * 0.2)
 
     const pxPerDegree = window.innerHeight / (2 * Math.atan(Math.tan((t.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI))
@@ -176,11 +178,11 @@ export class Hud {
     const left = p.moves.ready(t)
     const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
-    const slot = world.dual ?? world.reap ?? world.special
+    const slot = world.third
     this.text(this.specialName, r?.fansOnQ ? 'Fanning' : slot.label)
     const special = Math.round(slot.ready(t) * 60) / 60
     const releasable = !!world.reap?.releasable
-    if (special !== this.special || releasable !== this.releasable) { this.releasable = releasable; this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active && !world.reap?.active && !releasable) }
+    if (special !== this.special || releasable !== this.releasable) { this.releasable = releasable; this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active && !world.reap?.active && !releasable && !world.turrets?.standing) }
     const alt = world.rifle.altName
     if (alt !== this.altShown) { this.altShown = alt; this.altBox.hidden = !alt; this.altBox.querySelector('span')!.textContent = alt ?? '' }
     if (alt) {
@@ -192,7 +194,7 @@ export class Hud {
       this.altBox.classList.toggle('guard', alt === 'Shield')
     }
     // The shotgun and the sword, and which one you hold
-    const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null, held = arm instanceof SwordArm ? (arm.out ? 2 : 1) : 0
-    if (held !== this.held) { this.held = held; this.slots.hidden = !held; [...this.slots.children].forEach((el, i) => el.classList.toggle('on', i + 1 === held)); e.ammo.classList.toggle('stowed', held === 2) }
+    const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null, hammer = world.rifle instanceof Flamethrower ? world.rifle.hammer : null, held = arm instanceof SwordArm ? (arm.out ? 2 : 1) : hammer ? (hammer.out ? 2 : 1) : 0
+    if (held !== this.held) { this.held = held; if (held) [...this.slots.children].forEach((el, i) => { el.lastChild!.textContent = ` ${(hammer ? ['Flamethrower', 'Hammer'] : ['Shotgun', 'Sword'])[i]}` }); this.slots.hidden = !held; [...this.slots.children].forEach((el, i) => el.classList.toggle('on', i + 1 === held)); e.ammo.classList.toggle('stowed', held === 2) }
   }
 }

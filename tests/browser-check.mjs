@@ -30,13 +30,13 @@ try {
   if (part === 'range') {
   await step('only Vector is open, and the testing tools are in the debug menu', async () => {
     const locked = () => page.locator('#kits button:disabled').count()
-    assert.equal(await locked(), 2); for (const id of ['deadeye', 'reaver']) assert.match(await page.innerText(`[data-kit=${id}]`), /Each Kestrel you destroy unlocks a random class/)
+    assert.equal(await locked(), 3); for (const id of ['deadeye', 'reaver', 'tinker']) assert.match(await page.innerText(`[data-kit=${id}]`), /Each Kestrel you destroy unlocks a random class/)
     for (const id of ['range', 'open-tuning', 's-weapon', 's-room', 'bench-buttons']) assert.equal(await page.isVisible(`#${id}`), false)
     await page.click('#open-debug'); await shot('1b-debug'); assert.equal(await page.isVisible('#s-room'), true)
-    await page.click('#unlock-next'); assert.equal(await locked(), 1); await page.click('#unlock-next'); assert.equal(await locked(), 0); await page.click('[data-kit=reaver]')
-    await page.click('#lock-kits'); assert.equal(await locked(), 2); assert.equal(await page.getAttribute('[data-kit=vector]', 'aria-pressed'), 'true')
+    for (const left of [2, 1]) { await page.click('#unlock-next'); assert.equal(await locked(), left) } await page.click('#unlock-next'); assert.equal(await locked(), 0); await page.click('[data-kit=reaver]')
+    await page.click('#lock-kits'); assert.equal(await locked(), 3); assert.equal(await page.getAttribute('[data-kit=vector]', 'aria-pressed'), 'true')
     await page.check('#s-all-kits'); assert.equal(await locked(), 0)
-    await page.click('#open-debug'); assert.equal(await locked(), 2); await page.click('#open-debug'); assert.equal(await locked(), 0)
+    await page.click('#open-debug'); assert.equal(await locked(), 3); await page.click('#open-debug'); assert.equal(await locked(), 0)
     await page.reload(); await page.waitForSelector('#play:enabled', { timeout: 30000 }); assert.equal(await page.isVisible('#range'), true); assert.equal(await locked(), 0)
   })
   await step('dark by default; the look switches at once and is kept', async () => {
