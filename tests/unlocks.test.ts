@@ -1,8 +1,15 @@
 import { expect, test } from 'vitest'
-import { isUnlocked, KITS, nextUnlock, type KitId } from '../src/content/kits'
+import { drawUnlock, KITS, lockedKits, STARTER, type KitId } from '../src/content/kits'
 
-test('Vector is open from the start, the first Kestrel unlocks Deadeye and the second Reaver', () => {
-  const open = (n: number) => (Object.keys(KITS) as KitId[]).filter((id) => isUnlocked(id, n))
-  expect([0, 1, 2, 9].map(open)).toEqual([['vector'], ['vector', 'deadeye'], ['vector', 'deadeye', 'reaver'], ['vector', 'deadeye', 'reaver']])
-  expect([0, 1, 2].map(nextUnlock)).toEqual(['deadeye', 'reaver', undefined])
+test('each Kestrel unlocks a random class that is still locked, until none is left', () => {
+  const others = (Object.keys(KITS) as KitId[]).filter((id) => id !== STARTER)
+  expect(lockedKits([])).toEqual(others)
+  // Every locked class can come first, evenly
+  expect(others.map((_, i) => drawUnlock([], () => (i + 0.5) / others.length))).toEqual(others)
+  for (const roll of [0, 0.5, 0.999]) {
+    const got: KitId[] = []
+    for (const _ of others) got.push(drawUnlock(got, () => roll)!)
+    expect([...got].sort()).toEqual([...others].sort())
+    expect(drawUnlock(got, () => roll)).toBeUndefined()
+  }
 })

@@ -63,11 +63,17 @@ export function save({ settings, tuning }: Saved): void {
 }
 
 // Apart from the settings, so that a second tab saving its settings cannot take unlocks away
-const PROGRESS_KEY = 'gray-room:kestrels'
-/** How many Kestrels have been destroyed, over all runs. */
-export function loadKestrels(): number {
-  try { const n = Number(localStorage.getItem(PROGRESS_KEY)); return Number.isInteger(n) && n > 0 ? n : 0 } catch { return 0 }
+const UNLOCKS_KEY = 'gray-room:unlocks'
+/** The classes unlocked so far, in the order they came. */
+export function loadUnlocks(): KitId[] {
+  try {
+    const raw = localStorage.getItem(UNLOCKS_KEY)
+    // Until 31 December 2026 only the number of Kestrels was kept, and the order was fixed
+    if (raw === null) return (['deadeye', 'reaver'] as const).slice(0, Math.max(0, Number(localStorage.getItem('gray-room:kestrels')) || 0))
+    const list: unknown = JSON.parse(raw)
+    return Array.isArray(list) ? [...new Set(list.filter(isKit))] : []
+  } catch { return [] }
 }
-export function saveKestrels(n: number): void {
-  try { localStorage.setItem(PROGRESS_KEY, String(n)) } catch { /* unlocks then last until the page closes */ }
+export function saveUnlocks(list: readonly KitId[]): void {
+  try { localStorage.setItem(UNLOCKS_KEY, JSON.stringify(list)) } catch { /* unlocks then last until the page closes */ }
 }
