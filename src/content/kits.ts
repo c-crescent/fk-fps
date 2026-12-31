@@ -1,8 +1,9 @@
 import { REAVER_TREES } from './reaver'
+import { TINKER_TREES } from './tinker'
 import type { Tuning, TuningKey } from './tuning'
-import { DEADEYE_TREES, TREES, type StatId, type TreeNode } from './upgrades'
+import { DEADEYE_TREES, TREES, type StatId, type TreeNode, type UtilityId } from './upgrades'
 
-export type KitId = 'vector' | 'deadeye' | 'reaver'
+export type KitId = 'vector' | 'deadeye' | 'reaver' | 'tinker'
 export type Tree = 'weapon' | 'special' | 'movement'
 
 export interface Kit {
@@ -19,6 +20,12 @@ export interface Kit {
   trees: Record<Tree, TreeNode[]>
   /** Plain gains, with no downside: what a category offers once its tree is finished. */
   improvements: Record<Tree, StatId[]>
+  /** What a finished tree offers instead once this node is owned, because the node takes away what they would improve. */
+  instead?: { node: string; tree: Tree; stats: StatId[] }
+  /** Shared cards that would do nothing for this class, always or once it owns `node`. They are never offered. */
+  useless?: { node?: string; stats: StatId[]; utilities: UtilityId[] }[]
+  /** Other words for some stats. */
+  words?: Partial<Record<StatId, string>>
   /** Numbers that differ from Vector's: another tuning value to read, or a fixed one. */
   numbers: Partial<Record<TuningKey, TuningKey | number>>
 }
@@ -49,6 +56,20 @@ export const KITS: Record<KitId, Kit> = {
     numbers: {
       damage: 'shotgunDamage', fireRate: 'shotgunRate', magazine: 'shotgunMagazine', reloadTime: 'shotgunReload', recoilUp: 'shotgunRecoil',
       spread: 0, spreadPerShot: 0, recoilSide: 0.5, recoilRecovery: 9, dashJumpCooldown: 'blinkCooldown',
+    },
+  },
+  tinker: {
+    title: 'Tinker', brief: 'Flamethrower, Turret, Drone', text: 'Flamethrower: short reach, hits everything in front of you, and its fuel comes back by itself. A turret and a drone fight beside you.',
+    names: { weapon: 'Flamethrower', special: 'Turret', movement: 'Drone' }, tries: { weapon: 'Try a flamethrower', special: 'Try a turret' }, special: 'Throw your turret; again to take it down',
+    trees: TINKER_TREES,
+    improvements: { weapon: ['damage', 'fireRate', 'magazine', 'reload', 'flameReach'], special: ['specialCooldown', 'turretDamage', 'turretHealth'], movement: ['movementCooldown', 'droneDamage', 'droneHealth'] },
+    instead: { node: 'groundNone', tree: 'movement', stats: ['specialCooldown', 'turretDamage', 'turretHealth'] },
+    // It never reloads, and flames have no weak points to hit. Without a drone nothing is left on Shift
+    useless: [{ stats: ['weakPoint'], utilities: ['timedReload'] }, { node: 'groundNone', stats: ['movementCooldown'], utilities: ['momentum', 'overhealth'] }],
+    words: { magazine: 'fuel', reload: 'refuelling speed', movementCooldown: 'drone cooldowns', specialCooldown: 'turret cooldown' },
+    numbers: {
+      damage: 'flameDamage', fireRate: 'flameRate', magazine: 'flameFuel', reloadTime: 'flameRefill', recoilUp: 0, recoilSide: 0,
+      spread: 0, spreadPerShot: 0, dashJumpCooldown: 'droneCooldown',
     },
   },
 }

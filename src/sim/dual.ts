@@ -2,6 +2,7 @@ import type { Tuning } from '../content/tuning'
 import { DUAL } from '../content/upgrades'
 import type { Command } from './command'
 import type { EventQueue } from './events'
+import { Fire } from './fire'
 import type { Machine } from './machine'
 import type { Physics } from './physics'
 import type { Foe, Hit } from './rifle'
@@ -19,7 +20,6 @@ export interface Stage {
 }
 /** What a bullet is made of with Adaptive Bullets. */
 export const FIRE = 0, FROST = 1, SHOCK = 2
-const FIRE_TICK = 0.25
 
 const most = (f: Foe): number => ('kind' in f ? f.maxHp : TARGET.hp)
 const middle = (f: Foe): number => ('kind' in f ? f.centerY : f.y + 0.9)
@@ -46,7 +46,9 @@ export class Dual {
   element = -1
   private critical = false
 
-  constructor(private f: Stage) {}
+  private readonly fire: Fire
+
+  constructor(private f: Stage) { this.fire = new Fire(f) }
 
   /** Call whenever this part of the build changes. */
   learn(path: readonly string[]): void { this.nodes = new Set(path) }
@@ -64,7 +66,7 @@ export class Dual {
 
   step(dt: number, cmd: Command, t: Tuning): void {
     const { weapon, events } = this.f
-    this.smoulder(dt)
+    this.fire.step(dt)
     this.again = this.active > 0 && cmd.special
     if (this.active > 0) {
       if ((this.active -= dt) <= 0) { this.active = 0; this.cooldown = t.dualCooldown; this.calm(); weapon.hands(1, t); events.push('dualEnd') }
@@ -124,7 +126,7 @@ export class Dual {
     }
     if (!('kind' in foe)) return
     if (foe.alive) {
-      if (this.element === FIRE) this.ignite(foe, damage * DUAL.fireDamage, this.has('adaptFire'))
+      if (this.element === FIRE) this.fire.ignite(foe, damage * DUAL.fireDamage, DUAL.fireTime, this.has('adaptFire'))
       if (this.element === FROST) {
         foe.chill = this.has('adaptFrost') ? Math.min(DUAL.frostMost, foe.chill + 1) : 1
         foe.slow(DUAL.frost - DUAL.frostMore * (foe.chill - 1), DUAL.frostTime)
@@ -141,41 +143,10 @@ export class Dual {
 
   /** Everything that happens when something is destroyed, whatever did it. */
   died(foe: Foe): void {
-    if ('kind' in foe && foe.fireFor > 0 && foe.fireSpreads) this.spread(foe)
+    if ('kind' in foe && foe.fireFor > 0 && foe.fireSpreads) this.fire.spread(foe, DUAL.spreadReach, DUAL.fireTime)
     if (this.active <= 0) return
     if (this.has('execRage')) this.kills++
     if (this.has('execHaste')) this.hurry(DUAL.hasteKill)
     if (this.aiming && this.has('adsBlast')) this.boom(foe.x, middle(foe), foe.z, DUAL.corpseRadius, most(foe) * DUAL.corpseDamage)
-  }
-
-  // --- Fire ---
-
-  /** Adds to a fire that is already burning, so no hit is wasted. */
-  private ignite(m: Machine, damage: number, spreads: boolean): void {
-    if (m.fireFor <= 0) { m.fireLeft = 0; m.fireTick = FIRE_TICK; m.fireSpreads = false }
-    m.fireLeft += damage; m.fireFor = DUAL.fireTime; m.fireSpreads ||= spreads
-    m.fireSource = Math.max(m.fireSpreads ? m.fireSource : 0, damage)
-  }
-  private smoulder(dt: number): void {
-    for (const m of this.f.machines) {
-      if (!m.alive || m.fireFor <= 0) continue
-      if ((m.fireTick -= dt) > 0) continue
-      m.fireTick += FIRE_TICK
-      const part = Math.min(1, FIRE_TICK / m.fireFor) * m.fireLeft
-      m.fireLeft -= part
-      this.f.burn(m, part)
-      m.fireFor = Math.max(0, m.fireFor - FIRE_TICK)
-    }
-  }
-  /** Fire that was passed on is not passed on again. */
-  private spread(m: Machine): void {
-    let any = false
-    for (const o of this.f.machines) {
-      if (o === m || !o.alive) continue
-      const at = o.nearest(m.x, m.z), from = m.nearest(at.x, at.z)
-      if (Math.hypot(at.x - from.x, at.z - from.z) > DUAL.spreadReach || !this.f.physics.sees(from.x, m.centerY, from.z, at.x, o.centerY, at.z)) continue
-      this.ignite(o, m.fireSource, false); any = true
-    }
-    if (any) this.f.events.push('spread', m.x, m.centerY, m.z, 0, 1, 0, DUAL.spreadReach)
   }
 }

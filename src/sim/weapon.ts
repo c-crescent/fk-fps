@@ -3,7 +3,7 @@ import type { Tuning } from '../content/tuning'
 import type { EventQueue } from './events'
 import type { Rng } from './rng'
 
-const RAD = Math.PI / 180, PRESS_BUFFER = 0.2
+const RAD = Math.PI / 180, PRESS_BUFFER = 0.2, REFILL_AFTER = 0.25
 export type Bullet = 'plain' | 'gold' | 'silver'
 
 /** Automatic rifle: timing, ammo, spread and recoil. Hit detection lives in World. */
@@ -52,6 +52,12 @@ export class Weapon {
   bullet: Bullet = 'plain'
   private pressed = 0
   private held = false
+
+  /** Burns fuel instead of loading rounds: it comes back by itself while you are not firing, like jet fuel, and never needs a reload. */
+  tank = false
+  /** Ran dry: needs a fresh press, so holding on does not splutter. */
+  drained = false
+  private idle = 9
 
   constructor(t: Tuning, private rng: Rng) { this.ammo = this.size(t) }
   size(t: Tuning): number { return Math.round(t.magazine * this.bulk) * this.guns }
@@ -128,6 +134,7 @@ export class Weapon {
     // Carry the remainder while firing, so the average fire rate is exact at any step rate
     this.cooldown = Math.max(firing ? -dt : 0, this.cooldown - dt)
 
+    if (this.tank) return this.burn(fire && !this.stowed, t, dt, events, endless)
     if (this.stowed) { this.wasFiring = false; return false }
 
     if (this.reloading > 0) {
@@ -161,6 +168,18 @@ export class Weapon {
     }
     this.wasFiring = fire
     return shot
+  }
+
+  private burn(fire: boolean, t: Tuning, dt: number, events: EventQueue, endless: boolean): boolean {
+    const size = this.size(t)
+    if (!fire) this.drained = false
+    this.idle = fire && !this.drained ? 0 : this.idle + dt
+    this.ammo = Math.min(size, this.idle > REFILL_AFTER ? this.ammo + (size * dt) / (t.reloadTime * this.haste || 0.01) : this.ammo)
+    if (!fire || this.drained || this.cooldown > 1e-9) return false
+    if (this.ammo <= 0) { this.drained = true; events.push('dry'); return false }
+    if (!endless) this.ammo = Math.max(0, this.ammo - this.cost)
+    this.cooldown += 1 / (t.fireRate * this.rate * this.fury)
+    return true
   }
 
   /** Loads everything at once, whatever it was doing. Each fresh cylinder hides a new Golden Bullet. */

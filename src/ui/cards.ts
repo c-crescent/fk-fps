@@ -1,4 +1,5 @@
 import { CATEGORIES, statOf } from '../content/upgrades'
+import type { Kit } from '../content/kits'
 import { statText, type Card } from '../sim/build'
 import type { CardInput } from '../platform/input'
 import type { World } from '../sim/world'
@@ -27,7 +28,7 @@ export class Cards {
     document.body.classList.toggle('choosing', !!offer)
     if (!offer) return
     this.at = -1; this.slide = 0; this.since = performance.now()
-    this.row.replaceChildren(...offer.map((c, i) => this.card(c, i)))
+    this.row.replaceChildren(...offer.map((c, i) => this.card(c, i, world.build.kit)))
     const have = world.build.summary()
     this.owned.textContent = have.length ? `You have: ${have.join(', ')}` : ''
   }
@@ -51,7 +52,7 @@ export class Cards {
     ;[...this.row.children].forEach((el, k) => el.classList.toggle('on', k === i))
   }
 
-  private card(c: Card, i: number): HTMLElement {
+  private card(c: Card, i: number, kit: Kit): HTMLElement {
     const el = document.createElement('div'), add = (tag: string, cls: string, text: string) => {
       const n = el.appendChild(document.createElement(tag)); n.className = cls; n.textContent = text
     }
@@ -59,8 +60,8 @@ export class Cards {
     add('span', 'cat', CATEGORIES[c.category] + (c.type === 'tree' && c.from ? `: ${c.from}` : '')); add('h3', '', c.title)
     if (c.type !== 'stat') add('p', '', c.text)
     else {
-      add('p', 'up', statText(c.up, statOf(c.up).up))
-      if (c.down) add('p', 'down', statText(c.down, -statOf(c.down).down))
+      add('p', 'up', statText(c.up, statOf(c.up).up, kit))
+      if (c.down) add('p', 'down', statText(c.down, -statOf(c.down).down, kit))
     }
     add('kbd', '', String(i + 1))
     return el

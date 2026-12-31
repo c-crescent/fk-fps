@@ -2,6 +2,7 @@ import type { Tuning } from '../content/tuning'
 import type { EventQueue } from './events'
 import type { Aim, Machine } from './machine'
 import type { Physics } from './physics'
+import type { Summons } from './summons'
 import { PLAYER, type Player } from './player'
 
 const POOL = 32, RADIUS = 0.1
@@ -15,6 +16,9 @@ export class Bolts {
   /** What a returned shot can hit, and what happens then. */
   machines: readonly Machine[] = []
   strike: (m: Machine, x: number, y: number, z: number, vx: number, vz: number) => void = () => {}
+
+  /** The player's turrets and drones, which stop shots with their own bodies. */
+  summons: Summons | null = null
 
   constructor(private physics: Physics) {}
   clear(): void { for (const b of this.items) b.on = false }
@@ -55,6 +59,13 @@ export class Bolts {
       b.left -= dt
       const struck = b.mine ? this.machines.find((m) => m.alive && Math.hypot(m.x - b.x, m.z - b.z) < m.shape.radius + 0.25 && b.y > m.y - 0.1 && b.y < m.y + m.shape.height + 0.3) : undefined
       if (struck) { b.on = false; this.strike(struck, b.x, b.y, b.z, b.vx, b.vz); continue }
+      const own = b.mine ? null : this.summons?.at(b.x, b.y, b.z, RADIUS)
+      if (own) {
+        b.on = false; this.summons!.harm(own, b.damage)
+        const l = Math.hypot(b.vx, b.vy, b.vz)
+        events.push('boltWall', b.x, b.y, b.z, -b.vx / l, -b.vy / l, -b.vz / l)
+        continue
+      }
       // Distance to the player's upright capsule
       const cy = Math.max(p.y + PLAYER.radius, Math.min(p.y + PLAYER.height - PLAYER.radius, b.y))
       const dx = b.x - p.x, dy = b.y - cy, dz = b.z - p.z, d = Math.hypot(dx, dy, dz)

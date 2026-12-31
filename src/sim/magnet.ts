@@ -75,6 +75,7 @@ export class Magnet extends Machine {
         if (this.time >= t.magnetPull) {
           this.zone!.on = false
           if (dist < t.magnetRadius * this.reach && Math.abs(dy) < BURST_HEIGHT && this.reaches(p)) ctx.hurt(t.magnetDamage, this.x, this.z)
+          ctx.summons.circle(this.x, this.y, this.z, t.magnetRadius * this.reach, t.magnetDamage, BURST_HEIGHT, (s) => this.physics.sees(this.x, this.y + 1.6, this.z, s.x, s.middle, s.z))
           events.push('discharge', this.x, this.y + 1, this.z, 0, 0, 0, t.magnetRadius * this.reach)
           this.rest = t.magnetRest * this.rng.range(0.9, 1.2)
           this.enter('recover')

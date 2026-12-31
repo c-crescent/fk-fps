@@ -3,6 +3,7 @@ import type { EventQueue } from './events'
 import { DT, type Physics } from './physics'
 import type { Aim } from './machine'
 import type { Player } from './player'
+import type { Summons } from './summons'
 
 export interface Shell {
   on: boolean
@@ -27,6 +28,7 @@ const PIECES = { count: 5, reach: 4.6, time: 0.9, high: 2.5 }
 /** Mortar shells. The marked circle is the whole truth: inside when it fills up hurts, outside never does. */
 export class Shells {
   readonly items: Shell[] = Array.from({ length: SHELLS }, () => ({ on: false, x: 0, y: 0, z: 0, slopeX: 0, slopeZ: 0, sx: 0, sy: 0, sz: 0, t: 0, time: 1, radius: 1, whistled: false, damage: 0, high: 9, split: 0 }))
+  summons: Summons | null = null
   constructor(private physics: Physics) {}
   clear(): void { for (const s of this.items) s.on = false }
 
@@ -80,6 +82,7 @@ export class Shells {
       events.push('shellLand', s.x, s.y + 0.1, s.z, 0, 1, 0, s.radius)
       const up = p.y - (s.y + (p.x - s.x) * s.slopeX + (p.z - s.z) * s.slopeZ)
       if (Math.hypot(p.x - s.x, p.z - s.z) < s.radius && up < BLAST_HEIGHT && up > -1) hurt(s.damage, s.x, s.z)
+      this.summons?.circle(s.x, s.y, s.z, s.radius, s.damage, BLAST_HEIGHT)
       if (s.split) this.burst({ ...s }, t)   // a copy: the first piece takes over its slot
     }
   }

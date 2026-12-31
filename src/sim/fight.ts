@@ -8,7 +8,7 @@ import type { EventQueue } from './events'
 import { Gunner } from './gunner'
 import { Kestrel } from './kestrel'
 import { Lancer } from './lancer'
-import type { FightContext, Machine } from './machine'
+import { THINK_EVERY, type FightContext, type Machine } from './machine'
 import { Magnet } from './magnet'
 import { Mortar } from './mortar'
 import { Nav } from './nav'
@@ -21,6 +21,7 @@ import { Shells } from './shells'
 import { Shocks } from './shocks'
 import { Squib } from './squib'
 import { Stomper } from './stomper'
+import { Summons } from './summons'
 import { Traps } from './traps'
 
 /** Machines that keep coming during a boss fight, group after group: something to heal from, and some that shoot, so that running away is no answer. */
@@ -65,6 +66,8 @@ export class Fight {
   readonly machines: Machine[]
   readonly shocks = new Shocks()
   readonly bolts: Bolts
+  /** The player's turrets and drones. Empty for every class but the Tinker. */
+  readonly summons: Summons
   nav!: Nav
   /** For slim machines too tall to pass under a ramp. */
   tallNav!: Nav
@@ -118,9 +121,10 @@ export class Fight {
     this.wave = wave - 1
     this.bolts = new Bolts(physics)
     this.bolts.machines = this.machines
+    this.summons = this.bolts.summons = this.shells.summons = this.shocks.summons = new Summons(events)
     this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
     const maps = pathsOf(room)
-    this.ctx = { tick: 0, t, nav: maps.nav, tallNav: maps.tallNav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, events, hurt,
+    this.ctx = { tick: 0, t, nav: maps.nav, tallNav: maps.tallNav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, summons: this.summons, events, hurt,
       fire: (x, y, z, at, damage, speed) => this.bolts.fire(x, y, z, at, t, events, damage, speed),
       boom: (x, y, z) => this.boom(x, y, z),
       plant: (x, z) => this.traps.plant(x, z, t, events),
@@ -180,6 +184,7 @@ export class Fight {
       if (!m.alive) continue
       const role = ROLES[m.kind], was = m.attacking
       m.tempt(p)
+      if (this.summons.list.length) this.divert(m, p, tick)
       if (m.helpless) m.hold(DT, ctx)
       else m.step(DT, ctx, lost ? false : role === 'heavy' ? heavies < 1 && p.stunFor <= 0 && this.heavyGap <= this.patience(m.kind)
         : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
@@ -189,10 +194,31 @@ export class Fight {
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
     }
+    this.summons.step(DT)
     this.bolts.step(DT, p, events, ctx.hurt)
     this.shocks.step(DT, p, t, ctx.hurt)
     this.shells.step(p, t, events, this.hurtShell)
     this.traps.step(DT, p, t, events, this.zap)
+  }
+
+  /**
+   * Whether a machine goes for a turret or drone instead: when that is closer than you and it has a straight way or a clear view. Every third
+   * machine never does, so you always have some of your own. An attack that has begun never changes its target.
+   */
+  private divert(m: Machine, p: Player, tick: number): void {
+    if (m.attacking) return
+    if (m.quarry && !m.quarry.alive) m.quarry = null
+    if ((tick + m.index) % THINK_EVERY) return
+    const was = m.quarry, role = ROLES[m.kind], shoots = role === 'ranged' || m.kind === 'mortar' || m.kind === 'kestrel'
+    m.quarry = null
+    if (m.kind === 'adder' || m.kind === 'magnet' || m.index % 3 === 2) return
+    let best = Math.hypot(p.x - m.x, p.z - m.z)
+    for (const s of this.summons.list) {
+      if (!s.alive || (s.flying && role !== 'ranged')) continue
+      const far = Math.hypot(s.x - m.x, s.z - m.z), d = far * (s === was ? 0.75 : 1)
+      if (d >= best || !(m.kind === 'mortar' || m.kind === 'kestrel' || (shoots ? this.ctx.physics.sees(m.x, m.y + 1.7, m.z, s.x, s.middle, s.z) : far < 14 && (role === 'heavy' ? this.bigNav : this.nav).clear(m.x, m.y, m.z, s.x, s.z, s.y)))) continue
+      best = d; m.quarry = s
+    }
   }
 
   private remember(p: Player): void {

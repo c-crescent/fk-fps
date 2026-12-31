@@ -287,6 +287,7 @@ export class Adder extends Machine {
         if (c.time >= t.coilTime) {
           this.zone!.on = false
           if (Math.hypot(p.x - x, p.z - z) < t.coilRadius && p.y < 1.6) ctx.hurt(t.coilDamage, x, z)
+          ctx.summons.circle(x, 0, z, t.coilRadius, t.coilDamage)
           events.push('discharge', x, 1, z, 0, 0, 0, t.coilRadius)
           this.enter(c, 'curled')
         }
@@ -407,6 +408,7 @@ export class Adder extends Machine {
   /** The striking head hits once and knocks you aside, never along the lane. */
   private bite(c: Chain, ctx: FightContext): void {
     const { player: p, t } = ctx, h = c.segs[0]!, s = Math.sin(h.yaw), k = Math.cos(h.yaw), dx = p.x - h.x, dz = p.z - h.z, side = dx * k - dz * s, along = dx * s + dz * k
+    ctx.summons.box(h.x + s * 0.25, 0, h.z + k * 0.25, h.yaw, LANE, 1.75, 1.3, t.strikeDamage)
     if (c.hit || p.y > 1.3 || Math.abs(side) > LANE + PLAYER.radius - 0.1 || along > 2 || along < -1.5) return
     c.hit = true
     // Rolled right through it

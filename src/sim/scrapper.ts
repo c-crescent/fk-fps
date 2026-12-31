@@ -71,6 +71,7 @@ export class Scrapper extends Machine {
         if (!this.hasHit && Math.hypot(p.x - this.x, p.z - this.z) < PLAYER.radius + SHAPE.radius + 0.3 && p.y - this.y > -1.3 && p.y - this.y < 1.2) {
           this.hasHit = true; ctx.hurt(t.scrapperDamage, this.x, this.z)
         }
+        if (!this.hasHit) { const s = ctx.summons.at(this.x, this.y + 0.7, this.z, SHAPE.radius + 0.3); if (s) { this.hasHit = true; ctx.summons.harm(s, t.scrapperDamage) } }
         if (this.time > 0.22) this.enter('recover')
         break
       case 'recover':

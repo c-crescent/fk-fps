@@ -7,6 +7,7 @@ import type { Nav } from './nav'
 import { GROUP, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
 import type { Rng } from './rng'
+import type { Summon, Summons } from './summons'
 
 const GRAVITY = 27
 export const THINK_EVERY = 10
@@ -33,6 +34,8 @@ export interface FightContext {
   /** Where the player was a moment ago; Afterimage makes machines aim there. */
   ghost: Aim
   machines: readonly Machine[]
+  /** The player's turrets and drones: what an attack hits them with goes through here. */
+  summons: Summons
   events: EventQueue
   /** `shell` marks mortar blasts, which Block can stop. */
   hurt(amount: number, x: number, z: number, shell?: boolean): void
@@ -73,6 +76,10 @@ export abstract class Machine {
   fooled = false
   /** Goes for the player's lure instead of the player. */
   lured = false
+  /** The turret or drone it goes for instead of the player. Settled before an attack starts, like the two above. */
+  quarry: Summon | null = null
+  /** Seconds left of taking more damage from turrets and drones. */
+  brittleFor = 0
   /** Seconds left stunned, and how long it then cannot be stunned again. */
   stunFor = 0
   private steady = 0
@@ -114,7 +121,7 @@ export abstract class Machine {
   private readonly want = { x: 0, y: 0, z: 0 }
   private readonly moved = { x: 0, y: 0, z: 0 }
 
-  constructor(protected physics: Physics, protected rng: Rng, protected index: number, readonly shape: Shape) {
+  constructor(protected physics: Physics, protected rng: Rng, readonly index: number, readonly shape: Shape) {
     const heavy = shape.radius > 0.7, group = heavy ? GROUP.heavy : GROUP.enemy
     const made = physics.addCapsule(shape.radius, shape.height, group)
     this.body = made.body; this.torso = made.collider
@@ -129,7 +136,7 @@ export abstract class Machine {
   abstract step(dt: number, ctx: FightContext, mayAttack: boolean): void
 
   /** What it is after right now. */
-  protected prey(ctx: FightContext): Aim { return this.lured ? ctx.player.lure : this.fooled ? ctx.ghost : ctx.player }
+  protected prey(ctx: FightContext): Aim { return this.lured ? ctx.player.lure : this.quarry ?? (this.fooled ? ctx.ghost : ctx.player) }
   /** Decides about the lure. An attack that has begun may turn to it, but never back to the player. */
   tempt(p: Player): void {
     const l = p.lure
@@ -154,7 +161,7 @@ export abstract class Machine {
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
     if (this.zone) this.zone.on = false
     this.begin(t)
-    this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = this.lured = false
+    this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = this.lured = false; this.quarry = null; this.brittleFor = 0
     this.maxHp = this.hp; this.ripe = false; this.shoved = this.stunFor = this.steady = 0; this.tossed = false
     this.solid(true); this.sync(true)
   }
@@ -209,7 +216,7 @@ export abstract class Machine {
     this.flash = Math.max(0, this.flash - dt * 8)
     if (this.ripe) { this.pulse += dt * 14; this.flash = Math.max(this.flash, 0.4 + 0.4 * Math.sin(this.pulse)) }
     this.shoved = Math.max(0, this.shoved - dt); this.steady = Math.max(0, this.steady - dt)
-    this.slowFor = Math.max(0, this.slowFor - dt); this.frostFor = Math.max(0, this.frostFor - dt); this.markFor = Math.max(0, this.markFor - dt); this.shockFor = Math.max(0, this.shockFor - dt)
+    this.slowFor = Math.max(0, this.slowFor - dt); this.frostFor = Math.max(0, this.frostFor - dt); this.markFor = Math.max(0, this.markFor - dt); this.shockFor = Math.max(0, this.shockFor - dt); this.brittleFor = Math.max(0, this.brittleFor - dt)
     if (this.slowFor <= 0) this.chill = 0
     if (!this.attacking) { this.tempo = this.frostFor > 0 ? GRENADE.frostPace : 1; this.fooled = this.markFor > 0 && this.markGhost }
     this.time += dt * this.tempo
@@ -270,6 +277,12 @@ export abstract class Machine {
     if (!this.shape.halfWidth && dist < touch && dy > -1.7 && dy < this.shape.height) {
       const push = (touch - dist) * 40
       wx = -(dx / dist) * push; wz = -(dz / dist) * push; grip = 60
+    }
+    // Small ones keep out of a turret's way, unless they are leaping at it
+    if (!this.shape.halfWidth && crowd) for (const s of ctx.summons.list) {
+      if (!s.alive || s.flying || Math.abs(s.y - this.y) > 1) continue
+      const ox = this.x - s.x, oz = this.z - s.z, d = Math.hypot(ox, oz) || 0.001, room = s.radius + this.shape.radius + 0.1
+      if (d < room) { wx += (ox / d) * (room - d) * 30; wz += (oz / d) * (room - d) * 30 }
     }
     if (this.shoved > 0) { wx = this.shoveX; wz = this.shoveZ; grip = 60 }
     if (this.planted) wx = wz = this.vx = this.vz = 0
