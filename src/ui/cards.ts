@@ -18,7 +18,8 @@ export class Cards {
   private slide = 0
   private since = 0
 
-  constructor(private pick: (index: number) => void) {}
+  /** `say` fills in the keys that a text names. */
+  constructor(private pick: (index: number) => void, private say: (text: string) => string) {}
 
   /** Shows the world's current offer, or hides when there is none. */
   update(world: World, visible: boolean): void {
@@ -58,7 +59,7 @@ export class Cards {
     }
     el.className = `card ${c.category}`
     add('span', 'cat', CATEGORIES[c.category] + (c.type === 'tree' && c.from ? `: ${c.from}` : '')); add('h3', '', c.title)
-    if (c.type !== 'stat') add('p', '', c.text)
+    if (c.type !== 'stat') add('p', '', this.say(c.text))
     else {
       add('p', 'up', statText(c.up, statOf(c.up).up, kit))
       if (c.down) add('p', 'down', statText(c.down, -statOf(c.down).down, kit))

@@ -7,6 +7,7 @@ import { Flamethrower } from '../sim/flamethrower'
 import { SwordArm } from '../sim/arms'
 import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
+import type { Settings } from '../platform/settings'
 import { $ } from './dom'
 import { Reticle } from './reticle'
 import { shieldOf } from './shield'
@@ -30,6 +31,8 @@ export class Hud {
   private nextArrow = 0
   private hp = -1; private red = 0; private redShown = -1; private bannerTime = 0; private bannerShown = -1; private healTime = 0
   private gap = -1; private markTime = 0; private markShown = 0; private dash = -1
+
+  constructor(private settings: Settings) {}
 
   /** Short states of the upgrades you own, above the health bar. */
   private updatePerks(world: World): void {
@@ -168,7 +171,7 @@ export class Hud {
     this.text(e.rounds, twin ? `${twin.ammo} | ${w.ammo}` : String(Math.ceil(w.ammo))); this.text(e.mag, `/ ${w.size(t)}`)
     e.ammo.classList.toggle('low', Math.min(w.ammo, twin?.ammo ?? 99) <= w.size(t) * 0.2)
 
-    const pxPerDegree = window.innerHeight / (2 * Math.atan(Math.tan((t.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI))
+    const pxPerDegree = window.innerHeight / (2 * Math.atan(Math.tan((this.settings.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI))
     const gap = 8 + Math.round((w.spreadDegrees(t) + (world.reap ? t.shotgunSpread : 0)) * pxPerDegree * (1 + (DUAL.adsZoom - 1) * (world.dual?.aim ?? 0)) * 2) / 2
     if (gap !== this.gap) {
       this.gap = gap

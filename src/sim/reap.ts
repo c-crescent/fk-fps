@@ -19,7 +19,7 @@ export interface Reaping {
 export class Reap {
   /** Seconds left. */
   active = 0
-  get label(): string { return this.releasable ? 'Q: Release' : 'Reap' }
+  get label(): string { return this.releasable ? 'Release' : 'Reap' }
   /** Extra health that Overfill gave; part of the player's `over`. */
   extra = 0
   private extraFor = 0

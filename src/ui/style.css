@@ -25,7 +25,7 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 .row { display: flex; gap: 8px; } .row button { flex: 1; }
 
 #menu { position: fixed; inset: 0; display: flex; justify-content: space-between; overflow: auto; }
-#lead, #side, #debug { background: var(--paper); padding: clamp(20px, 3vw, 40px); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+#lead, #side, #debug, #build { background: var(--paper); padding: clamp(20px, 3vw, 40px); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
 #lead { width: min(400px, 46%); } #side { width: min(380px, 46%); gap: 8px; } #debug { width: 340px; gap: 8px; margin: 0 auto; }
 #side h2:not(:first-child), #debug h2:not(:first-child), #lead h2 { margin-top: 14px; }
 #status { color: var(--soft); min-height: 1.4em; } #status.bad { color: var(--hot-ink); }
@@ -33,7 +33,7 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 .keys dt { font-weight: 700; } .keys dd { color: var(--soft); }
 #system { margin-top: 10px; font-size: 15px; } #system dt { color: var(--soft); } #system dd { overflow-wrap: anywhere; }
 #side p, #debug p { color: var(--soft); }
-@media (max-width: 760px) { #menu { display: block; } #lead, #side, #debug { width: 100%; } }
+@media (max-width: 760px) { #menu { display: block; } #lead, #side, #debug, #build { width: 100%; } }
 
 #hud { position: fixed; inset: 0; pointer-events: none; color: var(--ink); }
 #cross, #hitmark { position: absolute; left: 50%; top: 50%; }
@@ -159,3 +159,16 @@ body { font-weight: 600; letter-spacing: .01em; }
 #hud #cross.reloading i { background: #ff3b30; }
 /* White on a light floor needs a little more */
 :root[data-theme=light] #reticle { --rest: .35; --busy: .5; --ready: .65; }
+
+/* The pause screen: your build stands between the two columns, and is one line on the left where there is no room for it */
+#lead, #side { flex-shrink: 0; } #build { flex: 0 1 560px; margin: auto; max-height: 100%; gap: 14px; } #build .soft, #build section p { color: var(--soft); } #build .soft { margin-top: -14px; }
+#build section { display: grid; gap: 7px; } #build h3 { color: var(--soft); border-bottom: 2px solid var(--line); padding-bottom: 3px; } #build b { font-size: 21px; line-height: 1.15; }
+#build ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 16px; } #build .up { color: var(--good); } #build .down { color: var(--hot-ink); }
+@media (min-width: 1100px) and (max-width: 1500px) { #build { margin: auto 20px; padding: 24px; flex-grow: 1; } }
+@media (min-width: 1100px) { body:not(.debug) #owned { display: none; } } @media (max-width: 1099px) { #build { display: none; } }
+body.debug #build { display: none; } @media (min-width: 1620px) { body.debug #build { display: flex; margin: auto 0 auto auto; } body.debug #owned { display: none; } }
+/* Changing keys */
+#key-list, #key-list div { display: grid; gap: 6px; } #key-list div { grid-template-columns: minmax(0, 1fr) 94px 94px; align-items: center; } #key-list div button:nth-of-type(3) { grid-column: 2; }
+#key-list button { min-height: 36px; padding: 2px; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #key-list button.waiting { background: var(--hot); border-color: var(--hot); color: var(--on-hot); }
+#key-note { position: sticky; top: calc(-1 * clamp(20px, 3vw, 40px)); background: var(--paper); padding: 6px 0; z-index: 1; min-height: 60px; } #side #key-note.bad { color: var(--hot-ink); }
+.keys [data-debug-key] { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }

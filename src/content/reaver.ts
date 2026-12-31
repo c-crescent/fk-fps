@@ -3,26 +3,26 @@ import type { TreeNode } from './upgrades'
 /** Reaver's trees. The design and the reasons behind the numbers are in UPGRADES.md. */
 export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
   weapon: [
-    { id: 'shield', title: 'Shield', text: 'Hold the right mouse button: a round shield stops everything from the front. You cannot shoot behind it. It can break, and comes back after a while.', next: [
-      { id: 'shieldThrow', title: 'Throw', text: 'Left click behind the shield throws it. It bounces once, always into a machine nearby.' },
-      { id: 'shieldVault', title: 'Vault', text: 'Left click behind the shield leaps forward. The landing hurts everything around you.' },
+    { id: 'shield', title: 'Shield', text: 'Hold {alt}: a round shield stops everything from the front. You cannot shoot behind it. It can break, and comes back after a while.', next: [
+      { id: 'shieldThrow', title: 'Throw', text: 'Firing behind the shield throws it. It bounces once, always into a machine nearby.' },
+      { id: 'shieldVault', title: 'Vault', text: 'Firing behind the shield leaps forward. The landing hurts everything around you.' },
       { id: 'shieldFire', title: 'Enhanced', text: 'You can shoot with the shield raised.' },
     ] },
-    { id: 'sword', title: 'Sword', text: 'A sword to switch to with 2; 1 is the shotgun. Slow, heavy cuts in a wide arc around you.', next: [
+    { id: 'sword', title: 'Sword', text: 'A sword to switch to with {second}; {first} is the shotgun. Slow, heavy cuts in a wide arc around you.', next: [
       { id: 'swordTwo', title: 'Two Swords', text: 'A sword in each hand. Both cut at once and much faster, but with a shorter reach.' },
-      { id: 'swordDash', title: 'Dash Cut', text: 'Right mouse button with the sword out: dash far forward and cut every machine you pass through.' },
+      { id: 'swordDash', title: 'Dash Cut', text: '{alt} with the sword out: dash far forward and cut every machine you pass through.' },
       { id: 'swordFeed', title: 'Reloading Cuts', text: 'Every machine you cut loads 3 shells into your shotgun.' },
     ] },
-    { id: 'double', title: 'Double', text: 'A second shotgun in your left hand. Right mouse button fires it. Each reloads on its own, and takes longer.', next: [
-      { id: 'doubleLong', title: 'Long Shot', text: 'Left and right click together: both fire one tight blast that reaches much farther.' },
+    { id: 'double', title: 'Double', text: 'A second shotgun in your left hand. {alt} fires it. Each reloads on its own, and takes longer.', next: [
+      { id: 'doubleLong', title: 'Long Shot', text: '{both} together: both fire one tight blast that reaches much farther.' },
       { id: 'doubleToss', title: 'Throwaway', text: 'Instead of reloading, you throw the shotgun forward. It explodes, and you draw a new one.' },
-      { id: 'doubleBack', title: 'Back Blast', text: 'Left and right click together: both fire behind you and launch you up and forward.' },
+      { id: 'doubleBack', title: 'Back Blast', text: '{both} together: both fire behind you and launch you up and forward.' },
     ] },
   ],
   special: [
     { id: 'overfill', title: 'Overfill', text: 'While Reap lasts, healing beyond full health becomes up to 40 extra health. It fades 6 seconds after.', next: [
       { id: 'overPower', title: 'Power Surge', text: 'You do 25% more damage while you have extra health.' },
-      { id: 'overBlast', title: 'Release', text: 'Press Q again to spend the extra health as a blast around you. More health, more damage.' },
+      { id: 'overBlast', title: 'Release', text: 'Press {special} again to spend the extra health as a blast around you. More health, more damage.' },
       { id: 'overKeep', title: 'Lasting', text: 'The extra health stays until it is used up.' },
     ] },
     { id: 'ironHide', title: 'Iron Hide', text: 'Reap takes 75% off damage instead of half, and crowds no longer slow you down.', next: [

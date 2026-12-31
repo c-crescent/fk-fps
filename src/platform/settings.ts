@@ -1,9 +1,14 @@
 import { isKit, type KitId } from '../content/kits'
 import { isGunSound } from './guns'
+import { defaultKeys, readKeys, type Keys } from './keys'
 import { DEFAULT_TUNING, TUNING_GROUPS, type Tuning } from '../content/tuning'
 
 export interface Settings {
   sensitivity: number
+  /** Field of view in degrees, across a 16:9 screen. */
+  fov: number
+  /** Which keys do what. */
+  keys: Keys
   volume: number
   /** The class to play next. */
   kit: KitId
@@ -28,7 +33,7 @@ export const PRESETS = {
 } as const satisfies Record<string, Partial<Settings>>
 
 const isMac = /Mac/i.test(navigator.userAgent)
-export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', debug: false, allKits: false, theme: 'dark', reticle: 1, ...PRESETS[isMac ? 'balanced' : 'high'] })
+export const defaultSettings = (): Settings => ({ sensitivity: 2.5, fov: 100, keys: defaultKeys(), volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', debug: false, allKits: false, theme: 'dark', reticle: 1, ...PRESETS[isMac ? 'balanced' : 'high'] })
 
 const KEY = 'gray-room:v1'
 interface Saved { settings: Settings; tuning: Tuning }
@@ -41,6 +46,9 @@ export function load(): Saved {
     const s = raw.settings ?? {}
     const num = (v: unknown, lo: number, hi: number, d: number) => typeof v === 'number' && v >= lo && v <= hi ? v : d
     settings.sensitivity = num(s.sensitivity, 0.1, 12, settings.sensitivity)
+    // Until 0.2 the field of view was one of the tuning values
+    settings.fov = num(s.fov ?? (raw.tuning as { fov?: unknown } | undefined)?.fov, 70, 125, settings.fov)
+    settings.keys = readKeys(s.keys)
     settings.volume = num(s.volume, 0, 1, settings.volume)
     settings.resolution = num(s.resolution, 0.4, 1, settings.resolution)
     settings.reticle = num(s.reticle, 0, 2, settings.reticle)

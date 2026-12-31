@@ -60,6 +60,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 - Every machine is always vulnerable. No bonus damage during openings; weak points are the only bonus.
 - Every attack has a visible and audible warning and can be dodged. Big attacks take turns.
 - Every wave has at least one melee machine and one that shoots straight. No dead air during a wave.
+- Keys can be changed (`src/platform/keys.ts`), so never write a key's name in a text. Upgrade texts use placeholders such as `{movement}` or `{alt}`, and whatever shows them passes them through `say`. In the page, `data-key` and `data-keys` fill in the name. `tests/keys.test.ts` checks the upgrade texts.
 - The page makes no network requests and must work opened straight from disk. New sounds or images have to be bundled.
 - `src/sim` must not touch graphics or the browser, and must use its own seeded random numbers. Replays are tested to be identical.
 
@@ -77,7 +78,7 @@ A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), 
 
 ## Working on it
 - `npm test`, then `npm run build` and `npm run test:browser`. The browser check tests the built page, so build first. Run the two suites one after the other: together they overload a 4-core machine and time out.
-- `node tests/browser-check.mjs range` runs one part of the browser check. The others are `fight` and `run`. Screenshots go to `test-output`.
+- `node tests/browser-check.mjs range` runs one part of the browser check. The others are `fight`, `run` and `settings`. Screenshots go to `test-output`.
 - Pushing to `main` tests and deploys, in one to two minutes. The owner tests on the live page and has asked for work to go straight to `main`, without pull requests.
 - Frame rates measured in a container use software drawing and say nothing about real speed. Use the stress test in the debug menu on a real computer.
 - Sources and licences of the recorded gunshots are in `src/assets/guns/SOURCES.md`. All are CC0.

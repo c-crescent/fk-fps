@@ -5,6 +5,7 @@ import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
+import { readLayout, say } from './platform/keys'
 import { load, loadUnlocks, PRESETS, save, saveUnlocks } from './platform/settings'
 import { drawUnlock, KITS, lockedKits, STARTER, type KitId } from './content/kits'
 import { View } from './render/view'
@@ -16,6 +17,8 @@ import { World } from './sim/world'
 import { Cards } from './ui/cards'
 import { $ } from './ui/dom'
 import { Hud } from './ui/hud'
+import { buildKeySettings } from './ui/key-settings'
+import { showOwned } from './ui/owned'
 import { PerfOverlay } from './ui/perf-overlay'
 import { showReport } from './ui/report'
 import { buildTuningPanel } from './ui/tuning-panel'
@@ -31,7 +34,7 @@ async function start(): Promise<void> {
   const showTheme = () => { document.documentElement.dataset.theme = settings.theme }
   showTheme()
   const hz = await detectRefresh()
-  await Promise.all([initPhysics(), document.fonts.load('800 200px "Big Shoulders"').catch(() => {})])
+  await Promise.all([initPhysics(), readLayout(), document.fonts.load('800 200px "Big Shoulders"').catch(() => {})])
 
   let view: View
   try { view = new View(canvas, settings) } catch (e) {
@@ -40,7 +43,7 @@ async function start(): Promise<void> {
     status.className = 'bad'
     return
   }
-  const input = new Input(canvas, settings), sound = new Sound(), hud = new Hud()
+  const input = new Input(canvas, settings), sound = new Sound(), hud = new Hud(settings)
   sound.setVolume(settings.volume); sound.setGun(settings.rifleSound)
   const recent = new FrameLog(480), overlay = new PerfOverlay(recent, hz)
   const cmd = newCommand()
@@ -128,6 +131,7 @@ async function start(): Promise<void> {
   const newWorld = (options: ConstructorParameters<typeof World>[1]) => {
     hud.reset(); $('unlocked').hidden = true; world.dispose(); world = new World(tuning, options); view.attach(world); acc = 0
   }
+  const inWords = (text: string) => say(text, settings.keys)
   const setMode = (m: Mode) => {
     mode = m; skip = 2
     $('menu').hidden = m !== 'menu'; $('tuning').hidden = m !== 'tuning'; $('benchbar').hidden = m !== 'bench'
@@ -135,8 +139,7 @@ async function start(): Promise<void> {
     document.body.classList.toggle('in-menu', m === 'menu'); document.body.classList.toggle('in-tuning', m === 'tuning'); document.body.classList.toggle('benching', m === 'bench')
     if (m === 'menu') {
       $('play').textContent = fresh || world.deadFor >= 0 || world.wonFor >= 0 ? 'Fight' : 'Continue'; showRestart()
-      const have = fresh ? [] : world.build.summary()
-      $('owned').hidden = !have.length; $('owned').textContent = `Upgrades: ${have.join(', ')}`
+      showOwned(fresh ? null : world, inWords)
       $('range').textContent = !fresh && !world.fight ? 'Start a fight' : 'Target range'
     }
   }
@@ -171,9 +174,10 @@ async function start(): Promise<void> {
   $('open-tuning').addEventListener('click', openTuning)
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey) return
-    if (mode === 'play' && settings.debug && e.code === 'KeyT') openTuning()
+    // A key you gave to something else is no longer a debug shortcut
+    if (mode === 'play' && settings.debug && e.code === 'KeyT' && !input.uses('KeyT')) openTuning()
     else if (mode === 'tuning' && e.code === 'Escape') setMode('menu')
-    else if (e.code === 'KeyF' && ((mode === 'play' && settings.debug) || mode === 'bench')) overlay.toggle()
+    else if (e.code === 'KeyF' && ((mode === 'play' && settings.debug && !input.uses('KeyF')) || mode === 'bench')) overlay.toggle()
     else if (mode === 'bench' && e.code === 'Escape') endBench('Stopped early')
   })
   buildTuningPanel(tuning, persist, () => setMode('menu'))
@@ -202,7 +206,7 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => { skip = 2; if (document.hidden) endBench('The window was hidden, so the browser paused it') })
 
   // Settings
-  const bindRange = (id: string, out: string, key: 'sensitivity' | 'volume' | 'resolution' | 'reticle', text: (v: number) => string, apply = () => {}) => {
+  const bindRange = (id: string, out: string, key: 'sensitivity' | 'fov' | 'volume' | 'resolution' | 'reticle', text: (v: number) => string, apply = () => {}) => {
     const el = $<HTMLInputElement>(id)
     const show = () => { el.value = String(settings[key]); $(out).textContent = text(settings[key]) }
     el.addEventListener('input', () => { settings[key] = Number(el.value); show(); apply(); persist(); showPreset() })
@@ -213,6 +217,7 @@ async function start(): Promise<void> {
   showRows()
   const shows = [
     bindRange('s-reticle', 'o-reticle', 'reticle', (v) => v ? pct(v) : 'Off', showRows),
+    bindRange('s-fov', 'o-fov', 'fov', (v) => `${v}°`),
     bindRange('s-sens', 'o-sens', 'sensitivity', (v) => v.toFixed(2)),
     bindRange('s-vol', 'o-vol', 'volume', pct, () => sound.setVolume(settings.volume)),
     bindRange('s-res', 'o-res', 'resolution', pct, applyView),
@@ -230,6 +235,11 @@ async function start(): Promise<void> {
   }
   for (const t of tabs) t.addEventListener('click', () => showTab(t.getAttribute('aria-controls')!))
   showTab('controls')
+  const showHints = () => { for (const el of document.querySelectorAll<HTMLElement>('[data-debug-key]')) el.hidden = input.uses(el.dataset.debugKey!) }
+  // Texts on the pause screen name keys too
+  buildKeySettings(settings.keys, () => { persist(); showHints(); if (mode === 'menu') showOwned(fresh ? null : world, inWords) })
+  showHints()
+  $('change-keys').addEventListener('click', () => { showTab('settings'); $('keys-title').scrollIntoView() })
   const shadow = $<HTMLInputElement>('s-shadow'), fx = $<HTMLInputElement>('s-fx')
   const hold = $<HTMLInputElement>('s-hold')
   hold.checked = settings.holdAim
@@ -406,7 +416,7 @@ async function start(): Promise<void> {
     }
   }
 
-  const cards = new Cards((i) => { world.choose(i); sound.play('upgrade', 0.6, 0, 0); input.onCard = null })
+  const cards = new Cards((i) => { world.choose(i); sound.play('upgrade', 0.6, 0, 0); input.onCard = null }, inWords)
   const toCards = (e: CardInput) => cards.input(e)
 
   const frame = (now: number) => {

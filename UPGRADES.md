@@ -277,7 +277,7 @@ Notes
 - Overfill and the Overhealth card share one bar: the larger amount counts.
 - Against the Kestrel, simulated Reavers under it need 34 s with the plain gun, 31 to 34 s with Shield, and 15 to 19 s with Double (Vector's plain rifle: 36 s). From 12 m the plain shotgun takes almost twice as long.
 - Everything of the Reaver's own that glows (tracer, illusion, Burst, Drain Field's ring, the edge of the screen during Reap) is purple. Red stays for danger.
-- The special's box says "Q: Release" while there is extra health to spend. Bonuses, and the wait for the move on left and right click, show above the health bar.
+- The special's box says "Release" while there is extra health to spend. Bonuses, and the wait for the move on left and right click, show above the health bar.
 - `tests/reaver.test.ts` prints how strong each shotgun path is.
 
 ## Tinker

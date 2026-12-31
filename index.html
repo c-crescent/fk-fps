@@ -18,10 +18,10 @@
   <div id="score"><span id="roombox">Room <b id="room">1</b></span><span id="wavebox">Wave <b id="wave">–</b></span><span id="leftbox"><b id="left">0</b> left</span><span class="tally"><b id="kills">0</b> destroyed</span><span class="tally"><b id="accuracy">–</b> accuracy</span><span id="weakbox" class="tally"><b id="weak">0</b> weak-point hits</span></div>
   <div id="boss" hidden><span>Kestrel</span><div class="bars"><div><b></b><i></i></div><div hidden><b></b></div></div></div>
   <div id="ammo"><b id="rounds">30</b><span id="magsize">/ 30</span></div>
-  <div id="slots" hidden><span><kbd>1</kbd> Shotgun</span><span><kbd>2</kbd> Sword</span></div>
-  <div id="alt" hidden><kbd>RMB</kbd><span></span><div><b></b></div></div>
-  <div id="special"><kbd>Q</kbd><span>Grenade</span><div><b></b></div></div>
-  <div id="dash"><kbd>Shift</kbd><span>Dash</span><div><b></b></div></div>
+  <div id="slots" hidden><span><kbd data-key="first">1</kbd> Shotgun</span><span><kbd data-key="second">2</kbd> Sword</span></div>
+  <div id="alt" hidden><kbd data-key="alt">RMB</kbd><span></span><div><b></b></div></div>
+  <div id="special"><kbd data-key="special">Q</kbd><span>Grenade</span><div><b></b></div></div>
+  <div id="dash"><kbd data-key="movement">Shift</kbd><span>Dash</span><div><b></b></div></div>
   <div id="perks"></div>
   <div id="health"><div id="figures"><b id="hp">100</b><span id="over"></span><span id="shieldtext"></span></div><div id="shield" hidden><i></i><u></u></div><div id="life"><i id="hpbar"></i><u></u></div></div>
   <div id="vignette"></div>
@@ -34,8 +34,8 @@
     <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or move the mouse and click</p>
     <p id="card-owned"></p>
   </div>
-  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><dl id="dead-stats"></dl><p id="dead-build"></p><p id="unlocked" hidden></p><p id="go-on" hidden><kbd>E</kbd> Carry on into cycle 2 with this build</p><p class="next"><kbd>R</kbd> or click: go again <kbd>Esc</kbd> menu</p></div>
-  <div id="keys"><kbd>T</kbd> tune feel <kbd>F</kbd> frame stats <kbd>Esc</kbd> menu</div>
+  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><dl id="dead-stats"></dl><p id="dead-build"></p><p id="unlocked" hidden></p><p id="go-on" hidden><kbd data-key="melee">E</kbd> Carry on into cycle 2 with this build</p><p class="next"><kbd data-key="reload">R</kbd> or <span id="again-fire">click</span>: go again <kbd>Esc</kbd> menu</p></div>
+  <div id="keys"><span data-debug-key="KeyT"><kbd>T</kbd> tune feel</span> <span data-debug-key="KeyF"><kbd>F</kbd> frame stats</span> <kbd>Esc</kbd> menu</div>
 </div>
 
 <div id="perf">
@@ -56,6 +56,7 @@
     <button id="restart" hidden>Restart run</button>
     <p id="owned" hidden></p>
   </section>
+  <section id="build" aria-label="Upgrades" hidden></section>
   <section id="debug" hidden>
     <h2>Debug</h2>
     <p>For testing. Closing this menu switches its options off; only values changed in Tune feel stay.</p>
@@ -75,20 +76,22 @@
       <button data-min="1" disabled>1 min</button><button data-min="10" disabled>10 min</button><button data-min="20" disabled>20 min</button>
     </div>
     <h2>Keys while playing</h2>
-    <dl class="keys"><dt>T</dt><dd>Tune feel</dd><dt>F</dt><dd>Show or hide frame stats</dd></dl>
+    <dl class="keys"><div data-debug-key="KeyT"><dt>T</dt><dd>Tune feel</dd></div><div data-debug-key="KeyF"><dt>F</dt><dd>Show or hide frame stats</dd></div></dl>
   </section>
   <section id="side">
     <div class="row" id="tabs" role="tablist"><button role="tab" id="tab-controls" aria-controls="controls">Controls</button><button role="tab" id="tab-settings" aria-controls="settings">Settings</button></div>
     <div id="controls" role="tabpanel" aria-labelledby="tab-controls">
     <dl class="keys">
-      <dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, left button fires</dd>
-      <dt>Space</dt><dd>Jump</dd><dt>Shift</dt><dd id="shift-does">Dash, or your movement upgrade</dd><dt>Right mouse</dt><dd>Weapon upgrade, once you have one</dd><dt>1 and 2</dt><dd>Your weapon and the Reaver’s sword or the Tinker’s hammer, once you have it</dd><dt>Q or G</dt><dd id="q-does">Grenade</dd>
-      <dt>E, V or wheel click</dt><dd>Melee</dd><dt>R</dt><dd>Reload</dd>
+      <dt>Mouse</dt><dd>Aim</dd><dt data-keys="fire">Left mouse</dt><dd>Fire</dd><dt data-keys="forward left back right">W A S D</dt><dd>Move</dd>
+      <dt data-keys="jump">Space</dt><dd>Jump</dd><dt data-keys="movement">Shift</dt><dd id="shift-does">Dash, or your movement upgrade</dd><dt data-keys="alt">Right mouse</dt><dd>Weapon upgrade, once you have one</dd><dt data-keys="first second" data-join=" and ">1 and 2</dt><dd>Your weapon and the Reaver’s sword or the Tinker’s hammer, once you have it</dd><dt data-keys="special">Q or G</dt><dd id="q-does">Grenade</dd>
+      <dt data-keys="melee">E, V or Wheel click</dt><dd>Melee</dd><dt data-keys="reload">R</dt><dd>Reload</dd><dt>Esc</dt><dd>Pause</dd>
     </dl>
+    <button id="change-keys">Change keys</button>
     </div>
     <div id="settings" role="tabpanel" aria-labelledby="tab-settings">
-    <h2>Look</h2>
+    <h2>View</h2>
     <div class="row" id="themes" role="group" aria-label="Theme"><button data-theme="dark">Dark</button><button data-theme="light">Light</button></div>
+    <label for="s-fov">Field of view <output id="o-fov"></output></label><input id="s-fov" type="range" min="70" max="125" step="1">
     <label for="s-reticle">Reticle rows <output id="o-reticle"></output></label><input id="s-reticle" type="range" min="0" max="2" step="0.1">
     <h2>Mouse and sound</h2>
     <label for="s-sens">Mouse sensitivity <output id="o-sens"></output></label><input id="s-sens" type="range" min="0.1" max="8" step="0.05">
@@ -100,6 +103,10 @@
     <label for="s-res">Resolution <output id="o-res"></output></label><input id="s-res" type="range" min="0.4" max="1" step="0.05">
     <label class="check"><input id="s-shadow" type="checkbox"> Moving shadows</label>
     <label class="check"><input id="s-fx" type="checkbox"> Full effects</label>
+    <h2 id="keys-title">Keys</h2>
+    <p id="key-note" role="status"></p>
+    <div id="key-list"></div>
+    <button id="keys-reset">Reset all keys</button>
     <details id="system-box"><summary>Display details</summary><dl id="system"><dt>Display</dt><dd id="i-hz">–</dd><dt>Graphics</dt><dd id="i-gpu">–</dd><dt>Mouse input</dt><dd id="i-raw">Checked when you start</dd></dl></details>
     </div>
     <button id="open-debug" aria-controls="debug">Debug</button>
