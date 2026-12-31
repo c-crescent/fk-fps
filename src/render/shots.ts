@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { RIFLE } from '../content/upgrades'
 import type { World } from '../sim/world'
+import { FUSE } from '../sim/special'
 import { SHOT_COLOR } from './gunners'
+import { leaveHand } from './hands'
 import { lerp } from './rig'
 
 const BLASTS = 20, SHOT_CORE = 0xff5a4a, RETURNED = 0x1f6fe0
@@ -50,7 +52,7 @@ export class ShotView {
     b.mesh.position.set(x, y, z); b.life = 1; b.size = radius; b.mesh.visible = true; b.mesh.material.color.set(color)
   }
 
-  update(world: World, alpha: number, dt: number): void {
+  update(world: World, alpha: number, dt: number, cam: THREE.Camera): void {
     const o = this.o
     let n = 0
     for (const b of world.fight?.bolts.items ?? []) {
@@ -85,8 +87,11 @@ export class ShotView {
     this.tint.set(world.special.color)
     for (const g of world.special.items) {
       if (!g.on) continue
-      o.position.set(lerp(g.px, g.x, alpha), lerp(g.py, g.y, alpha), lerp(g.pz, g.z, alpha)); o.rotation.set(g.stuck ? 0 : g.fuse * 13, g.stuck ? 0 : g.fuse * 7, 0)
-      o.scale.setScalar(g.mini ? 0.6 : 1); o.updateMatrix()
+      o.position.set(lerp(g.px, g.x, alpha), lerp(g.py, g.y, alpha), lerp(g.pz, g.z, alpha))
+      const size = g.mini || g.stuck ? 1 : leaveHand(o.position, FUSE - g.fuse, cam)
+      if (!size) continue
+      o.rotation.set(g.stuck ? 0 : g.fuse * 13, g.stuck ? 0 : g.fuse * 7, 0)
+      o.scale.setScalar(g.mini ? 0.6 : size); o.updateMatrix()
       this.grenades.setMatrixAt(q, o.matrix)
       // Blinks, faster once it is stuck
       const lit = Math.sin(g.fuse * (g.stuck ? 70 : 40)) > 0 ? 1 : 0.25

@@ -1,0 +1,70 @@
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import type { KitId } from '../src/content/kits'
+import { DEFAULT_TUNING } from '../src/content/tuning'
+import { GunView, type LeftHand } from '../src/render/gun'
+import { RELEASE, leaveHand } from '../src/render/hands'
+
+const STEP = 1 / 60
+/** Looks inside the view: where both hands are, and what is loaded into the gun. */
+interface Inside { grips: { hands: Record<'left' | 'right', { at: THREE.Vector3 }>; magazine: THREE.Mesh; grenade: THREE.Mesh }; right: { group: THREE.Group }; left: { group: THREE.Group } }
+function setUp(kit: KitId, both = false) {
+  const view = new GunView(); view.kit = kit; view.shells(kit === 'reaver'); view.hold(kit === 'deadeye', both)
+  const { grips, right, left } = view as unknown as Inside
+  let held: LeftHand | null = kit === 'tinker' ? { tossed: false, tank: { fuel: 1, frost: false } } : null
+  const go = (seconds: number, reload = 0, each?: () => void) => { for (let i = 0; i < Math.round(seconds / STEP); i++) { view.update(STEP, 0, 0, 0, 0, reload, 0, held); each?.() } }
+  go(1)
+  return { view, grips, right: right.group, left: left.group, go, take: (h: LeftHand) => { held = h } }
+}
+
+describe('hands', () => {
+  it.each(['vector', 'deadeye', 'reaver', 'tinker'] as const)('%s holds its gun with both hands, also while it kicks', (kit) => {
+    const { view, grips, right, go } = setUp(kit), { hands } = grips
+    const apart = () => [hands.right, hands.left].map((h) => h.at.distanceTo(right.position))
+    const before = apart()
+    for (const d of before) expect(d).toBeLessThan(0.42)
+    view.fire(DEFAULT_TUNING)
+    // The shotgun's pump takes the left hand along after a shot
+    go(0.2, 0, () => apart().forEach((d, i) => { if (kit !== 'reaver' || i === 0) expect(d).toBeCloseTo(before[i]!, 4) }))
+  })
+
+  it('a second gun gets the left hand, on its own side', () => {
+    const { grips, left } = setUp('deadeye', true)
+    expect(grips.hands.left.at.distanceTo(left.position)).toBeLessThan(0.15)
+    expect(grips.hands.left.at.x).toBeCloseTo(-grips.hands.right.at.x, 2)
+  })
+
+  it('a reload takes the magazine out and puts one back, even when a throw interrupts it', () => {
+    for (const throws of [false, true]) {
+      const { view, grips, go } = setUp('vector')
+      let lowest = 0
+      for (let k = 0.01; k < 1; k += 0.01) { if (throws && Math.abs(k - 0.3) < 0.005) view.sign('throw', 0xffffff); go(STEP, k); lowest = Math.min(lowest, grips.magazine.position.y) }
+      expect(lowest).toBeLessThan(-0.15)
+      go(0.5)
+      expect(grips.magazine.visible).toBe(true); expect(grips.magazine.position.length()).toBe(0)
+    }
+  })
+
+  it('a throw leaves the crosshair free and ends with the hand back on the gun', () => {
+    const { view, grips, go } = setUp('vector'), rest = grips.hands.left.at.clone(), { at } = grips.hands.left
+    view.sign('throw', 0xff7a2c); go(STEP); expect(grips.grenade.visible).toBe(true)
+    go(0.6, 0, () => { expect(Math.hypot(at.x, at.y) / -at.z).toBeGreaterThan(0.15) })
+    expect(grips.grenade.visible).toBe(false)
+    go(0.6); expect(at.distanceTo(rest)).toBeLessThan(0.002)
+  })
+
+  it('a sword or a shield is held too', () => {
+    const { grips, take, go } = setUp('reaver')
+    take({ tossed: false, shield: { up: true, here: true, health: 1 } }); go(1)
+    expect(grips.hands.left.at.x).toBeLessThan(0)
+    take({ tossed: false, sword: { out: true, two: true, lands: 0, full: 0.3, since: 9, dashing: false } }); go(1)
+    expect(grips.hands.left.at.x).toBeCloseTo(-grips.hands.right.at.x, 2)
+  })
+
+  it('something thrown starts at the hand and joins its real path', () => {
+    const cam = new THREE.PerspectiveCamera(), real = () => new THREE.Vector3(0, 0, -5)
+    cam.updateMatrixWorld()
+    const early = real(); expect(leaveHand(early, 0, cam)).toBe(0); expect(early.length()).toBeLessThan(1)
+    const free = real(); expect(leaveHand(free, RELEASE + 0.3, cam)).toBe(1); expect(free.z).toBe(-5)
+  })
+})

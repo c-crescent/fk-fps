@@ -24,7 +24,9 @@ export interface Thrown {
 }
 export interface Pool { on: boolean; x: number; y: number; z: number; slopeX: number; slopeZ: number; left: number; tick: number }
 
-const GRAVITY = 20, FUSE = 1.1, SIZE = 0.12
+/** Seconds until it goes off by itself. */
+export const FUSE = 1.1
+const GRAVITY = 20, SIZE = 0.12
 
 /** Vector's grenade: bounces off the room and goes off on contact with a machine or when the fuse ends. Its tree changes the rest. */
 export class Grenade {
