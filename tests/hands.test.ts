@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { KitId } from '../src/content/kits'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { GunView, type LeftHand } from '../src/render/gun'
+import { pushes } from '../src/render/grips'
 import { RELEASE, leaveHand } from '../src/render/hands'
 
 const STEP = 1 / 60
@@ -63,7 +64,7 @@ describe('hands', () => {
     }
   })
 
-  it.each([['vector', 0.48], ['deadeye', 0.75], ['reaver', 0.87]] as const)('%s reloads clear of the crosshair, feels the last part go in, and ends at rest', (kit, last) => {
+  it.each([['vector', 0.48], ['deadeye', 0.49], ['reaver', 0.87]] as const)('%s reloads clear of the crosshair, feels a part go in, and ends at rest', (kit, last) => {
     const { view, right, go } = setUp(kit), rest = right.position.clone(), kick = () => (view as unknown as { right: { kickV: number } }).right.kickV, top = new THREE.Vector3()
     let felt = 0
     // Points along the top of the gun, up to its muzzle
@@ -73,6 +74,42 @@ describe('hands', () => {
     }
     expect(felt).toBeGreaterThan(1)
     go(1); expect(right.position.distanceTo(rest)).toBeLessThan(0.001)
+  })
+
+  it('the revolver goes back to rest in one move once it is loaded', () => {
+    const { right, go } = setUp('deadeye'), tip = () => new THREE.Vector3(0, 0, -1).applyQuaternion(right.quaternion).y
+    for (let k = 0.01; k < 0.64; k += 0.014) go(STEP, k)
+    let last = tip()
+    for (let k = 0.64; k < 1.3; k += 0.014) { go(STEP, k < 1 ? k : 0); expect(tip()).toBeLessThan(last + 1e-3); last = tip() }
+  })
+
+  it('the shotgun takes one shell for each round that is missing, in the same time', () => {
+    for (const n of [1, 2, 3, 6, 7, 12, 30]) {
+      const all = pushes(n)
+      expect(all.reduce((sum, p) => sum + p.shells, 0)).toBe(n); expect(all.length).toBeLessThanOrEqual(6); if (n <= 6) expect(all.length).toBe(n)
+      expect(all[0]!.from).toBeGreaterThan(0.15); expect(all.at(-1)!.in).toBeLessThan(0.7)
+    }
+    for (const n of [1, 4]) {
+      const { view, grips, go } = setUp('reaver'), { shells } = grips as unknown as { shells: THREE.Mesh[] }
+      let seen = 0, was = false
+      // The last shot and the start of the reload can fall into one frame
+      view.missing = n
+      for (let k = 0.01; k < 1; k += 0.007) { go(STEP, k); const now = shells[0]!.visible; if (now && !was) seen++; was = now }
+      expect(seen).toBe(n)
+    }
+  })
+
+  it('with a shield, a reload drops the shotgun and the hand comes back up with a new one', () => {
+    const { view, grips, right, go, take } = setUp('reaver'), { shotgun } = view as unknown as { shotgun: THREE.Group }, { dropped } = grips as unknown as { dropped: THREE.Group }
+    take({ tossed: false, shield: { up: true, here: true, health: 1 } }); go(1)
+    const rest = right.position.clone(), low = () => grips.hands.right.at.y / -grips.hands.right.at.z
+    go(STEP, 0.01); expect(dropped.visible).toBe(true); expect(shotgun.visible).toBe(false)
+    for (let k = 0.02; k < 0.46; k += 0.014) { go(STEP, k); expect(shotgun.visible).toBe(false) }
+    expect(low()).toBeLessThan(-0.75)
+    for (let k = 0.46; k < 1; k += 0.014) go(STEP, k)
+    expect(shotgun.visible).toBe(true); go(0.5); expect(dropped.visible).toBe(false); expect(right.position.distanceTo(rest)).toBeLessThan(0.002)
+    // Loaded at once while the hand is empty: the gun is back too
+    go(STEP, 0.01); go(STEP, 0.2); go(0.5); expect(shotgun.visible).toBe(true); expect(right.position.distanceTo(rest)).toBeLessThan(0.002)
   })
 
   it('a throw leaves the crosshair free and ends with the hand back on the gun', () => {

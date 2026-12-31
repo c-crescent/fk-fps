@@ -49,6 +49,12 @@ export class GunView {
   private readonly long: THREE.Mesh
   /** How far the guns are raised to the eyes, 0 to 1. */
   aim = 0
+  /** How many rounds a reload would load now. */
+  missing = 1
+  /** How many the reload that is going on loads. */
+  private rounds = 1; private reloaded = 0
+  /** With a shield in the left hand, a reload drops the shotgun and takes a new one: since when in the reload, or -1, and how far the hand is down for it. */
+  private dropAt = -1; private down = 0
   /** How far the second gun is raised, 0 to 1. */
   private both = 0; private wantBoth = false; private wantTwin = false; private revolver = false
   /** How far a reload by hand has moved and turned the gun, how far that reload is, and how far the cylinder is out. */
@@ -123,7 +129,7 @@ export class GunView {
       part(0.086, 0.052, 0.04, 0, 0.024, -0.58, 0x202326), part(0.03, 0.03, 0.4, 0, -0.02, -0.29, 0x202326), part(0.078, 0.026, 0.12, 0, -0.01, 0.02, 0x9a1f4c),
       part(0.012, 0.022, 0.016, 0, 0.055, -0.56, 0xff4a1c), part(0.046, 0.13, 0.058, 0, -0.095, 0.12, 0x2b2f33, -0.35), part(0.056, 0.064, 0.03, 0, -0.004, 0.16, 0x3a3f44),
     ])!, paint), this.pump = new THREE.Mesh(part(0.07, 0.058, 0.15, 0, -0.022, -0.32, 0x9a1f4c), paint))
-    this.shotgun.visible = false; this.right.group.add(this.shotgun)
+    this.grips.carry(this.shotgun); this.shotgun.visible = false; this.right.group.add(this.shotgun)
     this.twin = this.shotgun.clone(); this.twin.visible = false; this.left.group.add(this.twin)
     this.left.group.visible = false
     // Purple like everything of the Reaver's, and clear enough to see an attack coming behind it
@@ -212,9 +218,17 @@ export class GunView {
     this.swayX += (clamp(swingX * 0.006) - this.swayX) * ease
     this.swayY += (clamp(swingY * 0.006) - this.swayY) * ease
     this.wantTwin = !!left?.twin
+    if (reload <= 0 || reload < this.reloaded) { this.dropAt = -1; this.reloaded = 0 }
+    if (this.reloaded <= 0) this.rounds = this.missing
+    this.reloaded = reload
+    if (reload > 0 && this.dropAt < 0 && this.wantShotgun && left?.shield?.here && reload < 0.3) { this.dropAt = reload; this.grips.letGo(this.right.group) }
+    const dropping = this.dropAt >= 0, away = dropping && reload < 0.49, ramp = (from: number, to: number) => { const u = Math.max(0, Math.min(1, (reload - from) / (to - from))); return u * u * (3 - 2 * u) }
+    // The hand lets go, a beat, down out of view, and back up with the new gun
+    this.down += ((dropping ? ramp(this.dropAt + 0.06, this.dropAt + 0.26) - ramp(0.5, 0.82) : 0) - this.down) * (1 - Math.exp(-50 * dt))
+    this.shotgun.visible = this.wantShotgun && !away
     for (const h of [this.right, this.left]) {
-      const r = h === this.left && left?.twin ? left.twin.reload : reload, gone = !!left?.tossed && r > 0
-      h.dip += ((gone ? (r < 0.75 ? 3 : 0) : r > 0 ? Math.sin(Math.min(1, r) * Math.PI) ** 0.5 : 0) - h.dip) * (1 - Math.exp(-(gone && r < 0.2 ? 60 : 20) * dt))
+      const r = h === this.left && left?.twin ? left.twin.reload : reload, gone = !!left?.tossed && r > 0, still = r <= 0 || (h === this.right && dropping)
+      h.dip += ((gone ? (r < 0.75 ? 3 : 0) : !still ? Math.sin(Math.min(1, r) * Math.PI) ** 0.5 : 0) - h.dip) * (1 - Math.exp(-(gone && r < 0.2 ? 60 : 20) * dt))
     }
     // Gun-butt strike: snaps across the screen within 60 ms, then eases home
     this.strikeTime += dt; this.pumped += dt
@@ -224,7 +238,7 @@ export class GunView {
     this.both += ((this.wantBoth || this.wantTwin ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
     // With a hand free to reload, the gun stays up and turns its side to you; otherwise it dips out of sight
     const kind: Gun = this.revolver ? 'revolver' : this.wantShotgun ? 'shotgun' : left?.tank ? 'flame' : 'rifle'
-    const free = !this.wantBoth && !this.wantTwin && !left?.shield?.here && this.drawn < 0.05, load = free ? reload : 0, { move, knock, open, pump, twirl } = Grips.work(kind, load, this.loaded)
+    const free = !this.wantBoth && !this.wantTwin && !left?.shield?.here && !dropping && this.drawn < 0.05, load = free ? reload : 0, { move, knock, open, pump, twirl } = Grips.work(kind, load, this.loaded, this.rounds)
     // Follows closely, so a reload that ends early does not cut
     this.move.forEach((v, i) => { this.move[i] = v + (move[i + 1]! - v) * (1 - Math.exp(-55 * dt)) }); this.open += (open - this.open) * (1 - Math.exp(-45 * dt))
     this.right.kickV += 9 * knock; if (load > 0.1 && this.loaded <= 0.1) this.revolvers[0]!.turn += 4 * Math.PI
@@ -240,6 +254,7 @@ export class GunView {
       // A revolver flips up more than it pushes back
       g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip - tip) * 0.55 + rx, m * 0.035 + this.swayX * 1.5 + ry, m * Math.min(1, h.dip - tip) * 0.5 - this.swayX * 2 + rz)
       g.position.x += dx - blow * 0.2; g.position.y += dy; g.position.z += dz; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
+      if (m > 0) { g.position.y -= this.down * 0.58; g.rotation.x -= this.down * 0.5; g.rotation.z -= this.down * 0.35 }
       g.rotation.y += blow * 1.15; g.rotation.z += blow * 0.5
       h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.long.visible ? -0.62 : this.revolver ? -0.41 : this.wantShotgun ? -0.64 : -0.55)
       h.flashTime -= dt; h.flash.visible = h.flashTime > 0
@@ -251,7 +266,7 @@ export class GunView {
     this.revolvers[0]!.drum.position.set(-0.066 * this.open, 0.012 - 0.012 * this.open, -0.04)
     const blades = this.drawn > 0.4 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
     this.grips.update(dt, { gun: kind, right: gun, wrist, twirling, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && this.drawn > 0.4 ? this.tinker.hammer : null,
-      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + fall)
+      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load, rounds: this.rounds, away }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + fall)
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-(this.loaded > 0 ? 6 : 30) * dt))
   }
 }
