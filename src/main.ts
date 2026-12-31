@@ -3,11 +3,13 @@ import { KINDS, ROLES } from './content/machines'
 import { cycleOf, isBoss, LAST_WAVE, roomOf, ROOMS, waveNumber, startAt } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
+import { READY, ReloadTrack } from './platform/reloads'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
 import { readLayout, say } from './platform/keys'
 import { dropRun, load, loadRun, loadUnlocks, PRESETS, save, saveRun, saveUnlocks } from './platform/settings'
 import { drawUnlock, KITS, lockedKits, STARTER, type KitId } from './content/kits'
+import { leftHand } from './render/arms'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
@@ -313,6 +315,17 @@ async function start(): Promise<void> {
     status.textContent = 'The graphics driver reset. Reload the page to continue.'; status.className = 'bad'
   })
 
+  const GUN = { vector: 'rifle', deadeye: 'revolver', reaver: 'shotgun', tinker: 'flame' } as const satisfies Record<KitId, string>
+  const reloads = [new ReloadTrack(), new ReloadTrack()]
+  /** The reload sounds that are due, for each gun you hold. */
+  const hearReloads = (quiet: number) => {
+    const { weapon, tuning: t } = world, left = leftHand(world), how = left?.shield?.here || left?.tossed ? 'swap' : 'hand'
+    reloads.forEach((track, i) => {
+      const w = i ? weapon.twin : weapon, k = w && w.reloading > 0 && !w.stowed ? w.reloaded + 0.001 : 0
+      for (const clip of track.step(k, w?.reloadFull ?? 1, GUN[world.kit], how, w ? w.size(t) - w.ammo : 0)) sound.clip(clip, quiet, i ? -0.25 : 0.1)
+    })
+  }
+
   const hear = () => {
     let shots = 0, walls = 0, weaks = 0
     const { events, player } = world, quiet = mode === 'bench' ? 0.35 : 1
@@ -328,7 +341,13 @@ async function start(): Promise<void> {
         // Quiet as recorded, so it plays above full level; more weak points hit in the same frame only add a little
         case 'hitTarget': if (e.weak) sound.play('weak', (++weaks === 1 ? 1.3 : 0.3) * quiet); else sound.play('hit', 0.45 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
         case 'kill': sound.play(ROLES[KINDS[e.value]!] === 'heavy' ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
-        case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
+        case 'reload': break   // hearReloads follows it
+        case 'reloaded': {
+          const ready = READY[GUN[world.kit]]
+          if (!ready) sound.play('reloaded', 0.6 * quiet); else if (!reloads.some((r) => r.told)) sound.clip(ready, quiet, 0.1)
+          break
+        }
+        case 'dry': case 'dash': sound.play(e.type, 0.6 * quiet); break
         case 'jump': case 'airjump': sound.play('jump', 0.5 * quiet, 0, 0.15); break
         case 'windup': sound.play('windup', 0.25 + near * 0.45, pan, 0.03); hud.point(e.x, e.z, false); break
         case 'raise': sound.play('raise', 0.35 + near * 0.5, pan, 0.02); hud.point(e.x, e.z, false); break
@@ -456,6 +475,7 @@ async function start(): Promise<void> {
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }
+    hearReloads(quiet)
   }
 
   const cards = new Cards((i) => { world.choose(i); sound.play('upgrade', 0.6, 0, 0); input.onCard = null }, inWords)

@@ -11,7 +11,7 @@ export class Weapon {
   ammo: number
   reloading = 0
   /** How long the current reload takes in all. */
-  private reloadFull = 1
+  reloadFull = 1
   /** Multiplies the time the next reload takes. */
   haste = 1
   bloom = 0                        // extra spread, degrees

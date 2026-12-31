@@ -104,4 +104,4 @@ To make tuned values permanent, use **Copy values** in the tuning panel and upda
 | [HANDOFF.md](HANDOFF.md) | For developers: current state, decisions, and how to add to and release the game |
 
 ## Credits
-Models and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The weak-point hit sound was supplied by the owner and its license is not confirmed, see [SOURCES.md](src/assets/SOURCES.md). The Big Shoulders font is under the SIL Open Font License.
+Models and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The weak-point hit sound was supplied by the owner and its license is not confirmed, see [SOURCES.md](src/assets/SOURCES.md). The reload sounds are cut from Pixabay recordings, see [SOURCES.md](src/assets/reloads/SOURCES.md). The Big Shoulders font is under the SIL Open Font License.
