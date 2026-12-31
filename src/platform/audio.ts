@@ -1,4 +1,5 @@
-import { GUN_SOUNDS, RATE, render, REVOLVER, SHOTGUN } from './guns'
+import { GUN_SOUNDS, pcm, RATE, render, REVOLVER, SHOTGUN } from './guns'
+import { RELOAD_CLIPS } from './reloads'
 
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
@@ -106,6 +107,7 @@ export class Sound {
   private gunId = 'heavy'
   private readonly guns = new Map<string, AudioBuffer[]>()
   private take = 0
+  private readonly clips = new Map<string, AudioBuffer>()
 
   /** Browsers only allow sound after a click. */
   start(): void {
@@ -121,6 +123,10 @@ export class Sound {
           for (let i = 0; i < data.length; i++) data[i] = fn(i / 44100, i / data.length) * Math.min(1, (data.length - i) / 200)
           this.buffers.set(name, buffer)
         }
+      }
+      if (!this.clips.size) for (const [name, url] of RELOAD_CLIPS) {
+        const data = pcm(url), buffer = this.ctx.createBuffer(1, data.length, RATE)
+        buffer.copyToChannel(data, 0); this.clips.set(name, buffer)
       }
       this.load(); this.load(REVOLVER.id)
       void this.ctx.resume()
@@ -149,6 +155,8 @@ export class Sound {
     const buffer = this.buffers.get(name)
     if (buffer) this.emit(buffer, gain, pan, wobble)
   }
+  /** A cut of a reload recording. */
+  clip(name: string, gain = 1, pan = 0): void { const buffer = this.clips.get(name); if (buffer) this.emit(buffer, gain, pan, 0.02) }
   private emit(buffer: AudioBuffer, gain: number, pan: number, wobble: number, at = 0): void {
     const { ctx, master } = this
     if (!ctx || !master || ctx.state !== 'running') return
