@@ -121,8 +121,8 @@ export class Reap {
     } else if (this.has('harvestEarly') && this.cooldown > 0) this.cooldown = Math.max(1e-6, this.cooldown - points * REAP.early)
   }
   private near(m: Machine, reach: number): boolean {
-    const p = this.f.player
-    return m.alive && Math.hypot(m.x - p.x, m.centerY - p.y - 1, m.z - p.z) < reach + m.shape.radius && this.f.physics.sees(p.x, p.y + 1, p.z, m.x, m.centerY, m.z)
+    const p = this.f.player, at = m.nearest(p.x, p.z)
+    return m.alive && Math.hypot(at.x - p.x, m.centerY - p.y - 1, at.z - p.z) < reach + m.shape.radius && this.f.physics.sees(p.x, p.y + 1, p.z, at.x, m.centerY, at.z)
   }
   private drain(): void {
     this.tick += REAP.drainTick
