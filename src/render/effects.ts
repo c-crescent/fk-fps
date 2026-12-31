@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Batch } from './pool'
 
-const SPARKS = 900, TRACERS = 24, MARKS = 96
+const SPARKS = 900, TRACERS = 64, MARKS = 96
 
 /** Sparks, tracers and bullet marks. Everything is allocated once and reused. */
 export class Effects {
@@ -18,6 +18,7 @@ export class Effects {
   private readonly tracerLook = new Float32Array(TRACERS * 4)
   private readonly o = new THREE.Object3D()
   private readonly look = new THREE.Vector3()
+  private readonly start = new THREE.Vector3()
   private readonly tint = new THREE.Color()
 
   constructor(scene: THREE.Scene) {
@@ -81,6 +82,18 @@ export class Effects {
     this.tint.set(color).convertLinearToSRGB()
     this.tracerLook.set([this.tint.r, this.tint.g, this.tint.b, fade], i * 4)
     this.nextTracer = (i + 1) % TRACERS
+  }
+
+  /** Eight thin streaks in a circle around a line, from `near` to `far` metres along it. */
+  sheath(from: THREE.Vector3, dx: number, dy: number, dz: number, near: number, far: number, radius: number, color: number): void {
+    // Two directions square to the line
+    const flat = Math.hypot(dx, dz), sx = flat > 0.01 ? -dz / flat : 1, sz = flat > 0.01 ? dx / flat : 0
+    const ux = -sz * dy, uy = sz * dx - sx * dz, uz = sx * dy
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) * Math.PI) / 4, c = Math.cos(a) * radius, s = Math.sin(a) * radius
+      const x = from.x + sx * c + ux * s, y = from.y + uy * s, z = from.z + sz * c + uz * s
+      this.tracer(this.start.set(x + dx * near, y + dy * near, z + dz * near), x + dx * far, y + dy * far, z + dz * far, 0.014, color, 5)
+    }
   }
 
   update(dt: number): void {

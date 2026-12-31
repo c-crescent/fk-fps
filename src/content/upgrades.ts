@@ -65,7 +65,7 @@ export const UTILITY = {
 export interface TreeNode { id: string; title: string; text: string; next?: TreeNode[] }
 export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
   weapon: [
-    { id: 'railgun', title: 'Railgun', text: 'Rifle hits charge a railgun. {alt} fires it from 20% charge; more charge, more damage.', next: [
+    { id: 'railgun', title: 'Railgun', text: 'Rifle hits charge a railgun. {alt} fires it from 20% charge; more charge, more damage and a wider shot.', next: [
       { id: 'railFork', title: 'Fork', text: 'The railgun shot splits towards up to 3 machines behind the one it hits.' },
       { id: 'railPierce', title: 'Pierce', text: 'The railgun shot goes through every machine in its path.' },
       { id: 'railBounce', title: 'Bounce', text: 'The railgun shot bounces once, off machines and walls, towards another machine.' },
@@ -200,7 +200,8 @@ export const DUAL = {
 }
 /** Damage values are multiples of the rifle's damage, so weapon damage upgrades keep counting. */
 export const RIFLE = {
-  railHits: 20, railDamage: 10, railLeast: 0.2, forks: 3, forkReach: 16, forkDamage: 0.6, bounceReach: 30,
+  // `railWidth` is how far from its centre line a fully charged railgun shot still hits, in metres; less charge, less width
+  railHits: 20, railDamage: 10, railLeast: 0.2, railWidth: 0.5, forks: 3, forkReach: 16, forkDamage: 0.6, bounceReach: 30,
   burstDamage: 1.3, burstRate: 0.95, burstGap: 0.045, areaRate: 0.7, areaRadius: 2.2, thirdRadius: 2.4, thirdDamage: 2.5,
   launcherRate: 0.25, launcherCost: 3, launcherDamage: 4.2, launcherRadius: 2.6, launcherSpeed: 40, launcherDrop: 14,
   lockTime: 3, lockCooldown: 4, lockAngle: 22, lockReach: 50, headAngle: 4.5, wallDamage: 0.5,
