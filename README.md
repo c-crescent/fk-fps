@@ -64,6 +64,7 @@ Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Roo
 ## Settings
 - **Dark** or **Light** changes the rooms and the menus. Dark is the default.
 - **High (Windows)** and **Balanced (Mac)** set resolution, shadows and effects together. If the game stutters, lower the resolution first.
+- **Reticle rows** sets how clearly the two curved rows at the crosshair show: right click above, Shift below, and the reload circle between them.
 - Mouse sensitivity uses the same scale as Counter-Strike.
 - **Debug** opens the testing tools: a target range, a live tuning panel (T), frame stats (F), a stress test, and ways to start with any class, upgrade or room. Runs that use "Try" or "Start in" do not count towards unlocks.
 

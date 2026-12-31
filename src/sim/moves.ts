@@ -85,6 +85,13 @@ export class Moves {
     const part = 1 - Math.min(1, p.dashJumpCooldown / (this.wait(t) || 1))
     return (this.stock + part) / this.most
   }
+  /** What is going on right now, for the row at the crosshair: a second press you may still make, something that runs out, or jet fuel. */
+  now(t: Tuning): { kind: 'again' | 'run' | 'fuel'; left: number } | null {
+    if (this.flight > 0) return { kind: 'run', left: this.flight / this.flightTime(t) }
+    if (this.jet && !this.timed) return this.fuel < 1 ? { kind: 'fuel', left: this.fuel } : null
+    if (this.returnFor > 0) return { kind: 'again', left: this.returnFor / MOVES.returnTime }
+    return this.reboundFor > 0 ? { kind: 'again', left: this.reboundFor / ROLL.reboundTime } : null
+  }
   /** Kills can shorten the wait. */
   refund(seconds: number, t: Tuning): void {
     if (this.jet && !this.timed) this.fuel = Math.min(1, this.fuel + seconds / (t.jetRefill || 1))

@@ -12,6 +12,8 @@ export interface Settings {
   /** Rifle sound, see guns.ts. */
   rifleSound: string
   theme: 'dark' | 'light'
+  /** How clearly the rows at the crosshair show: 1 is the design, 0 hides them. */
+  reticle: number
   resolution: number              // fraction of the screen's native resolution
   shadows: 'live' | 'baked'
   effects: 'full' | 'reduced'
@@ -26,7 +28,7 @@ export const PRESETS = {
 } as const satisfies Record<string, Partial<Settings>>
 
 const isMac = /Mac/i.test(navigator.userAgent)
-export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', debug: false, allKits: false, theme: 'dark', ...PRESETS[isMac ? 'balanced' : 'high'] })
+export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', debug: false, allKits: false, theme: 'dark', reticle: 1, ...PRESETS[isMac ? 'balanced' : 'high'] })
 
 const KEY = 'gray-room:v1'
 interface Saved { settings: Settings; tuning: Tuning }
@@ -41,6 +43,7 @@ export function load(): Saved {
     settings.sensitivity = num(s.sensitivity, 0.1, 12, settings.sensitivity)
     settings.volume = num(s.volume, 0, 1, settings.volume)
     settings.resolution = num(s.resolution, 0.4, 1, settings.resolution)
+    settings.reticle = num(s.reticle, 0, 2, settings.reticle)
     if (isKit(s.kit)) settings.kit = s.kit
     if (typeof s.holdAim === 'boolean') settings.holdAim = s.holdAim
     if (typeof s.debug === 'boolean') settings.debug = s.debug
