@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.1 (31 December 2026)
+The first release: a full run from the first wave to a boss, and a second cycle after it. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
+
+### What is in it
+- **Runs:** 3 rooms of 3 waves with an upgrade card after each wave, then the Kestrel. After winning you can carry on into cycle 2: nine harder waves, then the Adder.
+- **Three classes:** Vector (rifle, dash, grenade), Deadeye (revolver, dodge roll, dual wielding) and Reaver (shotgun, Blink, Reap).
+- **Upgrades:** weapon, movement and special trees for each class, 27 variants and 81 branches in all, plus 9 Utility cards and random Stats trade-offs shared by all classes.
+- **Ten machines:** Scrapper, Gunner, Stomper, Ram, Mortar, Squib, Lancer, Magnet and the bosses Kestrel and Adder. The Kestrel comes back as a normal enemy in cycle 2.
+- **Unlocks:** beating the Kestrel once opens Deadeye, twice opens Reaver. Your browser saves this.
+- **Debug menu:** target range, live tuning panel, stress test, and shortcuts to any class, upgrade or room.
+
+### Known limits
+- Many numbers are first guesses, and full runs have not been balanced by playing yet.
+- In simulated fights, Reaver's Double is by far its strongest shotgun upgrade against the Kestrel, and Deadeye's Free Reload clears waves about 20% faster than the other roll upgrades.
+- Reaver's sword cannot reach the Kestrel, so that fight is mostly for the shotgun.
+- The frame rate goals, 144 fps on an RTX 4070 laptop and 60 fps on an M2 MacBook Air, have not been confirmed for this version.
+- The run ends after the Adder. There is no cycle 3 yet.
+- Only classes unlock; every upgrade is available from the start.
+- A run is lost when you close or reload the page.
+- Desktop only, with mouse and keyboard. There is no music and no desktop app yet.

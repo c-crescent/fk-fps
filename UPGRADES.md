@@ -1,6 +1,8 @@
-# Upgrade ideas
+# Upgrades
 
-Notes for stage 3. Built so far: the offers, all Utility upgrades, the Stats cards and the three trees of every class: Vector, Deadeye and Reaver. Reaver's Shotgun and Blink trees are the owner's design; the rest of Reaver is built from a proposal that the owner has not confirmed. Items marked "Reading" are interpretations, not decisions.
+Every upgrade in version 0.1, with its numbers and the reasoning behind it. Everything here is built: the offers, all Utility and Stats cards, and the three trees of every class. Reaver's Shotgun and Blink trees are the owner's design; the rest of Reaver is built from a proposal that the owner has not confirmed.
+
+The numbers are first guesses and will keep changing. The game's own are in `src/content`; if the two differ, the code is right. Items marked "Reading" are interpretations, not decisions.
 
 ## Cooldowns
 The owner's rule for everything here: a cooldown starts counting only when the skill is fully over (DESIGN.md).
@@ -13,10 +15,10 @@ The owner's rule for everything here: a cooldown starts counting only when the s
 - No category goes 3 waves without being offered.
 
 ## Classes
-Each kit is a class with its own upgrade tree. Focus: finish Vector first; the others come later.
+Each kit is a class with its own upgrade trees.
 - **Vector**: starts with the Rifle, Dash and Grenade.
-- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield.
-- **Reaver**: the Shotgun class. Starts with the Shotgun, Blink and Reap.
+- **Deadeye**: starts with the Revolver, Dodge Roll and Dual Wield. Unlocked by the first Kestrel.
+- **Reaver**: the Shotgun class. Starts with the Shotgun, Blink and Reap. Unlocked by the second Kestrel.
 
 ## Weapon upgrades
 Every weapon has 3 variants, all straight upgrades. Each variant branches into 3 more.
@@ -279,13 +281,13 @@ Shared across all classes. These have no levels or branches.
 |---|---|
 | **Double jump** | A second jump in the air |
 | **Melee knockback** | Melee pushes enemies back |
-| **Finisher** | Melee finishes off low-health enemies and heals you more |
+| **Finisher** | Melee destroys machines below 30% health and heals three times as much. They pulse white when ready |
 | **Revive** | On death, return to 1 health and be invulnerable for 3 seconds. Works once per run |
-| **Momentum** | Kills reduce the movement skill's cooldown |
-| **Overhealth** | Using the movement skill grants temporary extra health |
-| **Shield** | A shield that recharges independently of health |
-| **Timed reload** | A well-timed press during a reload makes it faster |
-| **Block** | Melee nullifies or deflects projectiles, on a cooldown |
+| **Momentum** | Kills shorten the movement skill's cooldown, by 0.3 s per threat point |
+| **Overhealth** | The movement skill grants 15 extra health for 4 s |
+| **Shield** | A 25-point shield that recharges after 5 s without being hit |
+| **Timed reload** | Pressing R again inside the marked zone finishes the reload at once. A miss costs nothing |
+| **Block** | Melee sends shots back and stops mortar blasts. Recharges in 4 s after a block |
 
 Notes
 - Reading: each can be owned once, and all of them can be owned together.
@@ -297,7 +299,7 @@ Shared across all classes. Every card is a random trade-off: it raises one stat 
 The two stats are rolled separately, never as set pairs, and never the same stat twice on one card.
 
 Raises are about 50% bigger than lowers, and both stay small so Stats never outshines the other categories.
-The list of stats and the exact amounts are proposals, except weapon damage.
+The list of stats and the exact amounts were proposals, except weapon damage.
 
 | Stat | When raised | When lowered |
 |---|---|---|

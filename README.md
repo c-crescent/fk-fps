@@ -1,9 +1,73 @@
 # fk-fps
 
-A roguelike FPS in the browser. The design and roadmap are in [DESIGN.md](DESIGN.md), the current state and next steps in [HANDOFF.md](HANDOFF.md).
+A roguelike first-person shooter in the browser. You fight through rooms of machines by reading their attacks and answering with movement. Every kill heals you, and after every wave you choose an upgrade.
 
-So far: waves of melee and ranged machines (Scrappers and Gunners), three big ones (Stomper, Ram and Mortar), three rooms, a flying boss (the Kestrel), a second cycle with three more machines (Squib, Lancer, Magnet) and a snake boss (the Adder), three classes (Vector, then Deadeye and Reaver as unlocks), and a debug menu with a target range, a live tuning panel and a frame-rate stress test.
-TypeScript, Three.js, Rapier and Vite. No server and no network calls.
+**[Play it here](https://c-crescent.github.io/fk-fps/)** on a desktop computer with a mouse and keyboard. There is nothing to install.
+For offline play, download `fk-fps-0.1.html` from the [0.1 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.1.0) and open it in your browser.
+
+This is version 0.1, the first release. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is in it and what is known to be unfinished.
+
+![A Scrapper winding up in room 1](docs/fight.png)
+
+## A run
+1. Pick a class. Vector is open from the start.
+2. Clear 3 rooms of 3 waves. After each wave you choose 1 of 3 upgrade cards.
+3. Beat the Kestrel, a flying gunship. That wins the run.
+4. Start over, or press **E** to carry on into cycle 2 with the same build: nine harder waves with new machines, then the Adder, a mechanical snake. Beating it ends the run.
+
+If you die, you start again without your upgrades. Classes you have unlocked stay open; your browser remembers them.
+
+![Three upgrade cards after a wave](docs/cards.png)
+
+## Controls
+| Key | What it does |
+|---|---|
+| W A S D | Move |
+| Mouse | Aim; the left button fires |
+| Space | Jump |
+| Shift | Movement skill: dash, dodge roll or Blink |
+| Q or G | Special: grenade, dual wielding or Reap |
+| E, V or wheel click | Melee |
+| R | Reload |
+| Right mouse | Weapon upgrade, once you have one that uses it |
+| 1 and 2 | Shotgun and sword, once a Reaver has the Sword upgrade |
+| 1, 2, 3 | Choose an upgrade card |
+| Esc | Pause and menu |
+
+## Classes
+| Class | Weapon | Movement (Shift) | Special (Q) | Unlocked by |
+|---|---|---|---|---|
+| **Vector** | Automatic rifle | Dash along the ground | Grenade | Open from the start |
+| **Deadeye** | Revolver: one hard, exact shot per click | Dodge roll | A second revolver for 5 seconds | Beating the Kestrel once |
+| **Reaver** | Shotgun: deadly up close | Blink: a short teleport that passes through machines | Reap: 5 seconds of half damage, healing from the damage you do | Beating the Kestrel twice |
+
+Each class has its own upgrade trees for weapon, movement and special. Each tree has three variants, and each variant has three branches. Utility and Stats cards are shared by all classes. [UPGRADES.md](UPGRADES.md) describes every card.
+
+## Machines
+Every attack has a warning you can see and hear, and every attack can be dodged. Machines can always be hurt, and hits on the weak point do more damage.
+
+| Machine | From wave | What it does | What to do | Weak point |
+|---|---|---|---|---|
+| Scrapper | 1 | Runs at you and lunges | Back away, or strike first | Head |
+| Gunner | 1 | Winds up and fires a fast, straight shot | Keep strafing | Head |
+| Stomper | 3 | Slams down and sends a ring along the floor | Jump over the ring | Core on the front |
+| Ram | 6 | Marks a lane, then charges down it | Step sideways out of the lane | Engine on the back |
+| Mortar | 9 | Shells marked circles over cover | Leave the circles; get close to it | Cannon on top |
+| **Kestrel** | Boss after wave 9, a normal enemy from wave 10 | Gun bursts, cluster bombs and, as a boss, a laser | Keep moving, leave the circles, use the pillars | Gun pods under the wings |
+| Squib | 12 | Runs up to you, stops and explodes | Get out of its circle. Shot early, its blast hurts only the machines around it | Canister on its back |
+| Lancer | 15 | Aims a line where you are heading, locks it, then fires | Stop or turn back once the line locks | Head |
+| Magnet | 18 | Drags you in, then bursts | Run straight away, or get something solid in between | Coils on its sides |
+| **Adder** | Boss after wave 18 | Broadsides, strikes, coils around you and plants shock traps. Splits in two at 30% health | Sidestep strikes, jump over its body to leave the coil, stay away from the traps | Vents along its back |
+
+Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Room 3 also has a pit: falling in costs 25 health.
+
+## Settings
+- **High (Windows)** and **Balanced (Mac)** set resolution, shadows and effects together. If the game stutters, lower the resolution first.
+- Mouse sensitivity uses the same scale as Counter-Strike.
+- **Debug** opens the testing tools: a target range, a live tuning panel (T), frame stats (F), a stress test, and ways to start with any class, upgrade or room. Runs that use "Try" or "Start in" do not count towards unlocks.
+
+## Development
+TypeScript, Three.js, Rapier and Vite. There is no server, and the game makes no network calls.
 
     npm install
     npm run dev            # play while developing
@@ -22,4 +86,13 @@ Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Se
 | `src/ui` | HUD, tuning panel, reports |
 
 To make tuned values permanent, use **Copy values** in the tuning panel and update `src/content/tuning.ts`.
-Models and most sounds are generated in code; the recorded gunshots are CC0, see `src/assets/guns/SOURCES.md`. The Saira Condensed font is under the SIL Open Font License.
+
+| Document | Contents |
+|---|---|
+| [CHANGELOG.md](CHANGELOG.md) | What each version contains |
+| [DESIGN.md](DESIGN.md) | The design: rules, runs, machines, bosses, rooms and stages |
+| [UPGRADES.md](UPGRADES.md) | Every upgrade, its numbers and the open readings |
+| [HANDOFF.md](HANDOFF.md) | For developers: current state, decisions, and how to add to and release the game |
+
+## Credits
+Models and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The Saira Condensed font is under the SIL Open Font License.

@@ -1,29 +1,29 @@
 # Hand-off
 
-Written 30 December 2026, for whoever picks the project up next. Updated the same day, after Deadeye's Dodge Roll tree and the Reaver branch.
+For whoever picks the project up next. Last updated for version 0.1, 31 December 2026.
 
 fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https://c-crescent.github.io/fk-fps/.
-[DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) the upgrade ideas and their settled numbers, [README.md](README.md) the commands and folders. This page only covers where things stand and what those files do not say.
+[DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) every upgrade and its numbers, [CHANGELOG.md](CHANGELOG.md) what each version contains, [README.md](README.md) the player guide, commands and folders. This page only covers where things stand and what those files do not say.
 
 ## Where it stands
-**A full run works**: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2.
+**Version 0.1 is released.** The owner called it fine for now and stays open to changing anything. A full run works: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2.
 
 | Part | State |
 |---|---|
-| Machines | Scrapper, Gunner, Stomper, Ram, Mortar, Kestrel (boss) |
-| Rooms | 3 rooms and the boss arena, with a pit and shock tiles |
+| Machines | Cycle 1: Scrapper, Gunner, Stomper, Ram, Mortar, Kestrel (boss) |
+| Rooms | 3 rooms and an arena for each boss, with a pit and shock tiles |
 | Vector | Complete: rifle, dash, grenade, and all three upgrade trees |
 | Deadeye | Complete: revolver, dodge roll, dual wielding, and all three upgrade trees |
 | Utility and Stats cards | Complete, shared by all classes |
 | Reaver | Built: shotgun, Blink, Reap, and all three upgrade trees. The Shotgun tree (Shield, Sword, Double) and the Blink tree (Burst, Delayed, Extra Charge) are the owner's own design; the owner has not reviewed the rest |
-| Cycle 2 | First playable version, on main: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
+| Cycle 2 | Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has playtested the Adder and had it changed; the rest and the numbers are not reviewed |
 
-With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed. With the Adder changes below: 551 tests. With the Reaver's new Shotgun and Blink trees and the cooldown rule: 563 tests and the three browser checks. With the Sword as a weapon of its own: 565 tests.
+Version 0.1 passes all 567 tests and the three browser checks.
 
-**Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
+**Not yet confirmed by a person:** whether full runs with each class are fair and make you want another, how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-The owner's review of Reaver and of cycle 2. Proposals so far: all of cycle 2, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Still missing: the Adder as a normal enemy, which cycle 3 needs.
+Changes from the owner's playtests of 0.1. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (music, saved runs, desktop package).
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
@@ -42,7 +42,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 - "Heavy" is the default rifle sound. The other eight are still in the menu under Settings.
 - Deadeye's numbers are first guesses, set so that damage over time matches the rifle (147 and 149 per second). All of them are in the tuning panel (T).
 
-- Cycle 2 was built from a design the owner has not approved, so every rule and number in it is a first guess. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the debug menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
+- Cycle 2's rules and numbers are first guesses, apart from the owner's Adder changes below. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the debug menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
 - After the owner's first playtest of the Adder: its halves are two machines with their own health and health bar (`mate` in `src/sim/adder.ts`, `bosses` in `src/sim/fight.ts`), and it splits the moment it falls to 30%, breaking off its attack. It plants shock traps (`src/sim/traps.ts`) that creep towards the player, stun, hurt at any height and pull you out of the air.
 - Helpers keep coming in both boss fights, up to 7 at once, and some of them shoot. The owner asked for this after outrunning the old, melee-only ones. Trap and helper numbers are first guesses; all are in the tuning panel (T).
 - The owner asked for a bigger, longer Adder: 12 segments, about 31 m. Its body stays 1.15 m high on purpose, because an ordinary jump has to clear it to get out of the coil; only the head is higher. The coil's radius fits the body's length, so the ring just closes.
@@ -63,6 +63,11 @@ Open question: should shock tiles react to machines as well? They react only to 
 3. The debug menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
 
 A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), so `damage` means revolver damage while Deadeye is played. Stat upgrades then work for every class without extra code.
+
+## How to release a version
+1. Add the version to the top of `CHANGELOG.md`, set it in `package.json` (`npm version --no-git-tag-version`), and update the download link in `README.md`.
+2. Run both test suites, push to `main`, and wait for the deployment.
+3. Make a GitHub release with a tag such as `v0.1.0` on that commit, with the changelog entry as its notes and `dist/index.html` attached as `fk-fps-0.1.html`. The page works offline.
 
 ## Working on it
 - `npm test`, then `npm run build` and `npm run test:browser`. The browser check tests the built page, so build first. Run the two suites one after the other: together they overload a 4-core machine and time out.

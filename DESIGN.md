@@ -1,5 +1,7 @@
 # Design
 
+This describes the game as of version 0.1, and where it goes next. Rules are settled; numbers are not, and will keep changing with play. The current ones are always in `src/content`.
+
 **You fight through rooms of machines by reading their attacks and answering with movement.**
 The feeling to aim for is flow. The part that must be excellent is the enemies.
 
@@ -19,9 +21,9 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 1. Pick a kit.
 2. Clear 3 rooms of 3 waves, choosing 1 of 3 upgrades after each wave. A room is one arena with its own layout; a wave is one fight, from the first spawn to the last kill.
 3. Beat the boss, which wins the run and completes a cycle.
-4. Stop, or carry on into the next cycle with the same build, until death.
+4. Stop, or carry on into the next cycle with the same build and full health, until death. In 0.1 there are two cycles, and beating the Adder ends the run.
 
-Unlocks open new kits for later runs, never permanent power. You start with Vector; the first Kestrel you destroy unlocks Deadeye, the second Reaver.
+Unlocks open new kits for later runs, never permanent power. Upgrades have no unlocks. You start with Vector; the first Kestrel you destroy unlocks Deadeye, the second Reaver.
 Cycles get harder through more machines, tighter timing and nastier combinations, not extra enemy health.
 
 ### Cycles
@@ -33,7 +35,7 @@ A cycle is 9 waves (3 rooms of 3) and then a boss in its own arena.
 | Cycle | New enemies | Boss | Returning |
 |---|---|---|---|
 | 1 | Stomper, Ram, Mortar | Kestrel | None |
-| 2 | Squib, Lancer, Magnet (first version, not reviewed) | Adder (first version, not reviewed) | Kestrel |
+| 2 | Squib, Lancer, Magnet | Adder | Kestrel, one in every wave |
 | 3 | 3 to design | To design | Kestrel and Adder |
 
 ## Kits
@@ -42,10 +44,10 @@ Balanced by time to kill, magazine and reload, cooldown and duration.
 | Kit | Weapon | Movement | Special |
 |---|---|---|---|
 | Vector | Rifle | Dash along the ground. The Dash Jump and other forms are upgrades | Grenade |
-| Deadeye | Revolver | Dodge Roll | Brief dual wielding |
+| Deadeye | Revolver | Dodge Roll | Dual wielding for 5 s |
 | Reaver | Shotgun | Short Blink | Reap: damage resistance and life steal |
 
-Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack. Ideas are collected in [UPGRADES.md](UPGRADES.md).
+Upgrades improve a slot or swap it for a variant in the same family. A slot holds one variant at a time; improvements stack. All of them are in [UPGRADES.md](UPGRADES.md).
 
 ## Machines
 | Machine | Role | Job | Attack | Weak point |
@@ -55,15 +57,18 @@ Upgrades improve a slot or swap it for a variant in the same family. A slot hold
 | Stomper | Heavy | Makes you jump | Rears up on its hind legs, then slams down and sends a ring along the floor that a normal jump clears | Core on the front |
 | Ram | Heavy | Makes you sidestep | Marks a lane on the floor, locks its heading, then charges straight down it. Crashes into walls | Engine on the back |
 | Mortar | Heavy | Makes you relocate | Lobs three shells over cover onto marked circles, aiming further ahead of you each time. Cannot fire up close, so it backs away | The cannon on top, always aimed at the sky |
+| Squib | Melee | Makes you give ground | Runs up, stops, and explodes after 0.8 s. Destroyed earlier, its blast still hurts the machines around it, but not you | Canister on its back |
+| Lancer | Ranged | Punishes running in a straight line | A line follows where you are heading for 0.6 s, locks for 0.35 s, then a very fast shot goes down it. Stop or turn back | Head |
+| Magnet | Heavy | Makes you run away from it | Hums for 0.8 s, drags you in for 1.5 s, then bursts 6 m around it. Walls stop both, and it only starts when you have a way out | The two coils on its sides |
 
 ### Threat points
-Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6.
+Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6, Squib 2, Lancer 3, Magnet 6, Kestrel 8, Adder 9 (not used yet).
 - Difficulty ramps: steps get bigger as a run goes on, because upgrades add up unevenly. Steep steps come only now and then (every third wave), and every new machine arrives on one.
 - A new machine debuts alone, then comes as a pair in the next wave and stays the focus until another arrives.
 - Big machines take at most 60% of the points, so melee and ranged pressure never thins out.
 - A wave arrives in groups. The next group comes when half of the last one is destroyed, or after 12 seconds, so there is no dead air during a wave. The break belongs between waves only.
-- Rooms in stage 3 use the same points.
-- Each room lets one more machine of each kind attack at once: Scrappers 3, 4, 5 and Gunners 2, 3, 4. Attacks also start closer together by the same factor, or the extra turns would go unused.
+- Cycle 2 is written out wave by wave (`PLAN` in `src/content/machines.ts`), because the formula was made for nine waves. The Squib arrives in wave 12, the Lancer in 15, the Magnet in 18. Its groups come a little sooner: at 60% left, or after 10 seconds.
+- Each room lets one more machine of each kind attack at once: Scrappers 3, 4, 5 and Gunners 2, 3, 4. Cycle 2 adds one more of each. Squibs share the Scrappers' turns, Lancers the Gunners'. Attacks also start closer together by the same factor, or the extra turns would go unused.
 
 ## Bosses
 ### Kestrel (cycle 1)
@@ -78,9 +83,27 @@ A gunship, and the first enemy that flies. Numbers are in the Kestrel group of t
 - Order: guns, guns, bomb. Hiding from its guns for more than 1.2 s brings the bomb.
 - **Supercharged** at 30% health: laser, guns, laser, bomb, with half the rest in between. Only in the boss fight, never as a normal enemy. Guns and lasers take turns.
 - Weak points: the two gun pods under its wings, where the shots come from. At least one is in view from everywhere, in every phase.
-- 9000 health as a boss. Three Scrappers join about every 8 s once the last ones are gone: they are the melee half of the foundation and the player's way to get health back. They fall with the boss.
+- 9000 health as a boss.
+- Helpers keep coming, as in every boss fight: a group of three or four Scrappers and Gunners about every 8 s, up to 7 machines at once. They are the push and pull of the foundation and the player's way to get health back, and they fall with the boss.
 - Arena: 44 x 44 m, flat, six pillars from floor to roof, no hazards.
-- As a normal enemy (from cycle 2, not scheduled yet): 900 health, guns and cluster bomb only, 8 threat points, one at a time.
+- As a normal enemy (one in every wave of cycle 2): 900 health, guns and cluster bomb only, 8 threat points, one at a time.
+
+### Adder (cycle 2)
+A mechanical snake, a head and eleven segments, about 31 m long. Its body is a moving wall, low enough to jump over; its head is too high. Numbers are in the Adder group of the tuning panel.
+
+| Attack | Warning | Answer |
+|---|---|---|
+| **Broadside**: 12 shots in 1.8 s, 8 damage each, from the guns along its sides | Guns spin up for 0.7 s | Keep strafing, or a pillar |
+| **Strike**: 30 damage, up to 16 m straight ahead | The head rears up for 0.9 s and marks its lane; the heading locks for the last 0.3 s | Step sideways out of the lane |
+| **Coil**: 25 damage inside a circle of 5.3 m | It circles you for 2.3 s while the floor fills up | Jump over its body and out of the circle |
+| **Shock traps**: 12 damage, a stun of 0.8 s, and you are pulled to the floor | Planted behind it about every 3 s while it crawls; they arm after 0.8 s | Keep away: they creep towards you for 9 s and catch you at any height |
+
+- Order: broadside, strike, broadside, coil. Hiding from it for more than 1.5 s brings a strike.
+- **Splits** at 30% health into two snakes, each with its own health and health bar. Between their broadsides they strike one after the other, each with its own full warning.
+- Weak points: the vents on top of every second segment.
+- 20000 health. Helpers as with the Kestrel, but Squibs and Lancers come too.
+- Arena: 48 x 48 m, flat, four thick pillars, no hazards.
+- It has no version as a normal enemy yet. Cycle 3 needs one.
 
 ## Rooms
 1. **Platforms** (48 x 56 m): a platform on each side, one by ramp and one by stairs, and a bridge to a high perch. Also the target range.
@@ -92,7 +115,7 @@ Room 1 has none. Numbers are in `HAZARD` in `src/content/rooms.ts`.
 - **Shock tiles** (rooms 2 and 3, five and four of them): only the player sets one off. It fills up, blinks and ticks for 0.8 s, then shocks everything standing on it: 15 damage to the player, 60 to machines. Running across or jumping avoids it. It rests for 2.5 s afterwards.
 - **Pit** (room 3, in the middle lane under the bridges): falling in costs 25 health and puts the player back on the last firm ground. Machines walk around it. Scrappers can lunge into it, and small machines can be knocked into it; those count as kills. Big machines never fall in.
 
-Picking a card after waves 3 and 6 takes you to the next room. Build, health and ammunition come along; anything in the air does not. The first wave there starts after 3.5 seconds, so you can look around. The card after wave 9 leads to the boss arena. Beating the boss wins the run; cycle 2 is not built yet.
+Picking a card after waves 3 and 6 takes you to the next room. Build, health and ammunition come along; anything in the air does not. The first wave there starts after 3.5 seconds, so you can look around. The card after wave 9 leads to the boss arena. Beating the Kestrel wins the run, and E carries on into cycle 2, which goes through the same three rooms again and then to the Adder's arena.
 
 ## Stages
 | Stage | Contents | Move on when |
@@ -102,5 +125,7 @@ Picking a card after waves 3 and 6 takes you to the next room. Build, health and
 | 3. Run loop | Room order, kits, upgrades, death and restart | You want one more run |
 | 4. Content | All 3 rooms finished, all kits, more upgrades, boss | A full run works start to finish |
 | 5. Polish and ship | Art, sound, music, menus, saves, desktop package | Stable on Windows, Mac and Linux |
+
+Version 0.1 (31 December 2026) has everything in stages 1 to 4, and cycle 2 on top. Whether each stage's "move on when" holds is for playing to tell: full runs with every class and the frame rate on both target computers are not confirmed yet. Stage 5 is still open, apart from the menu and saved unlocks.
 
 Frame rate targets: 144 fps on a laptop RTX 4070-class GPU, 60 fps on an M2 MacBook Air.
