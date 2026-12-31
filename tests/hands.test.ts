@@ -154,16 +154,18 @@ describe('hands', () => {
     const blade = () => new THREE.Vector3(0, 0, -1).applyQuaternion(swords.blade(0).quaternion), thumb = () => new THREE.Vector3(0, 1, 0).applyQuaternion(turn)
     /** Whether you look at the back of the hand (1) or into the palm (-1). */
     const back = () => new THREE.Vector3(1, 0, 0).applyQuaternion(turn).dot(grips.hands.right.at.clone().normalize().negate())
-    const wind = () => { for (let t = 0.3; t > 0.09; t -= STEP) { sword(t, 9); go(STEP) } }
-    const cut = () => { for (let t = 0.09; t > 0; t -= STEP) { sword(t, 9); go(STEP) } for (let t = 0.01; t < 0.1; t += STEP) { sword(0, t); go(STEP) } }
+    const wind = () => { for (let t = 0.3; t > 0.14; t -= STEP) { sword(t, 9); go(STEP) } }
+    const cut = () => { for (let t = 0.14; t > 0; t -= STEP) { sword(t, 9); go(STEP) } for (let t = 0.01; t < 0.1; t += STEP) { sword(0, t); go(STEP) } }
     const high = () => { expect(blade().x).toBeGreaterThan(0.3); expect(blade().y).toBeGreaterThan(0.4); expect(thumb().y).toBeGreaterThan(0) }
     const low = () => { expect(blade().x).toBeLessThan(-0.4); expect(blade().y).toBeLessThan(0); expect(thumb().y).toBeLessThan(0) }
-    sword(0, 9); go(1); high()
-    wind(); high(); cut(); low()
+    // Each cut starts further out than where the hand rests, for momentum
+    const out = () => grips.hands.right.at.x, rest = (sword(0, 9), go(1), high(), out())
+    wind(); expect(blade().y).toBeGreaterThan(0.5); expect(blade().z).toBeGreaterThan(0); expect(out()).toBeGreaterThan(rest + 0.1); cut(); low()
     sword(0, 0.5); go(0.5); low(); expect(back()).toBeGreaterThan(0.5)          // waits there, in sight
     expect(Math.abs(grips.hands.right.at.y / grips.hands.right.at.z)).toBeLessThan(0.45)
-    wind(); low(); expect(back()).toBeGreaterThan(0.5); cut(); high()
-    sword(0, 0.5); go(0.5); high()
+    const waits = out()
+    wind(); low(); expect(out()).toBeLessThan(waits - 0.08); expect(back()).toBeGreaterThan(0.5); cut(); high()
+    sword(0, 0.5); go(0.5); high(); expect(out()).toBeCloseTo(rest, 2)
   })
 
   it('an empty left hand is never in view: with one sword, or with the hammer', () => {
