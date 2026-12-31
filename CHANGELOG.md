@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.2 (in progress)
+## 0.2 (31 December 2026)
+A new look, a fourth class, and a clearer view of your skills and shields in a fight. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
+
+### What is new
 - **Dark by default.** The rooms, menus and in-game display are dark; Settings > Look switches between Dark and Light, and the browser remembers it. Machines get a soft outline in the dark so that their limbs stay visible.
 - **A new look, Night yard:** dark blue rooms with warm ceiling lamps, a new typeface, and figures straight on the scene instead of in boxes. Light has the same layout and lettering.
 - The class list says what each class carries and how to unlock it.
@@ -12,6 +15,16 @@
 - **Lock-on recharges faster:** 4 seconds after it ends instead of 7.
 - **Missile Volley replaces the Shoulder Turret** as Lock-on's third upgrade. Hold the right mouse button and sweep over machines to set up to six marks, then let go to send a homing missile to each. Big machines take several. The marks fill the row above the crosshair.
 - Skills show the key they are on. Kills and accuracy moved from the fight to the end screen, which now lists time, kills, melee kills and accuracy.
+
+### Known limits
+- Many numbers are first guesses, and full runs have not been balanced by playing yet. The newest are the Tinker's and Missile Volley's.
+- In simulated fights, Reaver's Double is by far its strongest shotgun upgrade against the Kestrel, and Deadeye's Free Reload clears waves about 20% faster than the other roll upgrades.
+- Reaver's sword cannot reach the Kestrel, so that fight is mostly for the shotgun.
+- The frame rate goals, 144 fps on an RTX 4070 laptop and 60 fps on an M2 MacBook Air, have not been confirmed for this version.
+- The run ends after the Adder. There is no cycle 3 yet.
+- Only classes unlock; every upgrade is available from the start.
+- A run is lost when you close or reload the page.
+- Desktop only, with mouse and keyboard. There is no music and no desktop app yet.
 
 ## 0.1 (31 December 2026)
 The first release: a full run from the first wave to a boss, and a second cycle after it. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
