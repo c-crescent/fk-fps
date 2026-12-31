@@ -238,7 +238,10 @@ try {
       const n = await get(() => __game.world.build.picks); await press(); await wait(() => !__game.world.offer)
       assert.equal(await get(() => __game.world.build.picks), n + 1); assert.equal(await page.isVisible('#cards'), false)
     }
-    await picked(async () => { await shot('9-cards'); await page.keyboard.press('Digit2') })
+    await picked(async () => {
+      for (const card of await page.locator('.card').all()) { assert.ok(await card.locator('.pics svg').count() > 0); assert.ok((await card.locator('.fit p').innerText()).length > 5) }
+      await shot('9-cards'); await page.keyboard.press('Digit2')
+    })
     const wave = await get(() => __game.world.fight.wave); await wait(() => __game.world.fight.aliveCount > 0); assert.equal(await get(() => __game.world.fight.wave), wave + 1)
     await picked(async () => {
       const yaw = await get(() => __game.input.yaw); await page.mouse.move(300, 300); await page.mouse.move(700, 300); await page.waitForSelector('.card.on'); await shot('10-card-chosen')
@@ -246,7 +249,8 @@ try {
     })
   })
   await step('a shield is a blue line above the red health bar', async () => {
-    assert.equal(await page.isVisible('#shield'), false)
+    // One of the random cards picked above may have been the Shield
+    await get(() => { const w = __game.world; w.build.owned.delete('shield'); w.player.shield = 0 }); await page.waitForSelector('#shield', { state: 'hidden' })
     await get(() => { const w = __game.world; w.build.take({ type: 'utility', category: 'utility', id: 'shield', title: '', text: '' }); w.sinceHurt = 0; w.player.shield = 20 })
     await page.waitForSelector('#shield'); assert.match(await page.innerText('#shieldtext'), /^\d+$/)
     assert.ok(await get(() => document.querySelector('#shield').getBoundingClientRect().bottom <= document.querySelector('#life').getBoundingClientRect().top))

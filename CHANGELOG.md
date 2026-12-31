@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3 (not released yet)
+
+### What is new
+- **Every upgrade card has a picture,** in one style for all four classes, Utility and Stats. A trade-off shows what it raises, with what it lowers smaller beside it.
+- **Upgrade cards show how they fit your build:** the level in its tree, which of your upgrades it builds on or what it leads to, what a Utility works with, and what your changes to a stat add up to.
+- What you already have is listed with pictures below the cards.
+
 ## 0.2 (31 December 2026)
 A new look, a fourth class, and a clearer view of your skills and shields in a fight. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
 
