@@ -80,6 +80,10 @@ export class Weapon {
   get ready(): boolean { return !this.busy && this.reloading <= 0 && this.cooldown <= 1e-9 && this.ammo > 0 }
   /** Decides instead of the fire button, when not null. */
   override: boolean | null = null
+  /** Another weapon is in your hands: no shots, and a reload waits until this one is back. */
+  stowed = false
+  /** A melee hit takes the hands off the weapon for a moment. */
+  melee = false
   /** The reload key is meant for the other gun. */
   spared = false
   /** The last shot came from take(): an empty magazine then waits out its gap before it reloads by itself. */
@@ -124,6 +128,8 @@ export class Weapon {
     // Carry the remainder while firing, so the average fire rate is exact at any step rate
     this.cooldown = Math.max(firing ? -dt : 0, this.cooldown - dt)
 
+    if (this.stowed) { this.wasFiring = false; return false }
+
     if (this.reloading > 0) {
       this.reloading -= dt
       const done = this.reloaded
@@ -162,6 +168,9 @@ export class Weapon {
     if (this.reloading > 0 || this.ammo < this.size(t)) events.push('reloaded')
     this.reloading = 0; this.ammo = this.size(t); this.deal(t.magazine)
   }
+
+  /** Loads a few rounds, also in the middle of a reload. */
+  feed(n: number, t: Tuning): void { this.ammo = Math.min(this.size(t), this.ammo + n); if (this.ammo >= this.size(t)) this.reloading = 0 }
 
   private startReload(t: Tuning, events: EventQueue): void {
     this.reloading = this.reloadFull = t.reloadTime * this.haste

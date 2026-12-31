@@ -346,6 +346,7 @@ export class View {
         case 'guard': this.gun.bump(); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 10, 4, 0.04, 0xc9a6ff); this.shake = Math.min(1, this.shake + 0.2); break
         case 'guardBreak': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 40, 6, 0.07, 0x9a5cff); this.shake = 1; break
         case 'shieldBounce': fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 16, 6, 0.05, 0xc9a6ff); break
+        case 'slice': this.shake = Math.min(1, this.shake + 0.1); break
         case 'dashCut': this.zoom = 1; fx.burst(e.x, e.y, e.z, -e.nx, 0.2, -e.nz, 20, 6, 0.06, 0x9a5cff); break
         case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
@@ -438,7 +439,7 @@ export class View {
     r.info.reset(); r.clear(); r.render(this.scene, cam)
     if (showGun && alive) {
       const inv = dt > 0 ? 1 / dt : 0
-      const reload = w.reloading > 0 ? w.reloaded + 0.001 : 0
+      const reload = w.reloading > 0 && !w.stowed ? w.reloaded + 0.001 : 0
       this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, leftHand(world))

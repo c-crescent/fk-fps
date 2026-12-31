@@ -9,7 +9,7 @@ import { Rifle, type Foe, type Hit } from './rifle'
 const RAD = Math.PI / 180
 interface Way { dx: number; dy: number; dz: number }
 
-/** Reaver's shotgun. Every pull sends a fixed pattern of pellets. What the left hand holds, its upgrade tree, is in arms.ts. */
+/** Reaver's shotgun. Every pull sends a fixed pattern of pellets. Its upgrade tree, what else the hands hold, is in arms.ts. */
 export class Shotgun extends Rifle {
   arm: Arm | null = null
   private left = false; private right = false
@@ -81,7 +81,7 @@ export class Shotgun extends Rifle {
       for (let i = 0; i < SHOTGUN.outer; i++) { const a = turn + ((i + 0.5) / SHOTGUN.outer) * Math.PI * 2; send(Math.cos(a) * cone, Math.sin(a) * cone, second) }
     }
     if (!struck.size) { this.f.attacked?.([]); return }
-    stats.hits++; this.arm?.gunHit()
+    stats.hits++
     if ([...struck.values()].some((s) => s.weak)) stats.weakHits++
     for (const [foe, s] of struck) if (foe.alive) this.f.wound(foe, s.amount, s.h.x, s.h.y, s.h.z, s.h.nx, s.h.ny, s.h.nz, s.way.dx, s.way.dy, s.way.dz, s.weak)
     this.f.attacked?.(struck.keys())

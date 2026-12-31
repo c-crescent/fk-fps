@@ -20,7 +20,7 @@ export class Input {
   private readonly held = new Set<string>()
   private fire = false
   private tapped = false   // a click shorter than one frame still fires once
-  private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false; private altHeld = false
+  private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false; private altHeld = false; private slot: 0 | 1 | 2 = 0
 
   constructor(private element: HTMLElement, private settings: Settings) {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
@@ -57,6 +57,8 @@ export class Input {
       if (e.code === 'Space') this.jump = true
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.movement = true
       if (e.code === 'KeyR') this.reload = true
+      if (e.code === 'Digit1' || e.code === 'Numpad1') this.slot = 1
+      if (e.code === 'Digit2' || e.code === 'Numpad2') this.slot = 2
       if (e.code === 'KeyE' || e.code === 'KeyV') this.melee = true
       if (e.code === 'KeyQ' || e.code === 'KeyG') this.special = true
     })
@@ -78,7 +80,7 @@ export class Input {
   }
   unlock(): void { if (this.locked) document.exitPointerLock() }
 
-  private release(): void { this.held.clear(); this.tapped = this.fire = this.altHeld = this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false }
+  private release(): void { this.held.clear(); this.tapped = this.fire = this.altHeld = this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false; this.slot = 0 }
   private axis(plus: string, plus2: string, minus: string, minus2: string): number {
     const h = this.held
     return +(h.has(plus) || h.has(plus2)) - +(h.has(minus) || h.has(minus2))
@@ -89,7 +91,7 @@ export class Input {
     cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
     cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
     cmd.yaw = this.yaw; cmd.pitch = this.pitch
-    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.altHeld = this.altHeld; cmd.holdAim = this.settings.holdAim; cmd.movementHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
-    this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false
+    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.altHeld = this.altHeld; cmd.slot = this.slot; cmd.holdAim = this.settings.holdAim; cmd.movementHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
+    this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false; this.slot = 0
   }
 }

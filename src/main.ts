@@ -284,7 +284,10 @@ async function start(): Promise<void> {
         case 'shieldThrow': sound.play('throw', 0.9); sound.play('block', 0.2, 0, 0.05); break
         case 'shieldBounce': sound.play('block', 0.25 + near * 0.4, pan); break
         case 'shieldCatch': sound.play('reloaded', 0.6, -0.3); break
-        case 'slice': sound.play('melee', 0.8, -0.2, 0.06); break
+        case 'swing': sound.play('throw', 0.25, 0, 0.05); break
+        case 'slice': sound.play('melee', 0.95, 0, 0.06); break
+        case 'draw': sound.play(e.value === 2 ? 'block' : 'reload', 0.3, 0.2, 0.03); break
+        case 'feed': sound.play('reloaded', 0.45, 0.2, 0.05); break
         case 'dashCut': sound.play('dash', 0.8); sound.play('melee', 0.7, 0, 0.03); break
         case 'toss': sound.play('throw', 0.8); break
         case 'slam': sound.play('slam', 0.5 + Math.min(1, e.nx) * 0.4); break

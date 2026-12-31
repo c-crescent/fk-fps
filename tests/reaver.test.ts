@@ -133,18 +133,37 @@ describe('Shotgun tree', () => {
   })
   it('Enhanced: shoots with the shield up', () => { const w = armed(['shield', 'shieldFire']); run(w, 1, BOTH); struck(w, 10); expect(w.player.hp).toBe(100); expect(w.stats.shots).toBe(2) })
 
-  it('Sword: cuts everything close in front, also while shooting', () => {
-    const w = armed(['sword']), a = put(w, 0, 2, 0.8), b = put(w, 1, 2, -0.8), back = put(w, 2, -2), far = put(w, 3, 6); tap(w, { ...HOLD, pitch: 1.2 }); expect([a, b, back, far].map((m) => Math.round(lost(m)))).toEqual([60, 60, 0, 0]); run(w, 2.9, { ...HOLD, pitch: 1.2 }); expect(lost(a)).toBeCloseTo(300); run(w, 0.5, { ...BOTH, pitch: 1.2 }); expect(w.stats.shots).toBe(1)
+  const OUT = { slot: 2 } as const, GUN = { slot: 1 } as const, CUT = { fire: true, pitch: 1.2 }
+  const drawn = (path: string[]) => { const w = armed(path); tap(w, OUT); run(w, 0.3); return w }
+
+  it('Sword: 2 takes it out and 1 brings the shotgun back; neither works at the same time', () => {
+    const w = armed(['sword']), a = put(w, 0, 2); run(w, 0.5, { altHeld: true }); expect(lost(a)).toBe(0); expect(sword(w).out).toBe(false)
+    tap(w, OUT); expect(sword(w).out).toBe(true); run(w, 2, CUT); expect(w.stats.shots).toBe(0); expect(lost(a)).toBeGreaterThan(200)
+    const had = lost(a); tap(w, GUN); run(w, 0.2, CUT); expect(w.stats.shots).toBe(0); run(w, 0.3, CUT); expect(w.stats.shots).toBe(1); expect(lost(a)).toBe(had)
+    const v = make(); tap(v, OUT); run(v, 0.3, { fire: true }); expect(v.stats.shots).toBe(1)
   })
-  it('Guard: half damage from the front while held, and still one slice per click', () => {
-    const w = armed(['sword', 'swordGuard']), a = put(w, 0, 2); run(w, 2, HOLD); expect(lost(a)).toBeCloseTo(60); struck(w, 20); expect(w.player.hp).toBe(90); struck(w, 20, -5); expect(w.player.hp).toBe(70); run(w, 0.1); struck(w, 20); expect(w.player.hp).toBe(50)
+  it('Sword: a slow cut that lands after a wind-up, on everything in a wide arc', () => {
+    const w = drawn(['sword']), a = put(w, 0, 2, 0.8), side = put(w, 1, 0, 3), back = put(w, 2, -2.5), far = put(w, 3, 6), all = () => [a, side, back, far].map((m) => Math.round(lost(m)))
+    tap(w, CUT); run(w, 0.25); expect(all()).toEqual([0, 0, 0, 0]); run(w, 0.15); expect(all()).toEqual([240, 240, 0, 0]); run(w, 3, CUT); expect(lost(a)).toBeCloseTo(240 * 4)
   })
-  it('Tempo: each speeds up the other, up to half, and it wears off', () => {
-    const w = armed(['sword', 'swordTempo']), m = put(w, 0, 2, 0, 'gunners'); run(w, 0.05, { ...aimAt(w, m, 1.2), ...BOTH }); expect(sword(w).quick).toBeCloseTo(0.1); expect(sword(w).rush).toBeCloseTo(0.1); run(w, 8, { ...aimAt(w, m, 1.2), ...BOTH }); expect(sword(w).quick).toBeCloseTo(0.5); expect(sword(w).rush).toBeCloseTo(0.5); expect(w.weapon.fury).toBeCloseTo(1.5); run(w, 3.1); expect(sword(w).quick).toBe(0); run(w, 0.05); expect(w.weapon.fury).toBe(1)
+  it('Sword: a reload waits while the shotgun is away; changing weapons drops a cut', () => {
+    const w = armed(['sword']), a = put(w, 0, 2); w.weapon.ammo = 2; tap(w, { reload: true }); run(w, 0.5); const left = w.weapon.reloading; expect(left).toBeGreaterThan(0.5); tap(w, OUT); run(w, 3); expect(w.weapon.ammo).toBe(2); expect(w.weapon.reloading).toBeCloseTo(left, 1)
+    tap(w, CUT); run(w, 0.1); tap(w, GUN); run(w, 0.24); expect(lost(a)).toBe(0); run(w, 0.8); expect(w.weapon.ammo).toBe(6)
   })
-  it('Dash Cut: through machines small and big, never through walls, then a wait', () => {
-    const w = armed(['sword', 'swordDash']), { z } = w.player, a = put(w, 0, 2.5), b = put(w, 0, 4.5, 0, 'stompers'); run(w, 0.02, BOTH); run(w, 0.25); expect(z - w.player.z).toBeGreaterThan(6.5); expect(lost(a)).toBeCloseTo(105); expect(lost(b)).toBeCloseTo(105); const at = w.player.z; run(w, 0.5); tap(w, BOTH); run(w, 0.3); expect(Math.abs(w.player.z - at)).toBeLessThan(3)
-    const v = armed(['sword', 'swordDash']); v.player.teleport(0, 0.05, 20); run(v, 0.1); run(v, 0.02, { ...BOTH, yaw: Math.PI }); run(v, 0.5); expect(v.player.z).toBeLessThanOrEqual(22 - PLAYER.radius)
+  it('Two Swords: faster and stronger over time, with a shorter reach', () => {
+    const go = (path: string[], ahead: number) => { const w = drawn(path), m = put(w, 0, ahead); run(w, 6, CUT); return lost(m) }
+    expect(go(['sword', 'swordTwo'], 2) / go(['sword'], 2)).toBeGreaterThan(1.4); expect(go(['sword'], 3.5)).toBeGreaterThan(0); expect(go(['sword', 'swordTwo'], 3.5)).toBe(0)
+    const w = drawn(['sword', 'swordTwo']), m = put(w, 0, 2); tap(w, CUT); run(w, 0.13); expect(lost(m)).toBeCloseTo(180)
+  })
+  it('Reloading Cuts: 3 shells for every machine cut, never more than fit', () => {
+    const w = drawn(['sword', 'swordFeed']); put(w, 0, 2); w.weapon.ammo = 1; tap(w, CUT); run(w, 0.5); expect(w.weapon.ammo).toBe(4); put(w, 1, 2, 1); tap(w, { ...CUT }); run(w, 1); tap(w, CUT); run(w, 0.5); expect(w.weapon.ammo).toBe(6)
+    const v = drawn(['sword']); put(v, 0, 2); v.weapon.ammo = 1; run(v, 2, CUT); expect(v.weapon.ammo).toBe(1)
+  })
+  it('Dash Cut: far, through machines small and big, never through walls, then a wait; only with the sword out', () => {
+    const DASH = { altHeld: true }, w = drawn(['sword', 'swordDash']), { z } = w.player, a = put(w, 0, 2.5), b = put(w, 0, 6.5, 0, 'stompers'); run(w, 0.4, DASH); expect(z - w.player.z).toBeGreaterThan(11.5); expect(lost(a)).toBeCloseTo(240); expect(lost(b)).toBeCloseTo(240)
+    const at = w.player.z; run(w, 1); tap(w, DASH); run(w, 0.3); expect(Math.abs(w.player.z - at)).toBeLessThan(3); run(w, 3); tap(w, DASH); run(w, 0.3); expect(Math.abs(w.player.z - at)).toBeGreaterThan(5)
+    const v = drawn(['sword', 'swordDash']); v.player.teleport(0, 0.05, 20); run(v, 0.1); run(v, 0.5, { ...DASH, yaw: Math.PI }); expect(v.player.z).toBeLessThanOrEqual(22 - PLAYER.radius)
+    const g = armed(['sword', 'swordDash']), from = g.player.z; run(g, 0.5, DASH); expect(g.player.z).toBeCloseTo(from, 1)
   })
 
   it('Double: two guns, two magazines, and a longer reload', () => {
@@ -263,7 +282,7 @@ describe('Blink tree', () => {
     const u = spare('sparePull'), big = put(u, 0, 12, 0, 'stompers', 1e6, true); tap(u, { ...B, forward: -1 }); tap(u, { ...aimAt(u, big, 1.4), fire: true }); const was = big.z; run(u, 0.4); expect(big.z - was).toBeGreaterThan(1.5); expect(big.z - was).toBeLessThan(5)
   })
   it('the added effect also works with a sword and by hand', () => {
-    const w = spare('spareStun', { weapon: ['sword'] }), m = put(w, 0, 6.5, 0, 'gunners', 1e6, true); tap(w, B); tap(w, { altHeld: true }); expect(m.stunFor).toBeGreaterThan(0.9)
+    const w = spare('spareStun', { weapon: ['sword'] }), m = put(w, 0, 6.5, 0, 'gunners', 1e6, true); tap(w, { slot: 2 }); run(w, 0.3); tap(w, B); tap(w, { fire: true }); run(w, 0.35); expect(m.stunFor).toBeGreaterThan(0.9)
     const v = spare('spareStun'), n = put(v, 0, 6.3, 0, 'gunners', 1e6, true); tap(v, B); tap(v, { melee: true }); expect(n.stunFor).toBeGreaterThan(0.9)
   })
 })
@@ -290,6 +309,7 @@ describe('Reaver in a run', () => {
       c.forward = kit === 'reaver' ? (best > 6 ? 1 : 0) : 0.5
       if (to) { c.yaw = Math.atan2(p.x - to.x, p.z - to.z) + err; c.pitch = Math.atan2(to.y - eye, best); c.fire = kit === 'vector' || best < 16; c.alt = i % 90 === 0; c.altHeld = i % 120 < 70; c.special = i % 200 === 0; c.movement = i % 260 === 0 && best > 6 } else c.yaw = i * DT
       if (best < 3) c.melee = true
+      if (path?.weapon?.[0] === 'sword') c.slot = best < 4 ? 2 : 1
       w.step(c); w.events.clear(); if (p.y < -5 || Math.abs(p.x) > 60) throw new Error('left the room')
     }
     const r = { s: Math.round(i * DT), hash: w.hash() }; w.dispose(); return r
@@ -300,8 +320,8 @@ describe('Reaver in a run', () => {
   it('says how strong every shotgun path is, and each adds something', () => {
     // One machine 2.5 m away with two others beside it, the way the class is meant to fight
     const dps = (path: string, cmd: (i: number) => Partial<Command>) => { const w = arena({ weapon: path.split(' ').filter(Boolean) }), m = put(w, 0, 2.5, 0, 'gunners'), at = aimAt(w, m, 1.2); run(w, 20, {}, (c, i) => Object.assign(c, at, cmd(i))); const d = lost(m) / 20; w.dispose(); return Math.round(d) }
-    const both = () => ({ fire: true, altHeld: true }), fire = () => ({ fire: true }), plain = dps('', fire)
-    const all = { shieldFire: dps('shield shieldFire', both), shieldThrow: dps('shield shieldThrow', (i) => ({ fire: i % 340 > 12, altHeld: i % 340 < 24 })), sword: dps('sword', both), swordTempo: dps('sword swordTempo', both), double: dps('double', both), doubleLong: dps('double doubleLong', both), doubleToss: dps('double doubleToss', both) }
+    const both = () => ({ fire: true, altHeld: true }), fire = () => ({ fire: true }), cut = () => ({ fire: true, slot: 2 as const }), plain = dps('', fire)
+    const all = { shieldFire: dps('shield shieldFire', both), shieldThrow: dps('shield shieldThrow', (i) => ({ fire: i % 340 > 12, altHeld: i % 340 < 24 })), sword: dps('sword', cut), swordTwo: dps('sword swordTwo', cut), swordFeed: dps('sword swordFeed', (i) => ({ fire: true, slot: i % 720 < 260 ? 2 : 1 })), double: dps('double', both), doubleLong: dps('double doubleLong', both), doubleToss: dps('double doubleToss', both) }
     process.stdout.write(`sustained on one machine: plain ${plain}, ${Object.entries(all).map(([k, v]) => `${k} ${v}`).join(', ')}\n`)
     for (const v of Object.values(all)) { expect(v / plain).toBeGreaterThan(0.95); expect(v / plain).toBeLessThan(2.6) }
   }, 60000)

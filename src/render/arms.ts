@@ -5,11 +5,11 @@ import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
 import type { LeftHand } from './gun'
 
-/** What the Reaver's left hand should show, or null when it is empty. */
+/** What the Reaver holds besides the first shotgun, or null for nothing. */
 export function leftHand(world: World): LeftHand | null {
   const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null
   if (arm instanceof ShieldArm) return { shield: { up: arm.up, here: arm.usable, health: arm.ready }, tossed: false }
-  if (arm instanceof SwordArm) return { sword: { since: arm.since, guarding: arm.guarding, dashing: arm.dashing }, tossed: false }
+  if (arm instanceof SwordArm) return { sword: { out: arm.out, two: arm.two, wound: arm.wound, since: arm.since, dashing: arm.dashing }, tossed: false }
   if (arm instanceof TwinArm) return { twin: { reload: arm.twin.reloading > 0 ? arm.twin.reloaded + 0.001 : 0 }, tossed: arm.nodes.has('doubleToss') }
   return null
 }

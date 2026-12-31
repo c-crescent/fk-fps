@@ -49,13 +49,13 @@ export class Hud {
     if (reap && world.weapon.fury > 1.005) chips.push(`Fire rate +${Math.round((world.weapon.fury - 1) * 100)}%`)
     const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null
     if (arm?.trick) chips.push(arm.wait > 0 ? `${arm.trick} in ${Math.ceil(arm.wait)}` : `${arm.trick} ready`)
-    if (arm instanceof SwordArm && arm.quick) chips.push(`Sword speed +${Math.round(arm.quick * 100)}%`)
     const all = chips.join('|')
     if (all === this.perks) return
     this.perks = all
     $('perks').replaceChildren(...chips.map((c) => { const el = document.createElement('span'); el.textContent = c; return el }))
   }
   private perks = ''
+  private readonly slots = $('slots'); private held = 0
 
   private text(el: HTMLElement, v: string): void { if (this.last.get(el) !== v) { this.last.set(el, v); el.textContent = v } }
 
@@ -183,10 +183,13 @@ export class Hud {
       this.altBox.classList.toggle('waiting', !world.rifle.altUsable)
       this.altBox.classList.toggle('rail', alt === 'Railgun')
     }
+    // The shotgun and the sword, and which one you hold
+    const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null, held = arm instanceof SwordArm ? (arm.out ? 2 : 1) : 0
+    if (held !== this.held) { this.held = held; this.slots.hidden = !held; [...this.slots.children].forEach((el, i) => el.classList.toggle('on', i + 1 === held)); e.ammo.classList.toggle('stowed', held === 2) }
     // Two guns have a bar each, on their own side
     this.box.hud.classList.toggle('twin', !!twin)
     ;[w, twin].forEach((g, i) => {
-      const bar = this.reloads[i]!, done = g && g.reloading > 0 ? Math.max(0.01, Math.round(g.reloaded * 60) / 60) : 0
+      const bar = this.reloads[i]!, done = g && g.reloading > 0 && !g.stowed ? Math.max(0.01, Math.round(g.reloaded * 60) / 60) : 0
       if (done === bar.shown) return
       bar.shown = done; bar.el.style.visibility = done ? 'visible' : 'hidden'
       bar.fill.style.transform = `scaleX(${done})`

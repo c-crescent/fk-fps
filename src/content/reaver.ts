@@ -8,10 +8,10 @@ export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
       { id: 'shieldVault', title: 'Vault', text: 'Left click behind the shield leaps forward. The landing hurts everything around you.' },
       { id: 'shieldFire', title: 'Enhanced', text: 'You can shoot with the shield raised.' },
     ] },
-    { id: 'sword', title: 'Sword', text: 'Right mouse button: slices everything close in front of you with a sword in your left hand.', next: [
-      { id: 'swordGuard', title: 'Guard', text: 'Hold the right mouse button after a slice to take half damage from the front.' },
-      { id: 'swordTempo', title: 'Tempo', text: 'Shotgun hits speed up your sword, and sword hits speed up your shotgun. Up to 50%.' },
-      { id: 'swordDash', title: 'Dash Cut', text: 'Left and right click together: dash forward and cut every machine you pass through.' },
+    { id: 'sword', title: 'Sword', text: 'A sword to switch to with 2; 1 is the shotgun. Slow, heavy cuts in a wide arc around you.', next: [
+      { id: 'swordTwo', title: 'Two Swords', text: 'A sword in each hand. Both cut at once and much faster, but with a shorter reach.' },
+      { id: 'swordDash', title: 'Dash Cut', text: 'Right mouse button with the sword out: dash far forward and cut every machine you pass through.' },
+      { id: 'swordFeed', title: 'Reloading Cuts', text: 'Every machine you cut loads 3 shells into your shotgun.' },
     ] },
     { id: 'double', title: 'Double', text: 'A second shotgun in your left hand. Right mouse button fires it. Each reloads on its own, and takes longer.', next: [
       { id: 'doubleLong', title: 'Long Shot', text: 'Left and right click together: both fire one tight blast that reaches much farther.' },
@@ -70,9 +70,12 @@ export const ARMS = {
   shield: 100, shieldGone: 8, mendAfter: 3, mend: 25,
   throwDamage: 6, throwSpeed: 32, throwReach: 26, bounceReach: 15, throwWait: 1.5,
   vaultSpeed: 14, vaultUp: 8.5, vaultDamage: 9, vaultRadius: 4.5, vaultWait: 4,
-  slice: 4, sliceRate: 1.7, sliceReach: 3, sliceAngle: 55, guard: 0.5, guardAfter: 0.15,
-  tempo: 0.1, tempoMost: 0.5, tempoTime: 3,
-  dash: 7, dashTime: 0.16, dashDamage: 7, dashWait: 3.5,
+  // Sword: seconds to change weapons, degrees to each side that a cut covers, shells per machine cut
+  draw: 0.25, sliceAngle: 100, feed: 3,
+  // `rate` is cuts per shot of the shotgun, so fire rate upgrades count; `windup` the share of a cut's time before it lands
+  one: { damage: 16, rate: 2 / 3, windup: 0.32, reach: 3.6 },
+  two: { damage: 12, rate: 1.5, windup: 0.25, reach: 2.5 },
+  dash: 12, dashTime: 0.26, dashDamage: 16, dashWait: 3.5,
   // Double: how much longer each reload takes, and how long a lone press waits for the other button
   reload: 1.5, chord: 0.05,
   longCone: 1.4, longLoss: 0.4,

@@ -7,7 +7,7 @@ export type EventType =
   | 'scope' | 'gold' | 'leg' | 'crit' | 'execute' | 'element'
   | 'blink' | 'nova' | 'tracer' | 'decoy' | 'vanish' | 'stampede' | 'knock' | 'edge' | 'reap' | 'reapEnd'
   | 'flash' | 'slam'
-  | 'guard' | 'guardBreak' | 'guardUp' | 'shieldThrow' | 'shieldBounce' | 'shieldCatch' | 'slice' | 'dashCut' | 'toss'
+  | 'guard' | 'guardBreak' | 'guardUp' | 'shieldThrow' | 'shieldBounce' | 'shieldCatch' | 'swing' | 'slice' | 'dashCut' | 'draw' | 'feed' | 'toss'
   | 'block' | 'revive' | 'shieldUp' | 'shieldDown'
   | 'spin' | 'dive' | 'bomb' | 'track' | 'beam' | 'surge'
   | 'load' | 'lob' | 'whistle' | 'shellLand'

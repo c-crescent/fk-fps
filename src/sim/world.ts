@@ -178,9 +178,9 @@ export class World {
     if (this.dual) this.dual.step(DT, cmd, tuning); else if (this.reap) this.reap.step(DT, cmd, tuning); else this.special.step(DT, cmd, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
     if (cmd.melee && this.meleeCooldown <= 0) this.melee(cmd)
-    this.rifle.step(DT, cmd, tuning)
     // The strike takes the gun off target for a moment; reloading carries on
-    const striking = this.meleeCooldown > tuning.meleeCooldown - 0.2
+    const striking = weapon.melee = this.meleeCooldown > tuning.meleeCooldown - 0.2
+    this.rifle.step(DT, cmd, tuning)
     const trigger = weapon.trigger(cmd.fire, DT)
     if (weapon.step((weapon.override ?? trigger) && !striking, cmd.reload && !weapon.spared, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
     if (this.offerIn > 0 && this.deadFor < 0) {

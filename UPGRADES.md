@@ -202,16 +202,16 @@ Decided by the owner: the shotgun, a short Blink, a special with damage resistan
 - Reap: 5 s of half damage and 5% of the damage you do as health, at most 8 a second; 12 s cooldown. Overkill does not count, and falls cost the same.
 
 ### Shotgun
-Each variant puts something in the left hand, on right click. Left and right click together is a third move in five of the nine branches.
+Shield and Double put something in the left hand, on right click. Left and right click together is a third move in four of their branches. The Sword is a weapon of its own: 2 takes it out, 1 brings the shotgun back.
 
 | Level 1 | What it does | Level 2: one of |
 |---|---|---|
 | **Shield** | Hold right click: a round shield stops everything from the front, but you cannot shoot. 100 health; broken, it returns after 8 s | **Throw** (left + right): 90 damage, then one bounce that always hits a nearby machine |
 | | | **Vault** (left + right): a leap forward, 135 damage within 4.5 m where you land. Every 4 s |
 | | | **Enhanced**: shoot with the shield up |
-| **Sword** | Right click slices everything within 3 m in front, 60 damage, 1.7 times a second | **Guard**: hold right click for half damage from the front |
-| | | **Tempo**: a shotgun hit makes the sword 10% faster and a sword hit the shotgun, up to 50%, for 3 s |
-| | | **Dash Cut** (left + right): 7 m forward, 105 damage to what you pass through. Every 3.5 s |
+| **Sword** | A weapon to switch to. Hold left click: slow cuts, one a second, that land after a 0.3 s wind-up. 240 damage to everything within 3.6 m, up to 100° to each side | **Two Swords**: both cut at once, 2.25 times a second, 180 damage together, reach 2.5 m |
+| | | **Dash Cut** (right click, sword out): 12 m forward, 240 damage to what you pass through. Every 3.5 s |
+| | | **Reloading Cuts**: every machine cut loads 3 shells into the shotgun |
 | **Double** | A second shotgun on right click with its own 6 shells. Each reloads on its own, in 1.8 s | **Long Shot** (left + right): both at once in a cone of 1.4°, with less lost over distance |
 | | | **Throwaway**: a reload throws the gun instead, 180 damage within 4.5 m |
 | | | **Back Blast** (left + right): both fire behind you and launch you up and forward |
@@ -220,7 +220,8 @@ Readings, not confirmed by the owner
 - Left and right count as together when left is pressed while right is held, or both within 0.15 s. Holding fire and then raising the shield is not a press of both.
 - The front is 70° to each side. The shield does not stop electric floors, traps or falls. The hit that breaks it does not get through. Lowered for 3 s, it mends.
 - Throw leaves you without a shield until it is back. The bounce picks the nearest other machine within 15 m and follows it. With none there, the shield just returns.
-- You can shoot while slicing or guarding. The sword has no weak point bonus. Tempo speeds up the shotgun's reload as well.
+- The Sword is the owner's second design, after a playtest of the first (right click, Guard and Tempo). Slow with a long wind-up, a wide arc and high damage, and two swords faster with a shorter reach, are the owner's words; the numbers and the names Two Swords, Dash Cut and Reloading Cuts are not.
+- Changing weapons takes 0.25 s and drops a cut that has not landed. The shotgun's reload waits while the sword is out. A cut lands where you look at that moment and has no weak point bonus. Weapon damage and fire rate cards and Bloodlust count for the sword.
 - With Long Shot and Back Blast, a lone click waits 0.05 s for the other button.
 - Double: the reload key loads one gun, the emptier one; pressing it again loads the other meanwhile. A gun that runs empty reloads by itself.
 - Throwaway: running empty throws a gun as well as R, each gun by itself.
@@ -265,7 +266,7 @@ Readings, not confirmed by the owner
 Notes
 - The stuns work like Deadeye's Flash Roll: one breaks off an attack that is still being announced, one already under way finishes, bosses are immune, and a machine cannot be stopped again for 3 s.
 - Overfill and the Overhealth card share one bar: the larger amount counts.
-- Against the Kestrel, simulated Reavers under it need 34 s with the plain gun, 31 to 34 s with Shield or Sword, and 15 to 19 s with Double (Vector's plain rifle: 36 s). From 12 m the plain shotgun takes almost twice as long.
+- Against the Kestrel, simulated Reavers under it need 34 s with the plain gun, 31 to 34 s with Shield, and 15 to 19 s with Double (Vector's plain rifle: 36 s). From 12 m the plain shotgun takes almost twice as long.
 - Everything of the Reaver's own that glows (tracer, illusion, Burst, Drain Field's ring, the edge of the screen during Reap) is purple. Red stays for danger.
 - The special's box says "Q: Release" while there is extra health to spend. Bonuses, and the wait for the move on left and right click, show above the health bar.
 - `tests/reaver.test.ts` prints how strong each shotgun path is.

@@ -19,7 +19,7 @@ const at = (f: Foe, x: number, z: number): { x: number; z: number } => ('kind' i
 const wide = (f: Foe): number => ('kind' in f ? f.shape.halfWidth ?? f.shape.radius : 0.4)
 const tall = (f: Foe): number => ('kind' in f ? f.shape.height : 1.8)
 
-/** What the Reaver's left hand holds. */
+/** What the Reaver holds besides the first shotgun. */
 export abstract class Arm {
   nodes: ReadonlySet<string> = new Set()
   /** The way you look. */
@@ -37,8 +37,6 @@ export abstract class Arm {
   /** Returns true when a press of both buttons was used up. */
   abstract step(dt: number, h: Hands, t: Tuning): boolean
   guard(amount: number, _x: number, _z: number): number { return amount }
-  /** A shotgun blast hit something. */
-  gunHit(): void {}
   clear(): void {}
   protected has(id: string): boolean { return this.nodes.has(id) }
   protected inFront(x: number, z: number): boolean {
@@ -165,71 +163,80 @@ export class ShieldArm extends Arm {
   }
 }
 
-/** A sword. Every slice hits all machines close in front. */
+/** A sword, a weapon of its own: 2 takes it out, 1 puts it away. Every cut hits all machines close in front. */
 export class SwordArm extends Arm {
-  private pressed = 0
-  private cooldown = 0; private full = 1
-  /** Seconds since the last slice. */
+  /** In your hands instead of the shotgun. */
+  out = false
+  /** Seconds until the weapon you changed to is ready. */
+  private draw = 0
+  private pressed = 0; private asked = 0
+  private cooldown = 0
+  /** Seconds since the last cut landed. */
   since = 9
-  guarding = false
-  /** Tempo: extra speed of the sword and of the gun, and how long each lasts. */
-  quick = 0; private quickFor = 0
-  rush = 0; private rushFor = 0
+  /** Winding up: seconds until the cut lands, and out of how many. */
+  private lands = 0; private full = 1
+  private want: 0 | 1 | 2 = 0
   /** Dash Cut under way. */
   private dash: { x: number; y: number; z: number; dx: number; dy: number; dz: number; time: number; far: number; done: Set<Foe> } | null = null
 
-  get name(): string { return 'Sword' }
-  override get ready(): number { return 1 - this.cooldown / this.full }
-  override get trick(): string | null { return this.has('swordDash') ? 'Dash Cut' : null }
+  get name(): string | null { return this.out && this.has('swordDash') ? 'Dash Cut' : null }
+  override get ready(): number { return 1 - this.wait / ARMS.dashWait }
+  override get usable(): boolean { return this.wait <= 0 && !this.dash }
   get dashing(): boolean { return !!this.dash }
-  override clear(): void { this.dash = null; this.guarding = false }
-  override gunHit(): void { if (this.has('swordTempo')) { this.quick = Math.min(ARMS.tempoMost, this.quick + ARMS.tempo); this.quickFor = ARMS.tempoTime } }
+  get two(): boolean { return this.has('swordTwo') }
+  /** How far a cut is wound up, 0 to 1. */
+  get wound(): number { return this.lands > 0 ? 1 - this.lands / this.full : 0 }
+  private get blade(): typeof ARMS.one | typeof ARMS.two { return this.two ? ARMS.two : ARMS.one }
+  override clear(): void { this.dash = null; this.pressed = this.asked = this.lands = 0 }
 
   step(dt: number, h: Hands, t: Tuning): boolean {
-    const { weapon: w } = this.f, guard = this.has('swordGuard')
+    const { weapon: w, events, player: p } = this.f
     this.yaw = h.cmd.yaw; this.since += dt
     if (!this.dash) this.wait = Math.max(0, this.wait - dt)
-    this.cooldown = Math.max(0, this.cooldown - dt)
-    if ((this.quickFor -= dt) <= 0) this.quick = 0
-    if ((this.rushFor -= dt) <= 0) this.rush = 0
-    w.fury *= 1 + this.rush; w.haste /= 1 + this.rush
+    this.cooldown = Math.max(0, this.cooldown - dt); this.draw = Math.max(0, this.draw - dt)
     if (this.dash) this.glide(dt, h.cmd, t)
-    const dash = h.both && this.has('swordDash') && this.wait <= 0 && !this.dash
-    if (dash) { this.pressed = 0; this.go() }
-    // Holding the button keeps slicing, unless it guards
-    this.pressed = !dash && !this.dash && h.right && (h.rightFor === 0 || !guard) ? PRESS_BUFFER : Math.max(0, this.pressed - dt)
-    if (dash) this.pressed = 0
-    this.guarding = guard && h.right && this.since > ARMS.guardAfter && this.f.player.stunFor <= 0
-    if (this.pressed > 0 && this.cooldown <= 1e-9 && !this.dash) this.slice(t)
-    if (this.dash) w.override = false
-    return dash
-  }
-  override guard(amount: number, x: number, z: number): number {
-    if (!this.guarding || !this.inFront(x, z)) return amount
-    const p = this.f.player
-    this.f.events.push('guard', p.x - Math.sin(this.yaw) * 0.7, p.y + 1.2, p.z - Math.cos(this.yaw) * 0.7)
-    return amount * (1 - ARMS.guard)
+    if (h.cmd.slot) this.want = h.cmd.slot
+    // A Dash Cut ends first
+    if (this.want && !this.dash) {
+      const out = this.want === 2
+      this.want = 0
+      if (out !== this.out) { this.out = out; this.draw = ARMS.draw; this.pressed = this.asked = this.lands = 0; events.push('draw', p.x, p.y + 1.2, p.z, 0, 0, 0, out ? 2 : 1) }
+    }
+    w.stowed = this.out || this.draw > 0
+    if (!this.out) return false
+    // A press slightly too early still counts, and holding the button keeps cutting
+    this.pressed = h.left ? PRESS_BUFFER : Math.max(0, this.pressed - dt)
+    this.asked = h.rightFor === 0 ? PRESS_BUFFER : Math.max(0, this.asked - dt)
+    if (p.stunFor > 0) this.lands = 0
+    if (this.lands > 0 && (this.lands -= dt) <= 1e-9) { this.lands = 0; this.slice(t) }
+    if (this.draw > 0 || this.dash || w.melee) return false
+    if (this.asked > 0 && this.wait <= 0 && this.has('swordDash')) this.go()
+    else if (this.pressed > 0 && this.cooldown <= 1e-9 && this.lands <= 0) this.swing(t)
+    return false
   }
 
+  private swing(t: Tuning): void {
+    const { player: p, events, weapon } = this.f
+    this.pressed = 0; this.cooldown = 1 / (t.fireRate * this.blade.rate * weapon.fury); this.lands = this.full = this.cooldown * this.blade.windup
+    events.push('swing', p.x, p.y + 1.2, p.z, 0, 0, 0, this.full)
+  }
+  /** The cut lands where you look at that moment. */
   private slice(t: Tuning): void {
-    const { player: p, events, physics } = this.f, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), eye = p.y + PLAYER.eye
-    this.pressed = 0; this.since = 0; this.cooldown = this.full = 1 / (ARMS.sliceRate * (1 + this.quick))
+    const { player: p, events, physics, weapon } = this.f, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), eye = p.y + PLAYER.eye
+    this.since = 0
     events.push('slice', p.x + fx, p.y + 1.2, p.z + fz)
-    let hit = false
     const struck: Foe[] = []
     for (const m of [...this.f.foes]) {
       if (!m.alive) continue
       const a = at(m, p.x, p.z), dx = a.x - p.x, dz = a.z - p.z, flat = Math.hypot(dx, dz) || 1, apart = Math.max(m.y - p.y - PLAYER.height, p.y - m.y - tall(m))
-      if (flat - wide(m) > ARMS.sliceReach || apart > 0.8) continue
+      if (flat - wide(m) > this.blade.reach || apart > 0.8) continue
       if (flat > wide(m) + 0.7 && (dx * fx + dz * fz) / flat < Math.cos(ARMS.sliceAngle * RAD)) continue
       if (!physics.sees(p.x, eye, p.z, a.x, centre(m), a.z)) continue
-      hit = true; struck.push(m); this.strike(m, t.damage * ARMS.slice, dx / flat, dz / flat)
+      struck.push(m); this.strike(m, t.damage * this.blade.damage, dx / flat, dz / flat)
     }
-    if (hit) this.cut()
+    if (struck.length && this.has('swordFeed') && weapon.ammo < weapon.size(t)) { weapon.feed(ARMS.feed * struck.length, t); events.push('feed') }
     this.f.attacked?.(struck)
   }
-  /** The sword hit something. */
-  private cut(): void { if (this.has('swordTempo')) { this.rush = Math.min(ARMS.tempoMost, this.rush + ARMS.tempo); this.rushFor = ARMS.tempoTime } }
 
   // --- Dash Cut ---
 
@@ -239,7 +246,7 @@ export class SwordArm extends Arm {
     // Through machines, but never through walls
     const to = p.moves.reachable(fx, 0, fz, ARMS.dash)
     this.dash = { x: p.x, y: p.y, z: p.z, dx: to.x - p.x, dy: to.y - p.y, dz: to.z - p.z, time: 0, far: Math.hypot(to.x - p.x, to.z - p.z), done: new Set() }
-    this.wait = ARMS.dashWait; this.since = 0
+    this.wait = ARMS.dashWait; this.since = this.asked = this.lands = 0
     events.push('dashCut', p.x, p.y + 1, p.z, fx, 0, fz)
   }
   private glide(dt: number, cmd: Command, t: Tuning): void {

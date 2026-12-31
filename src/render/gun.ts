@@ -4,10 +4,11 @@ import type { Tuning } from '../content/tuning'
 
 /** One gun in one hand, with its own recoil and muzzle flash. */
 interface Hand { group: THREE.Group; flash: THREE.Mesh; kick: number; kickV: number; flashTime: number; dip: number }
-/** What the Reaver's left hand does: a shield, a sword or a second shotgun. */
+/** What the Reaver holds besides the first shotgun: a shield, one or two swords instead of it, or a second shotgun. */
 export interface LeftHand {
   shield?: { up: boolean; here: boolean; health: number }
-  sword?: { since: number; guarding: boolean; dashing: boolean }
+  /** `wound`: how far the cut is wound up, 0 to 1. `since`: seconds since it landed. */
+  sword?: { out: boolean; two: boolean; wound: number; since: number; dashing: boolean }
   /** The second shotgun's reload, like the first one's. */
   twin?: { reload: number }
   /** Reloading throws the gun away: it is not in the hand until the new one comes up. */
@@ -27,7 +28,9 @@ export class GunView {
   private pumped = 9; private wantShotgun = false
   private readonly twin: THREE.Group
   private readonly shield = new THREE.Group(); private readonly shieldFace: THREE.MeshBasicMaterial; private raised = 0; private jolt = 0
-  private readonly sword = new THREE.Group(); private guard = 0
+  /** Right and left sword, each with the streak its cut leaves; and how far they have replaced the shotgun, 0 to 1. */
+  private readonly swords: { blade: THREE.Group; streak: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }[]
+  private drawn = 0; private back = 0; private blow = 0
   /** The Sniper's longer barrel and scope. */
   private readonly long: THREE.Mesh
   /** How far the guns are raised to the eyes, 0 to 1. */
@@ -111,10 +114,18 @@ export class GunView {
     this.shieldFace = new THREE.MeshBasicMaterial({ color: 0x9a5cff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.017, 8, 40), new THREE.MeshLambertMaterial({ color: 0xe8e9e7 })), boss = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 6, 24), new THREE.MeshLambertMaterial({ color: 0x7a3cff }))
     this.shield.add(new THREE.Mesh(new THREE.CircleGeometry(0.295, 40), this.shieldFace), rim, boss); this.shield.visible = false; this.scene.add(this.shield)
-    this.sword.add(new THREE.Mesh(mergeGeometries([
+    const steelBlade = new THREE.Mesh(mergeGeometries([
       part(0.036, 0.036, 0.17, 0, 0, 0.02, 0x2b2f33), part(0.15, 0.03, 0.03, 0, 0, -0.08, 0x9a1f4c), part(0.044, 0.044, 0.03, 0, 0, 0.12, 0x9a1f4c),
       part(0.05, 0.012, 0.62, 0, 0, -0.4, 0xe8e9e7), part(0.012, 0.018, 0.6, 0, 0, -0.39, 0x9a5cff), part(0.028, 0.011, 0.07, 0, 0, -0.74, 0xe8e9e7),
-    ])!, paint)); this.sword.visible = false; this.scene.add(this.sword)
+    ])!, paint)
+    // Fades out towards where the cut began
+    const arc = new THREE.RingGeometry(0.62, 1.05, 32, 1, 0, 2.2).rotateX(-Math.PI / 2), n = arc.getAttribute('position').count
+    arc.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => { const k = (i % 33) / 32; return [0.32, 0.1, 1, k] }).flat(), 4))
+    this.swords = [0, 1].map(() => {
+      const blade = new THREE.Group(), streak = new THREE.Mesh(arc, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))
+      blade.add(steelBlade.clone()); blade.visible = streak.visible = false; this.scene.add(blade, streak)
+      return { blade, streak }
+    })
     const pod = new THREE.Mesh(mergeGeometries([
       part(0.1, 0.09, 0.16, 0, 0, 0, 0xe8e9e7), part(0.03, 0.03, 0.16, -0.022, 0.005, -0.15, 0x202326), part(0.03, 0.03, 0.16, 0.022, 0.005, -0.15, 0x202326),
       part(0.104, 0.02, 0.1, 0, 0.02, 0.01, 0xff4a1c), part(0.03, 0.9, 0.03, 0, -0.49, 0.03, 0x3a3f44)])!, paint)
@@ -139,14 +150,14 @@ export class GunView {
     for (const r of this.revolvers) r.frame.visible = revolver
   }
 
-  /** A hit on the shield or the guarding sword. */
+  /** A hit on the shield. */
   bump(): void { this.jolt = 1 }
-  /** Moves what the left hand holds. Call once per frame for the Reaver, with null when it is empty. */
+  /** Moves everything but the guns. Call once per frame for the Reaver, with null when there is nothing. */
   private leftHand(dt: number, a: LeftHand | null, x: number, y: number): void {
     const ease = (k: number) => 1 - Math.exp(-k * dt)
     this.jolt *= Math.exp(-14 * dt)
-    const s = a?.shield, w = a?.sword
-    this.shield.visible = !!s?.here; this.sword.visible = !!w; this.twin.visible = !!a?.twin
+    const s = a?.shield
+    this.shield.visible = !!s?.here; this.twin.visible = !!a?.twin
     if (s) {
       this.raised += ((s.up ? 1 : 0) - this.raised) * ease(26)
       const r = this.raised
@@ -154,13 +165,24 @@ export class GunView {
       this.shield.rotation.set(-0.3 * (1 - r), 0.9 - 0.75 * r, 0)
       this.shieldFace.opacity = 0.08 + 0.16 * s.health + 0.25 * this.jolt
     }
-    if (w) {
-      this.guard += ((w.guarding ? 1 : 0) - this.guard) * ease(22)
-      // From the left across the screen within 90 ms, then back
-      const t = w.dashing ? 0.07 : w.since, k = t < 0.09 ? t / 0.09 : Math.max(0, 1 - (t - 0.09) / 0.25) ** 2, cut = k * k * (3 - 2 * k), g = this.guard * (1 - cut)
-      this.sword.position.set(-0.27 + 0.3 * cut + 0.1 * g + x, -0.24 + 0.1 * cut - 0.01 * g + y, -0.45 - 0.12 * cut + this.jolt * 0.05)
-      this.sword.rotation.set(0.55 - 0.45 * cut - 0.27 * g, 0.35 - 1.5 * cut - 1.25 * g, 0.3 + 1.1 * cut)
-    }
+    this.blades(dt, a?.sword, x, y)
+  }
+  /** Raised to the outside while winding up, then across the screen within 90 ms. Two swords cross. */
+  private blades(dt: number, w: LeftHand['sword'], x: number, y: number): void {
+    this.back += ((w && w.wound > 0 ? w.wound ** 0.6 : 0) - this.back) * (1 - Math.exp(-(w && w.since < 0.1 ? 60 : 30) * dt))
+    this.swords.forEach(({ blade, streak }, i) => {
+      blade.visible = !!w && this.drawn > 0.02 && (i === 0 || w.two); streak.visible = false
+      if (!w || !blade.visible) return
+      const m = i ? -1 : 1, t = w.dashing ? 0.07 : w.since, back = this.back, blow = i ? 0 : this.blow
+      const k = t < 0.09 ? t / 0.09 : Math.max(0, 1 - (t - 0.09) / 0.3) ** 2, cut = (1 - Math.min(1, w.wound * 6)) * k * k * (3 - 2 * k)
+      blade.position.set(m * (0.27 - 0.42 * cut + 0.02 * back) + x, -0.24 + 0.1 * cut + 0.2 * back + y - (1 - this.drawn) * 0.6, -0.45 - 0.12 * cut + 0.1 * back - blow * 0.2)
+      blade.rotation.set(0.55 - 0.45 * cut + 0.6 * back, m * (-0.2 + 1.6 * cut - 0.3 * back), m * (-0.3 - 1.1 * cut - 0.35 * back))
+      if (w.dashing || w.since > 0.2) return
+      streak.visible = true
+      const far = Math.min(1, w.since / 0.09)
+      streak.position.set(0, -0.16 + (i ? 0.03 : 0), -0.12); streak.scale.set(m, 1, 1)
+      streak.rotation.set(0.1, m * (-0.7 + 1.2 * far), m * (w.two ? 0.22 : 0.1)); streak.material.opacity = 0.75 * (1 - w.since / 0.2)
+    })
   }
 
   turretFire(): void { this.turretKick = 1 }
@@ -196,12 +218,14 @@ export class GunView {
     this.strikeTime += dt; this.pumped += dt
     this.pump.position.z = 0.1 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (this.pumped - 0.12) / 0.26)) * Math.PI))
     const st = this.strikeTime, hit = st < 0.06 ? st / 0.06 : Math.max(0, 1 - (st - 0.06) / 0.26) ** 2
+    this.blow = hit; this.drawn += ((left?.sword?.out ? 1 : 0) - this.drawn) * (1 - Math.exp(-18 * dt))
     this.both += ((this.wantBoth || this.wantTwin ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
     for (const h of [this.right, this.left]) {
       const m = h === this.right ? 1 : -1, g = h.group, blow = m > 0 ? hit : 0
       if (m < 0 && !(g.visible = (this.revolver || this.wantTwin) && this.both > 0.02)) continue
+      if (m > 0) g.visible = this.drawn < 0.95
       const a = this.aim, still = 1 - 0.7 * a
-      g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still + bobX * 0.6 * m * still, -0.185 + 0.055 * a - this.swayY + bobY * 0.6 * still - h.dip * 0.16 + fall - (m < 0 ? (1 - this.both) * 0.4 : 0), -0.47 + h.kick * 0.16)
+      g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still + bobX * 0.6 * m * still, -0.185 + 0.055 * a - this.swayY + bobY * 0.6 * still - h.dip * 0.16 + fall - (m < 0 ? (1 - this.both) * 0.4 : this.drawn * 0.5), -0.47 + h.kick * 0.16)
       // A revolver flips up more than it pushes back
       g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip) * 0.55, m * 0.035 + this.swayX * 1.5, m * Math.min(1, h.dip) * 0.5 - this.swayX * 2)
       g.position.x -= blow * 0.2; g.position.y += blow * 0.07; g.position.z -= blow * 0.2

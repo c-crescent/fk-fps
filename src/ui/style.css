@@ -116,3 +116,4 @@ select { font: inherit; font-weight: 700; color: var(--ink); background: #fff; b
 #boss.two .bars > :first-child b { background: #e9a23b; }
 #hud.boss #roombox, #hud.boss #wavebox, #hud.boss #leftbox { display: none; }
 @media (max-width: 900px) { #boss { top: 84px; } }
+#slots { position: absolute; right: 230px; bottom: 20px; display: grid; gap: 4px; font-weight: 700; } #slots span { background: rgba(243,244,243,.6); color: var(--soft); padding: 3px 12px 3px 6px; } #slots span.on { background: var(--paper); color: var(--ink); } #slots kbd { margin: 0 4px 0 0; } #ammo.stowed { opacity: .55; }

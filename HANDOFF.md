@@ -18,7 +18,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Built: shotgun, Blink, Reap, and all three upgrade trees. The Shotgun tree (Shield, Sword, Double) and the Blink tree (Burst, Delayed, Extra Charge) are the owner's own design; the owner has not reviewed the rest |
 | Cycle 2 | First playable version, on main: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
 
-With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed. With the Adder changes below: 551 tests. With the Reaver's new Shotgun and Blink trees and the cooldown rule: 563 tests and the three browser checks.
+With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed. With the Adder changes below: 551 tests. With the Reaver's new Shotgun and Blink trees and the cooldown rule: 563 tests and the three browser checks. With the Sword as a weapon of its own: 565 tests.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
