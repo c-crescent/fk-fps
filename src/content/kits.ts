@@ -13,6 +13,8 @@ export interface Kit {
   /** One line for the menu. */
   text: string
   names: Record<Tree, string>
+  /** What Shift does without upgrades, for the upgrade cards. */
+  move: string
   /** What the menu calls trying one of its upgrades. */
   tries: Record<'weapon' | 'special', string>
   /** What Q does, in the list of controls. */
@@ -33,13 +35,13 @@ export interface Kit {
 const weapon: StatId[] = ['damage', 'weakPoint', 'fireRate', 'magazine', 'reload']
 export const KITS: Record<KitId, Kit> = {
   vector: {
-    title: 'Vector', brief: 'Rifle, Dash, Grenade', text: 'Automatic rifle that keeps firing while you hold the button. A quick dash, and a grenade for groups.', names: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }, tries: { weapon: 'Try a rifle', special: 'Try a grenade' }, special: 'Grenade',
+    title: 'Vector', brief: 'Rifle, Dash, Grenade', text: 'Automatic rifle that keeps firing while you hold the button. A quick dash, and a grenade for groups.', names: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }, move: 'Dash', tries: { weapon: 'Try a rifle', special: 'Try a grenade' }, special: 'Grenade',
     trees: TREES, numbers: {},
     improvements: { weapon, special: ['specialCooldown', 'blastDamage', 'blastRadius'], movement: ['movementCooldown', 'dashTime'] },
   },
   deadeye: {
     title: 'Deadeye', brief: 'Revolver, Dodge Roll, Dual Wield', text: 'Revolver: one hard, exact shot per click. Dodge roll, and a second revolver for a few seconds.',
-    names: { weapon: 'Revolver', special: 'Dual Wield', movement: 'Movement' }, tries: { weapon: 'Try a revolver', special: 'Try a dual wield' }, special: 'Second revolver: hold to fire both',
+    names: { weapon: 'Revolver', special: 'Dual Wield', movement: 'Movement' }, move: 'Dodge Roll', tries: { weapon: 'Try a revolver', special: 'Try a dual wield' }, special: 'Second revolver: hold to fire both',
     trees: DEADEYE_TREES,
     improvements: { weapon, special: ['specialCooldown', 'dualTime'], movement: ['movementCooldown', 'dashTime'] },
     numbers: {
@@ -50,7 +52,7 @@ export const KITS: Record<KitId, Kit> = {
   },
   reaver: {
     title: 'Reaver', brief: 'Shotgun, Blink, Reap', text: 'Shotgun: ten pellets, deadly up close. Blink through machines, and Reap to heal from the damage you do.',
-    names: { weapon: 'Shotgun', special: 'Reap', movement: 'Blink' }, tries: { weapon: 'Try a shotgun', special: 'Try Reap' }, special: 'Reap: take less damage and heal from what you deal',
+    names: { weapon: 'Shotgun', special: 'Reap', movement: 'Blink' }, move: 'Blink', tries: { weapon: 'Try a shotgun', special: 'Try Reap' }, special: 'Reap: take less damage and heal from what you deal',
     trees: REAVER_TREES,
     improvements: { weapon, special: ['specialCooldown', 'reapTime'], movement: ['movementCooldown', 'blinkDistance'] },
     numbers: {
@@ -60,7 +62,7 @@ export const KITS: Record<KitId, Kit> = {
   },
   tinker: {
     title: 'Tinker', brief: 'Flamethrower, Turret, Drone', text: 'Flamethrower: short reach, hits everything in front of you, and its fuel comes back by itself. A turret and a drone fight beside you.',
-    names: { weapon: 'Flamethrower', special: 'Turret', movement: 'Drone' }, tries: { weapon: 'Try a flamethrower', special: 'Try a turret' }, special: 'Throw your turret; again to take it down',
+    names: { weapon: 'Flamethrower', special: 'Turret', movement: 'Drone' }, move: 'Drone', tries: { weapon: 'Try a flamethrower', special: 'Try a turret' }, special: 'Throw your turret; again to take it down',
     trees: TINKER_TREES,
     improvements: { weapon: ['damage', 'fireRate', 'magazine', 'reload', 'flameReach'], special: ['specialCooldown', 'turretDamage', 'turretHealth'], movement: ['movementCooldown', 'droneDamage', 'droneHealth'] },
     instead: { node: 'groundNone', tree: 'movement', stats: ['specialCooldown', 'turretDamage', 'turretHealth'] },

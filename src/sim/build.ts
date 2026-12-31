@@ -8,6 +8,13 @@ export type Card = { category: Category; title: string } & (
   | { type: 'tree'; category: Tree; id: string; text: string; /** The variant it builds on. */ from?: string }
   | { type: 'stat'; up: StatId; down?: StatId })
 
+/** How a card fits what you already have. `text` alternates between plain words and names to stress. */
+export interface Fit { level?: string; /** Tree nodes it builds on, in order. */ on: string[]; text: string[] }
+/** What the shared utilities act on. The others work with every build. */
+const MELEE: UtilityId[] = ['knockback', 'finisher', 'block'], MOVING: UtilityId[] = ['momentum', 'overhealth']
+/** Names with a last word before the final one, alternating like `Fit.text`: "Fork", ", ", "Pierce", " or ", "Bounce". */
+const names = (list: string[], last: string): string[] => list.flatMap((x, i) => i === 0 ? [x] : [i === list.length - 1 ? ` ${last} ` : ', ', x])
+
 const ALL: Category[] = ['weapon', 'special', 'movement', 'utility', 'stats']
 export const CARDS = 3
 /** A category may be left out this many times in a row; then it has to come. */
@@ -103,11 +110,49 @@ export class Build {
     if (card.down) this.change(card.down, -statOf(card.down).down)
   }
 
+  /** Tree nodes taken so far: the variant, then its branch. */
+  taken(tree: Tree): TreeNode[] { return this.walk(tree).taken }
+
+  /** What a card builds on, changes or leads to, given everything picked so far. */
+  fit(card: Card): Fit {
+    if (card.type === 'tree') {
+      const { taken, next } = this.walk(card.category), after = next.find((x) => x.id === card.id)?.next ?? []
+      const level = `Level ${taken.length + 1} of ${taken.length + (after.length ? 2 : 1)}`
+      if (taken.length) return { level, on: taken.map((x) => x.id), text: ['Builds on your ', ...names(taken.map((x) => x.title), 'and')] }
+      return { level, on: [], text: ['Changes your ', this.skill(card.category), '. Next level: ', ...names(after.map((x) => x.title), 'or')] }
+    }
+    if (card.type === 'utility') {
+      if (MELEE.includes(card.id)) {
+        const also = [...MELEE.filter((id) => this.has(id)).map((id) => UTILITIES[id].title as string), ...(this.sum('melee') > 0.001 ? [statText('melee', this.sum('melee'), this.kit)] : [])]
+        return { on: [], text: ['Improves your ', 'Melee', ...(also.length ? [', with ', ...names(also, 'and')] : [])] }
+      }
+      if (MOVING.includes(card.id)) {
+        const taken = this.taken('movement')
+        return { on: taken.map((x) => x.id), text: ['Works with your movement skill: ', ...(taken.length ? names(taken.map((x) => x.title), 'and') : [this.skill('movement')])] }
+      }
+      return card.id === 'timedReload' ? { on: [], text: ['Works with your ', this.skill('weapon')] } : { on: [], text: ['Works with every build'] }
+    }
+    // Stats: what they add up to, where an earlier card already changed them
+    const changes: [StatId, number][] = [[card.up, statOf(card.up).up]]
+    if (card.down) changes.push([card.down, -statOf(card.down).down])
+    const totals = changes.filter(([id]) => Math.abs(this.sum(id)) > 0.001).map(([id, by]) => {
+      const sum = this.sum(id) + by
+      return Math.abs(sum) > 0.001 ? statText(id, sum, this.kit) : `normal ${this.kit.words?.[id] ?? statOf(id).label}`
+    })
+    const total = totals.length ? ['In total ', ...names(totals, 'and')] : [`Your first change to ${changes.length > 1 ? 'these stats' : 'this stat'}`]
+    const on = card.category === 'stats' ? [] : this.taken(card.category as Tree).map((x) => x.id)
+    return { level: card.category === 'stats' ? undefined : 'Tree complete', on, text: total }
+  }
+  /** The skill a tree changes, by its name without upgrades. */
+  private skill(tree: Tree): string { return tree === 'movement' ? this.kit.move : this.kit.names[tree] }
+
   /** What the run has collected so far, for display. */
   summary(): string[] {
     return [...(Object.keys(this.kit.trees) as Tree[]).flatMap((t) => this.walk(t).taken.map((n) => n.title)), ...[...this.owned].map((id) => UTILITIES[id].title),
-      ...[...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v, this.kit))]
+      ...this.changes()]
   }
+  /** Every changed stat with its total. */
+  changes(): string[] { return [...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v, this.kit)) }
 
   private change(id: StatId, by: number): void { this.sums.set(id, this.sum(id) + by) }
   private canRaise(id: StatId): boolean { const s = statOf(id); return s.how !== 'shorter' || this.sum(id) + s.up <= SHORTEST + 1e-9 }
