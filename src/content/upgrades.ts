@@ -196,7 +196,7 @@ export const RIFLE = {
   railHits: 20, railDamage: 10, railLeast: 0.2, forks: 3, forkReach: 16, forkDamage: 0.6, bounceReach: 30,
   burstDamage: 1.3, burstRate: 0.95, burstGap: 0.045, areaRate: 0.7, areaRadius: 2.2, thirdRadius: 2.4, thirdDamage: 2.5,
   launcherRate: 0.25, launcherCost: 3, launcherDamage: 4.2, launcherRadius: 2.6, launcherSpeed: 40, launcherDrop: 14,
-  lockTime: 3, lockCooldown: 7, lockAngle: 22, lockReach: 50, headAngle: 4.5, wallDamage: 0.5,
+  lockTime: 3, lockCooldown: 4, lockAngle: 22, lockReach: 50, headAngle: 4.5, wallDamage: 0.5,
   turretTime: 6, turretCooldown: 8, turretRate: 8, turretDamage: 0.6, turretReach: 35,
 }
 export const MOVES = {

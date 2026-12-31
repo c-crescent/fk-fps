@@ -248,7 +248,7 @@ describe('rifle tree', () => {
   it('Lock-on: hits while aiming well beside the target, for 3 seconds, then recharges', () => {
     const w = armed(['lockOn']), m = dummy(w, 0, 0, 10); run(w, 0.3, { fire: true, yaw: 0.25 }); expect(lost(m)).toBe(0)
     run(w, 0.05, { alt: true, yaw: 0.25 }); const h = w.stats.hits, s = w.stats.shots; run(w, 1.5, { fire: true, yaw: 0.25 }); expect(w.stats.hits - h).toBe(w.stats.shots - s); expect(lost(m)).toBeGreaterThan(200); expect(w.stats.weakHits).toBe(0)
-    run(w, 1.6, { yaw: 0.25 }); expect(w.rifle.active).toBe(0); expect(w.rifle.marks.length).toBe(0); run(w, 1, { alt: true }); expect(w.rifle.active).toBe(0); run(w, 6.1); run(w, 0.1, { alt: true }); expect(w.rifle.active).toBeGreaterThan(0)
+    run(w, 1.6, { yaw: 0.25 }); expect(w.rifle.active).toBe(0); expect(w.rifle.marks.length).toBe(0); run(w, 1, { alt: true }); expect(w.rifle.active).toBe(0); run(w, 3.1); run(w, 0.1, { alt: true }); expect(w.rifle.active).toBeGreaterThan(0)
   })
   it('Lock-on: leaves machines outside its cone or behind walls alone', () => {
     const w = armed(['lockOn']); dummy(w, 0, 12, 22); run(w, 0.1, { alt: true }); expect(w.rifle.marks.length).toBe(0)
