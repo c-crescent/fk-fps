@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULT_TUNING } from '../src/content/tuning'
 import { GRENADE, MOVES, RIFLE, STATS, TRADED, TREES, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
+import { ROOMS } from '../src/content/rooms'
 import { Build, statText } from '../src/sim/build'
 import { newCommand, type Command } from '../src/sim/command'
 import { DT, initPhysics, STEP_HZ } from '../src/sim/physics'
@@ -203,6 +204,39 @@ describe('rifle tree', () => {
       expect(w.rifle.altUsable).toBe(dealt > 0); run(w, 0.1, { alt: true, pitch: LOW }); expect(lost(m)).toBeCloseTo(dealt); expect(w.rifle.charge).toBe(dealt ? 0 : charge)
     }
     const w = armed(['railgun'], still); dummy(w, 0, 0, 14); run(w, 5, { fire: true, pitch: LOW }, () => w.rifle.altUsable); expect(w.stats.hits).toBe(4)
+  })
+  describe('Railgun width', () => {
+    const shoot = (charge: number, place: (w: World) => void, cmd: Partial<Command> = {}, path = ['railgun']) => { const w = armed(path, still); place(w); run(w, 0.1); w.rifle.charge = charge; run(w, 0.1, { alt: true, pitch: LOW, ...cmd }) }
+    /** How far beside a Gunner's surface a shot still hits it. */
+    const reach = (charge: number) => {
+      let most = -1
+      for (let gap = 0.02; gap < 0.8; gap += 0.02) { let m!: ReturnType<typeof dummy>; shoot(charge, (w) => { m = dummy(w, 0, m0 + gap, 14) }); if (lost(m) > 0) most = gap }
+      return most
+    }
+    const m0 = 0.42
+    it('grows with the charge, up to half a metre', () => {
+      const [least, half, full] = [0.2, 0.5, 1].map(reach) as [number, number, number]
+      expect(least).toBeGreaterThan(0.05); expect(least).toBeLessThan(0.13); expect(half).toBeGreaterThan(0.2); expect(half).toBeLessThan(0.28); expect(full).toBeGreaterThan(0.44); expect(full).toBeLessThan(0.53)
+    })
+    it('takes what the crosshair is on before anything beside it, and a body shot stays one', () => {
+      let near!: ReturnType<typeof dummy>, far!: ReturnType<typeof dummy>
+      shoot(1, (w) => { near = dummy(w, 0, 0.7, 16); far = dummy(w, 1, 0, 12) }); expect(lost(near)).toBe(0); expect(lost(far)).toBeCloseTo(200)
+    })
+    it('a near miss beside the weak point hits it', () => {
+      let m!: ReturnType<typeof dummy>; shoot(1, (w) => { m = dummy(w, 0, 0, 14) }, { pitch: Math.atan2(2.42 + 0.3 + 0.2 - 1.62, 10) }); expect(lost(m)).toBeCloseTo(200 * DEFAULT_TUNING.weakPointMultiplier)
+    })
+    it('does not reach behind you or through walls', () => {
+      let m!: ReturnType<typeof dummy>; shoot(1, (w) => { m = dummy(w, 0, 0, 24.9) }); expect(lost(m)).toBe(0)
+      // A thin wall along the shot, between its line and the machine; without it the same shot hits
+      for (const wall of [true, false]) {
+        shoot(1, (w) => { m = dummy(w, 0, 0.75, 14); if (wall) w.physics.enter({ ...ROOMS[0]!, boxes: [...ROOMS[0]!.boxes, { at: [0.2, 2, 14], size: [0.1, 4, 6] } as never] }) })
+        expect(lost(m) > 0).toBe(!wall)
+      }
+    })
+    it('Pierce also takes every machine beside its line, once each', () => {
+      const all: ReturnType<typeof dummy>[] = []; shoot(1, (w) => { all.push(dummy(w, 0, 0.7, 18), dummy(w, 1, -0.7, 15), dummy(w, 2, 0, 12)) }, {}, ['railgun', 'railPierce'])
+      for (const m of all) expect([200, 200 * DEFAULT_TUNING.weakPointMultiplier].some((d) => Math.abs(lost(m) - d) < 0.01)).toBe(true)
+    })
   })
   it('Fork: also hits up to three machines behind the first, never those in front of it', () => {
     let all: ReturnType<typeof dummy>[] = []

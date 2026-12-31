@@ -303,6 +303,9 @@ export class View {
           if (e.weak) { this.beamFrom.set(0.17, -0.13, -0.75).applyMatrix4(this.camera.matrixWorld); this.gun.fire(tuning, 3.5 * k); this.blast.position.copy(this.beamFrom); this.blast.intensity = 90 * k; this.shake = Math.min(1, this.shake + 0.55 * k) }
           else this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value)
           fx.tracer(this.beamFrom, e.x, e.y, e.z, (e.weak ? 0.05 : 0.09) * k, 0x3aa8ff, 3.2); fx.tracer(this.beamFrom, e.x, e.y, e.z, (e.weak ? 0.018 : 0.035) * k, 0xffffff, 4.5)
+          // Thin streaks around the shot, as far out as it really hits
+          if (e.weak) this.beamFrom.copy(this.camera.position)
+          fx.sheath(this.beamFrom, e.nx, e.ny, e.nz, e.weak ? Math.min(2.5, e.value / 2) : 0, e.value, world.rifle.railRadius, 0x3aa8ff)
           fx.burst(e.x, e.y, e.z, -e.nx, -e.ny, -e.nz, 22, 8, 0.06, 0x3aa8ff)
           break
         }

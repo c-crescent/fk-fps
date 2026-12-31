@@ -35,6 +35,8 @@ export interface Round { on: boolean; x: number; y: number; z: number; px: numbe
 
 const centre = (f: Foe): number => ('kind' in f ? f.centerY : f.y + 0.9)
 const RANGE = 120
+/** The railgun's width is searched from the middle outwards in this many steps. */
+const RAIL_RINGS = 5
 
 /** Vector's rifle and everything its upgrade tree can turn it into. Deadeye's revolver builds on it. */
 export class Rifle {
@@ -79,7 +81,7 @@ export class Rifle {
     if (this.volleys) return this.salvo.out ? 0 : 1 - this.cooldown / RIFLE.volleyCooldown
     return this.active > 0 ? this.active / RIFLE.lockTime : 1 - this.cooldown / RIFLE.lockCooldown
   }
-  /** The railgun fires from a part charge, for the same part of its damage. */
+  /** The railgun fires from a part charge, for the same part of its damage and width. */
   get canRail(): boolean { return this.charge >= RIFLE.railLeast }
   /** False while the right mouse button would do nothing. */
   get altUsable(): boolean { return this.nodes.has('railgun') ? this.canRail : this.active > 0 || (this.cooldown <= 0 && !this.salvo.out) }
@@ -169,6 +171,29 @@ export class Rifle {
 
   // --- Railgun ---
 
+  /** How far from its centre line the last railgun shot hits, in metres. */
+  get railRadius(): number { return RIFLE.railWidth * this.power }
+  /**
+   * One leg of the railgun's shot. What the centre line hits counts first, so the width never spoils a good aim. Otherwise it
+   * takes the machine closest to that line within the shot's width. Walls stop the centre line and shelter what is behind them.
+   */
+  private wide(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, skip?: ReadonlySet<Foe>): Hit {
+    const { physics } = this.f, line = this.trace(ox, oy, oz, dx, dy, dz, skip)
+    if (line.foe) return line
+    const keep = (c: number) => { const s = this.f.struckBy(c); return !!s && !skip?.has(s.target) }
+    for (let i = 1; i <= RAIL_RINGS; i++) {
+      // Starts a radius ahead, so that it never reaches behind the shooter
+      const r = (this.railRadius * i) / RAIL_RINGS, far = line.d - r
+      if (far <= 0) break
+      const hit = physics.castBall(ox + dx * r, oy + dy * r, oz + dz * r, dx, dy, dz, r, far, keep)
+      if (!hit) continue
+      const { witness1: at, normal1: n } = hit, s = this.f.struckBy(hit.collider.handle)!, along = r + hit.time_of_impact
+      if (!physics.sees(ox + dx * along, oy + dy * along, oz + dz * along, at.x, at.y, at.z)) continue
+      return { x: at.x, y: at.y, z: at.z, nx: n.x, ny: n.y, nz: n.z, d: Math.hypot(at.x - ox, at.y - oy, at.z - oz), foe: s.target, weak: s.weak, solid: true }
+    }
+    return line
+  }
+
   private rail(cmd: Command, t: Tuning): void {
     const { player: p } = this.f, cp = Math.cos(cmd.pitch), n = this.nodes
     const dx = -Math.sin(cmd.yaw) * cp, dy = Math.sin(cmd.pitch), dz = -Math.cos(cmd.yaw) * cp
@@ -178,13 +203,13 @@ export class Rifle {
     if (n.has('railPierce')) {
       const done = new Set<Foe>()
       for (;;) {
-        const h = this.trace(ox, oy, oz, dx, dy, dz, done)
+        const h = this.wide(ox, oy, oz, dx, dy, dz, done)
         if (h.foe) { done.add(h.foe); hurt(h, dx, dy, dz); continue }
         this.beam(h, dx, dy, dz, true)
         return
       }
     }
-    const h = this.trace(ox, oy, oz, dx, dy, dz)
+    const h = this.wide(ox, oy, oz, dx, dy, dz)
     this.beam(h, dx, dy, dz, true)
     if (h.foe) hurt(h, dx, dy, dz)
     if (n.has('railFork') && h.foe) {
@@ -208,8 +233,9 @@ export class Rifle {
   }
   /** A second leg of the beam, starting where the first one hit. */
   private leap(from: Hit, c: { dx: number; dy: number; dz: number }, skip: Foe | null, land: (h: Hit) => void): void {
-    const o = 0.05, g = this.trace(from.x + from.nx * o, from.y + from.ny * o, from.z + from.nz * o, c.dx, c.dy, c.dz, new Set(skip ? [skip] : []))
-    this.beam(g, c.dx, c.dy, c.dz, false)
+    const o = 0.05, x = from.x + from.nx * o, y = from.y + from.ny * o, z = from.z + from.nz * o, g = this.wide(x, y, z, c.dx, c.dy, c.dz, new Set(skip ? [skip] : []))
+    // Drawn to where it hit, which can be beside its centre line
+    const l = g.d || 1; this.beam(g, (g.x - x) / l, (g.y - y) / l, (g.z - z) / l, false)
     if (g.foe) land(g)
   }
   /** Machines in sight of a point, closest first, with the direction to each. */

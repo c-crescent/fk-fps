@@ -33,7 +33,7 @@ A Weapon card shows one variant. If you do not take it, the next Weapon card is 
 ### Rifle
 | Level 1 | What it does | Level 2: one of |
 |---|---|---|
-| **Railgun** | Rifle hits charge a railgun, fired with right click from 20% charge. Damage follows the charge | **Fork**: the shot forks to enemies behind the target |
+| **Railgun** | Rifle hits charge a railgun, fired with right click from 20% charge. Damage and width follow the charge | **Fork**: the shot forks to enemies behind the target |
 | | | **Pierce**: the shot goes through enemies |
 | | | **Bounce**: the shot bounces once, even off surfaces |
 | **Burst** | Higher damage per second, uses less ammo | **Area damage**: slower, and cannot hit weak points |
@@ -47,6 +47,7 @@ Notes
 - Through walls is possible: the game already knows where walls are along a shot. Locked enemies need an outline visible through walls.
 - Right click belongs to the weapon; the dash is on Shift only.
 - Numbers are in `RIFLE` in `src/content/upgrades.ts`. Damage is a multiple of the rifle's damage, so weapon damage upgrades keep counting.
+- The Railgun's shot gets wider with its charge: at full charge it hits machines up to 0.5 m from its centre line (`railWidth`), at 20% up to 0.1 m. A first guess. Readings: what the crosshair is exactly on counts first; otherwise it takes the machine closest to the line, at the part it touches, so a near miss beside a weak point hits it. Walls still protect what is behind them. Fork and Bounce shots are as wide.
 - Reading: Fork splits towards several enemies behind the first; Pierce carries on in a straight line.
 - Missile Volley replaced the Shoulder Turret, because automated helpers belong to the Tinker (DESIGN.md). Its numbers and these readings are first guesses:
   - A missile does 4 times the rifle's damage (80), which destroys a Scrapper, Gunner or Squib. It has no blast, does not hit weak points and loses nothing over distance.

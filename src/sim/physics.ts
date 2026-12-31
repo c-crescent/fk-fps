@@ -93,6 +93,11 @@ export class Physics {
     return this.world.castRayAndGetNormal(this.ray, max, true, undefined, GROUP.notPlayer, undefined, undefined, keep && ((c) => keep(c.handle)))
   }
 
+  /** Moves a ball along a line and returns the first collider it touches that passes the test. The contact is in world space. */
+  castBall(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, radius: number, max: number, keep: (collider: number) => boolean): RAPIER.ColliderShapeCastHit | null {
+    return this.world.castShape({ x: ox, y: oy, z: oz }, { x: 0, y: 0, z: 0, w: 1 }, { x: dx, y: dy, z: dz }, new RAPIER.Ball(radius), 0, max, true, undefined, GROUP.notPlayer, undefined, undefined, (c) => keep(c.handle))
+  }
+
   /** Ray that ignores the player. */
   castPast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): RAPIER.RayColliderIntersection | null {
     const { origin: o, dir: d } = this.ray
