@@ -14,6 +14,8 @@ The owner's rule for everything here: a cooldown starts counting only when the s
 - After each wave, 3 of the 5 categories are offered: Weapon, Special, Movement Skill, Utility, Stats.
 - No category goes 3 waves without being offered.
 
+- Each card shows a picture and, at the bottom, how it fits the run so far. Level 1 names the skill it changes and the three upgrades of level 2; level 2 names the variant it builds on; Utility cards name what they work with; Stats cards show the new total of a stat that was changed before.
+
 ## Classes
 Each kit is a class with its own upgrade trees.
 - **Vector**: starts with the Rifle, Dash and Grenade.

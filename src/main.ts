@@ -168,6 +168,7 @@ async function start(): Promise<void> {
       showSaved(); $('play').textContent = !fresh && !over() ? 'Continue' : $('saved').hidden ? 'Fight' : 'New run'; showRestart()
       $('play').classList.toggle('big', !!$('saved').hidden || (!fresh && !over()))
       showOwned(fresh ? null : world, inWords)
+      document.body.classList.toggle('paused', !fresh)
       $('range').textContent = !fresh && !world.fight ? 'Start a fight' : 'Target range'
     }
   }

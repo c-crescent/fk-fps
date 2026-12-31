@@ -1,11 +1,15 @@
 # Changelog
 
-## 0.3 (in progress)
+## 0.3 (not released yet)
+
 ### What is new
 - **The pause screen shows your build:** every upgrade you have and what it does, by weapon, special, movement, utility and stats. On a narrow window it is one line on the left.
 - **Field of view** has a slider in Settings, from 70° to 125°.
 - **You can change every key and mouse button** in Settings > Keys. A key that is already in use swaps places. Upgrade texts, the key signs in a fight and the Controls list name the keys you chose.
 - **Runs are saved.** Close or reload the page and "Continue saved run" in the menu brings your run back: at the start of the wave you were in, or at the cards you had not picked yet. Health you lost in that wave stays lost, the cards stay the same, and death still ends the run.
+- **Every upgrade card has a picture,** in one style for all four classes, Utility and Stats. A trade-off shows what it raises, with what it lowers smaller beside it.
+- **Upgrade cards show how they fit your build:** the level in its tree, which of your upgrades it builds on or what it leads to, what a Utility works with, and what your changes to a stat add up to.
+- What you already have is listed with pictures below the cards.
 
 ## 0.2 (31 December 2026)
 A new look, a fourth class, and a clearer view of your skills and shields in a fight. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.

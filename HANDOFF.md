@@ -30,6 +30,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 
 ## Latest decisions
 - **Saved runs** (0.3; the choices are not confirmed by the owner). `World.checkpoint` (`src/sim/run.ts`) is the run after the last cleared wave, as plain data. `main.ts` stores it whenever it changes, on pause and when the page closes. Never the middle of a fight: you come back to the start of the wave, with the lower of your health then and now, so that closing the page never undoes a bad wave. Build and card dice are saved, so the same cards come. Death or beating the Adder deletes it. A new run replaces it only once its first wave is cleared. Runs with "Try" or "Start in" are not saved. Anything new that lasts from wave to wave has to go into `RunState` and `readRun`, or it is lost on coming back; `tests/saves.test.ts` compares a run that is reopened all the time with one that is not. Renaming or removing an upgrade makes saves that own it unreadable, and they are dropped.
+- The owner picked "Solid" out of three picture styles for the upgrade cards. All pictures are in `src/ui/pictures.ts`, built from shared parts (`bot`, `you`, `turret`, `boom`, ...) with colour classes that follow Dark and Light. `Build.fit` in `src/sim/build.ts` decides what a card says about your build. `tests/cards.test.ts` fails when an upgrade has no picture.
 - **The Tinker** (`src/content/tinker.ts`) has its own files in `src/sim`: `flamethrower.ts` (with the hammer), `turrets.ts`, `drones.ts` and `summons.ts`, what machines can hit besides you. `fire.ts` holds burning, shared with Deadeye. `src/render/tinkers.ts` draws all of it. The fuel is the weapon's magazine with `tank` on.
 - `m.quarry` is the turret or drone a machine goes for, chosen in `divert` in `src/sim/fight.ts`. A new machine attack has to hurt summons too: use `ctx.summons` as the others do. `tests/tinker.test.ts` checks this for each kind.
 - Missile Volley (`src/sim/volley.ts`) replaced the Shoulder Turret. Automated helpers belong to the Tinker. The volley's numbers are first guesses (UPGRADES.md).
@@ -68,7 +69,8 @@ Open question: should shock tiles react to machines as well? They react only to 
 ## How to add an upgrade tree
 1. Put the cards in the class's trees in `src/content/upgrades.ts` (`TREES` for Vector, `DEADEYE_TREES` for Deadeye). The offers in `src/sim/build.ts` then pick them up.
 2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts` for how the player moves, `src/sim/roll.ts` for what Deadeye's roll does to everything else. The Reaver has its own files: `src/content/reaver.ts`, `src/sim/shotgun.ts`, `src/sim/arms.ts` for what its left hand holds, `src/sim/blink.ts` and `src/sim/reap.ts`. So does the Tinker (see above). Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding.
-3. The debug menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
+3. Draw a picture for every card in `NODES` (`src/ui/pictures.ts`), under the id of its tree node.
+4. The debug menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
 
 A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), so `damage` means revolver damage while Deadeye is played. Stat upgrades then work for every class without extra code.
 
