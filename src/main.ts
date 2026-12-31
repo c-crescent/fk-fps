@@ -322,7 +322,7 @@ async function start(): Promise<void> {
       const yaw = mode === 'bench' ? cmd.yaw : input.yaw
       const pan = Math.max(-0.8, Math.min(0.8, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dist)), near = 1 / (1 + dist * 0.06)
       switch (e.type) {
-        // Fanned bullets all leave at once: three of them are loud enough
+        // Several can leave in one frame: three of them are loud enough
         case 'shot': if (world.reap) { if (++shots === 1) sound.shot(0.8 * quiet, 'shotgun') } else if (++shots <= 3) sound.shot((world.dual ? 0.7 : 0.55) * quiet, world.dual ? 'revolver' : undefined); break
         case 'hitWall': if (++walls <= 3) sound.play('wall', 0.5 * near * quiet, pan); break
         case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break

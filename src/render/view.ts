@@ -256,7 +256,7 @@ export class View {
     const { events } = world, fx = this.effects
     let shots = 0
     for (let i = 0; i < events.count; i++) if (events.items[i]!.type === 'shot') shots++
-    // Fanned bullets leave together: they share the kick of about two shots
+    // Shots that leave together share the kick of about two shots
     const share = Math.min(1, 2 / (shots || 1)), scoped = this.magnified > 1.5
     for (let i = 0; i < events.count; i++) {
       const e = events.items[i]!

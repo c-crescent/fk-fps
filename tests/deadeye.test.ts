@@ -91,17 +91,30 @@ describe('Sniper', () => {
 })
 
 describe('Fanning', () => {
-  it('fires everything left at once, then reloads; not during a reload', () => {
-    const w = arena(['fanning']); run(w, DT, { fire: true }); run(w, 0.4); run(w, DT, { alt: true }); expect(w.stats.shots).toBe(6); expect(w.weapon.ammo).toBe(0)
+  it('fires everything left in a quick burst, then reloads; not during a reload', () => {
+    const w = arena(['fanning']); run(w, DT, { fire: true }); run(w, 0.4); run(w, DT, { alt: true }); expect(w.stats.shots).toBe(2); run(w, 0.3); expect(w.stats.shots).toBe(6); expect(w.weapon.ammo).toBe(0)
     run(w, 0.5); expect(w.weapon.reloading).toBeGreaterThan(0); run(w, DT, { alt: true }); run(w, 1); expect(w.stats.shots).toBe(6); expect(w.weapon.ammo).toBe(6)
   })
   it('all of it hits a big machine up close, and only part of it far away; Tight Cone reaches farther', () => {
-    const hits = (nodes: string[], ahead: number) => { let n = 0; for (let seed = 1; seed <= 12; seed++) { const w = arena(nodes, {}, seed), m = put(w, 0, ahead); run(w, DT, { ...aimAt(w, m, m.centerY), alt: true }); n += w.stats.hits } return n / 72 }
+    const hits = (nodes: string[], ahead: number) => { let n = 0; for (let seed = 1; seed <= 12; seed++) { const w = arena(nodes, {}, seed), m = put(w, 0, ahead); const at = aimAt(w, m, m.centerY); run(w, DT, { ...at, alt: true }); run(w, 0.4, at); n += w.stats.hits } return n / 72 }
     expect(hits(['fanning'], 2)).toBeGreaterThan(0.95); expect(hits(['fanning'], 14)).toBeLessThan(0.4); expect(hits(['fanning', 'fanTight'], 14)).toBeGreaterThan(0.75)
   })
   it('Tight Cone cannot hit weak points, plain fanning can', () => {
-    const weak = (nodes: string[]) => { const w = arena(nodes), m = put(w, 0, 1.5), h = m.head.translation(); run(w, DT, { ...aimAt(w, h, h.y), alt: true }); return { weak: w.stats.weakHits, lost: lost(m), hits: w.stats.hits } }
+    const weak = (nodes: string[]) => { const w = arena(nodes), m = put(w, 0, 1.5), h = m.head.translation(); const at = aimAt(w, h, h.y); run(w, DT, { ...at, alt: true }); run(w, 0.4, at); return { weak: w.stats.weakHits, lost: lost(m), hits: w.stats.hits } }
     expect(weak(['fanning']).weak).toBeGreaterThan(0); const t = weak(['fanning', 'fanTight']); expect(t.weak).toBe(0); expect(t.hits).toBe(6); expect(t.lost).toBeCloseTo(420)
+  })
+  it('every bullet goes where the crosshair is, and each kicks it in a new random direction; Tight Cone kicks far less', () => {
+    const fan = (nodes: string[], seed: number, guns = 1) => { const w = arena(nodes, {}, seed), kicks: [number, number][] = []; let off = 0; if (guns === 2) run(w, DT, { special: true })
+      for (let i = 0; i < 0.5 / DT && w.stats.shots < 6 * guns; i++) { const x = w.weapon.punchYaw, y = w.weapon.punchPitch; w.events.clear(); w.step({ ...newCommand(), alt: i === 0 })
+        for (let k = 0; k < w.events.count; k++) { const e = w.events.items[k]!; if (e.type === 'shot') { expect(Math.atan2(-e.nx, -e.nz)).toBeCloseTo(x, 6); expect(Math.asin(e.ny)).toBeCloseTo(y, 6); if (w.weapon.busy) kicks.push([w.weapon.punchYaw - x, w.weapon.punchPitch - y]); off += (x * x + y * y) / (6 * guns) } } }
+      // After the last one the aim starts to sink back at once, which would blur its kick
+      expect(w.stats.shots).toBe(6 * guns); expect(kicks.length).toBeGreaterThanOrEqual(5); return { kicks, off } }
+    const all = (nodes: string[], guns = 1) => Array.from({ length: 40 }, (_, s) => fan(nodes, s + 1, guns)), mean = (r: { off: number }[]) => Math.sqrt(r.reduce((a, b) => a + b.off, 0) / r.length) * 180 / Math.PI
+    const plain = all(['fanning']), kicks = plain.flatMap((r) => r.kicks)
+    for (const [x, y] of kicks) { const d = Math.hypot(x, y) * 180 / Math.PI / REVOLVER.fanKick; expect(d).toBeGreaterThan(0.699); expect(d).toBeLessThan(1.301) }
+    // As many up as down, left as right
+    for (const side of [0, 1] as const) { const share = kicks.filter((k) => k[side] > 0).length / kicks.length; expect(share).toBeGreaterThan(0.4); expect(share).toBeLessThan(0.6) }
+    expect(mean(all(['fanning', 'fanTight']))).toBeLessThan(mean(plain) / 3); const two = mean(all(['fanning'], 2)) / mean(plain); expect(two).toBeGreaterThan(0.75); expect(two).toBeLessThan(1.3)
   })
   it('Steady Hand: climbs in a straight vertical line, the same every time, and pulling down holds it on one spot', () => {
     const fan = (pull: number, seed: number) => { const w = arena(['fanning', 'fanSteady'], {}, seed), at: [number, number][] = []; let start = 0
@@ -114,7 +127,7 @@ describe('Fanning', () => {
     const w = arena(['fanning', 'fanSteady']); run(w, DT, { alt: true }); run(w, 0.5, { reload: true }, click); expect(w.stats.shots).toBe(6); run(w, 1.5); expect(w.weapon.ammo).toBe(6); expect(w.weapon.busy).toBe(false); expect(w.weapon.punchPitch).toBeLessThan(0.01)
   })
   it('Ricochet: bounces once to another machine', () => {
-    const second = (nodes: string[]) => { const w = arena(nodes), a = put(w, 0, 3), b = put(w, 1, 4, 5); run(w, DT, { ...aimAt(w, a, a.centerY), alt: true }); return { a: lost(a), b: lost(b) } }
+    const second = (nodes: string[]) => { const w = arena(nodes), a = put(w, 0, 3), b = put(w, 1, 4, 5); const at = aimAt(w, a, a.centerY); run(w, DT, { ...at, alt: true }); run(w, 0.4, at); return { a: lost(a), b: lost(b) } }
     expect(second(['fanning']).b).toBe(0); const r = second(['fanning', 'fanRicochet']); expect(r.a).toBeGreaterThan(0); expect(r.b).toBeGreaterThan(70); expect(r.b).toBeLessThanOrEqual(6 * 70 * REVOLVER.ricochetDamage * 2.5)
   })
   it('with two guns, fans all twelve, and Steady Hand climbs no higher than with one', () => {
@@ -179,7 +192,7 @@ describe('Revolver tree', () => {
     const a = go(); expect(a.kills).toBeGreaterThan(4); expect(go()).toEqual(a)
   }, 60000)
   it('every path is stronger than the plain revolver at what it is for', () => {
-    const over = (path: string[], how: 'click' | 'fan' | 'scope') => { const w = arena(path, {}, 3), m = put(w, 1, 5, 0, 'scrappers', 1e9), other = put(w, 0, 6, 5, 'scrappers', 1e9), at = aimAt(w, m, m.centerY); run(w, 60, at, (c, i) => { if (how === 'fan') { c.alt = i % 5 === 0; c.pitch -= w.weapon.punchPitch } else click(c, i); c.altHeld = how === 'scope' }); return (lost(m) + lost(other)) / 60 }
+    const over = (path: string[], how: 'click' | 'fan' | 'scope') => { const w = arena(path, {}, 3), m = put(w, 1, 5, 0, 'scrappers', 1e9), other = put(w, 0, 6, 5, 'scrappers', 1e9), at = aimAt(w, m, m.centerY); run(w, 60, at, (c, i) => { if (how === 'fan') { c.alt = i % 5 === 0; if (path[1] === 'fanSteady') c.pitch -= w.weapon.punchPitch } else click(c, i); c.altHeld = how === 'scope' }); return (lost(m) + lost(other)) / 60 }
     const plain = over([], 'click'); const all: number[] = []; let text = `sustained: plain ${plain.toFixed(0)}`
     for (const p of paths) { const d = over(p, p[0] === 'fanning' ? 'fan' : p[0] === 'sniper' ? 'scope' : 'click'); text += `, ${p.at(-1)} ${d.toFixed(0)}`; all.push(d / plain) }
     process.stdout.write(text + '\n'); for (const r of all) { expect(r).toBeGreaterThan(1.2); expect(r).toBeLessThan(4) }

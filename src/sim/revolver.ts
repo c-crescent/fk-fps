@@ -11,7 +11,7 @@ const RAD = Math.PI / 180, PRESS_BUFFER = 0.2
 export class Revolver extends Rifle {
   /** How far the scope is raised, 0 to 1, now and one step ago. `charge` is the Charged Shot. */
   scope = 0; prevScope = 0
-  /** Steady Hand: bullets still to be fanned, and the time to the next one. */
+  /** Bullets still to be fanned, and the time to the next one. */
   private fanning = 0
   private gap = 0
   private pressed = 0
@@ -119,38 +119,30 @@ export class Revolver extends Rifle {
 
   // --- Fanning ---
 
+  /** One bullet after another, each exactly where the crosshair is; what differs is how it kicks. */
   private fan(dt: number, cmd: Command, t: Tuning): void {
-    const { weapon: w } = this.f, steady = this.nodes.has('fanSteady')
+    const { weapon: w, dual } = this.f, n = this.nodes, tight = n.has('fanTight')
     // A press just before the reload is done still counts
-    const { dual } = this.f
     this.pressed = (this.aims ? dual!.again : cmd.alt) ? PRESS_BUFFER : Math.max(0, this.pressed - dt)
-    if (this.pressed > 0 && !w.busy && this.loaded) {
-      this.pressed = 0
-      this.fanning = w.ammo; this.gap = 0
-      if (steady) w.busy = true
-      else { this.volley(cmd, t); return }
-    }
+    if (this.pressed > 0 && !w.busy && this.loaded) { this.pressed = 0; this.fanning = w.ammo; this.gap = 0; w.busy = true }
     if (!w.busy) return
     this.gap -= dt
     while (this.gap <= 0 && this.fanning > 0 && w.ammo > 0) {
-      // Two guns climb no higher and take no longer than one
       this.gap += REVOLVER.fanGap / w.guns
       this.fanning--
       w.spend()
-      this.shoot(this.aim(cmd, 0), t, 1)
-      w.punchPitch += (REVOLVER.fanClimb * RAD) / w.guns
+      const way = this.aim(cmd, 0), { end: h } = this.shoot(way, t, 1, tight ? 0 : 1)
+      if (n.has('fanRicochet') && h.solid) this.leg(h, this.bounceWay(h, way.dx, way.dy, way.dz, REVOLVER.ricochetReach), t, REVOLVER.ricochetDamage, false)
+      this.jolt(tight ? REVOLVER.tightKick : REVOLVER.fanKick)
     }
     if (this.fanning <= 0 || w.ammo <= 0) { this.fanning = 0; w.busy = false }
   }
-  /** Everything in the cylinder at once. */
-  private volley(cmd: Command, t: Tuning): void {
-    const { weapon: w } = this.f, n = this.nodes, tight = n.has('fanTight')
-    for (; this.fanning > 0; this.fanning--) {
-      w.spend()
-      const way = this.aim(cmd, tight ? REVOLVER.tightCone : REVOLVER.fanCone), { end: h } = this.shoot(way, t, 1, tight ? 0 : 1)
-      if (n.has('fanRicochet') && h.solid) this.leg(h, this.bounceWay(h, way.dx, way.dy, way.dz, REVOLVER.ricochetReach), t, REVOLVER.ricochetDamage, false)
-    }
-    // One big kick, after all of them have left
-    w.kick(t); w.kick(t)
+  /** Recoil of a fanned bullet: straight up with Steady Hand, otherwise `degrees` in a random direction. Two guns end up no further off than one. */
+  private jolt(degrees: number): void {
+    const { weapon: w, rng } = this.f
+    if (this.nodes.has('fanSteady')) { w.punchPitch += (REVOLVER.fanClimb * RAD) / w.guns; return }
+    // Random kicks partly cancel out, so twice as many go only √2 times as far
+    const a = rng.next() * Math.PI * 2, r = (degrees * RAD * rng.range(0.7, 1.3)) / Math.sqrt(w.guns)
+    w.punchPitch += Math.sin(a) * r; w.punchYaw += Math.cos(a) * r
   }
 }
