@@ -18,6 +18,7 @@ import { Flamethrower } from './flamethrower'
 import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
+import type { RunState } from './run'
 import type { Machine } from './machine'
 import { Blink } from './blink'
 import { Reap } from './reap'
@@ -32,8 +33,10 @@ import { Turret, Turrets } from './turrets'
 import { PULL_DOWN } from './traps'
 import { Weapon } from './weapon'
 
-export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Random cards already taken, for a start further on. */ cards?: number; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
+export interface WorldOptions { seed: number; /** The class; Vector unless told otherwise. */ kit?: KitId; bots?: number; fight?: boolean; endlessAmmo?: boolean; /** A real run: a card after every wave, 3 rooms, a boss, an ending. */ upgrades?: boolean; /** First wave, instead of the tuned one. */ wave?: number; /** Random cards already taken, for a start further on. */ cards?: number; /** A saved run to carry on with. Its class and wave replace the ones above. */ run?: RunState; /** Room to fight in, when it does not follow from the wave. */ room?: number; /** Tree nodes to begin with, for trying them out. */ weapon?: readonly string[]; movement?: readonly string[]; special?: readonly string[] }
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, NEW_ROOM = 3.5, RETURN_DAMAGE = 80
+/** Coming back to a run that has a card to pick: a moment to look around first. */
+const CARDS_AGAIN = 0.5
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
 /** Many small hits a second: only a hint of the white flash, so a machine keeps its colour. */
@@ -72,6 +75,7 @@ export class World {
   deadFor = -1
   meleeCooldown = 0
   readonly build: Build
+  private readonly kit: KitId
   /** The numbers in force right now: the base values changed by the upgrades. */
   readonly tuning: Tuning
   /** Cards to choose from. The game stands still until choose() is called. */
@@ -86,16 +90,23 @@ export class World {
   /** Seconds since you were last hurt. */
   sinceHurt = 99
   tick = 0
+  /** The run as it was after the last wave you cleared, or null while there is nothing worth keeping: before that, and once the run is over. A new object every time. */
+  checkpoint: RunState | null = null
+  /** Tells runs apart. */
+  readonly runId: number
   private readonly rng: Rng
   private readonly byCollider = new Map<number, { target: Target | Machine; weak: boolean }>()
 
   constructor(private base: Tuning, private options: WorldOptions) {
     this.rng = new Rng(options.seed)
-    const kit = options.kit ?? 'vector', tuning = this.tuning = { ...base }
+    const run = options.run, kit = run?.kit ?? options.kit ?? 'vector', tuning = this.tuning = { ...base }
     this.build = new Build(new Rng(options.seed ^ 0x5bd1e995), KITS[kit])
+    if (run) this.build.restore(run.build)
+    this.kit = kit; this.runId = run?.id ?? options.seed
     this.build.apply(base, tuning)
-    const wave = options.wave ?? tuning.startWave
-    this.room = options.room ?? (options.fight && options.upgrades ? roomOf(wave) : 0)
+    const wave = run ? run.wave + 1 : options.wave ?? tuning.startWave
+    // With a card still to pick, you are in the room you just cleared
+    this.room = options.room ?? (options.fight && options.upgrades ? roomOf(run?.choosing ? run.wave : wave) : 0)
     this.physics = new Physics(ROOMS[this.room]!)
     this.settle(this.room)
     this.player = new Player(this.physics, tuning, ROOMS[this.room]!.spawn)
@@ -147,7 +158,32 @@ export class World {
       machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
       burn: this.burn })
     this.third.learn(this.build.path('special')); this.turrets?.both(this.build.path('movement').includes('groundNone'))
+    if (run) this.resume(run)
     this.physics.step()
+  }
+
+  /** The part of a saved run that is not its build. */
+  private resume(run: RunState): void {
+    const { player: p, tuning } = this
+    p.hp = Math.min(tuning.health, run.hp); p.shield = run.shield
+    if (this.reap) p.over = this.reap.extra = run.extra
+    this.revived = run.revived; Object.assign(this.stats, run.stats); this.fight!.seconds = run.seconds
+    this.weapon.timed = this.build.has('timedReload'); this.weapon.ammo = this.weapon.size(tuning)
+    if (run.choosing) this.offerIn = CARDS_AGAIN
+    this.checkpoint = run
+  }
+  /** Keeps the run as it is now. The next cards are not drawn yet, so coming back to them shows the same ones. */
+  private keep(choosing: boolean): void {
+    const { player: p, fight, reap } = this
+    this.checkpoint = { id: this.runId, kit: this.kit, wave: fight!.wave, choosing, hp: p.hp, shield: p.shield, extra: reap && this.build.path('special').includes('overKeep') ? reap.extra : 0,
+      revived: this.revived, seconds: fight!.seconds, stats: { ...this.stats }, build: this.build.state() }
+  }
+  /** What to save right now: the last checkpoint, without the health lost since. Otherwise closing the page would undo a bad wave. */
+  saved(): RunState | null {
+    const c = this.checkpoint, p = this.player
+    // A beaten boss heals you on the way to the next cycle
+    if (!c || (isBoss(c.wave) && this.fight!.wave === c.wave)) return c
+    return { ...c, hp: Math.min(c.hp, p.hp), shield: Math.min(c.shield, p.shield), extra: Math.min(c.extra, this.reap?.extra ?? 0), revived: this.revived }
   }
 
   /** Whatever is on Q for this class. */
@@ -196,7 +232,10 @@ export class World {
       if (this.options.upgrades) for (let i = from; i < this.events.count; i++) if (this.events.items[i]!.type === 'waveClear') {
         this.offerIn = CLEAR_TIME
         // The run is won: a last shell in the air cannot take that away
-        if (isBoss(this.fight.wave)) this.safeFor = CLEAR_TIME + 1
+        if (isBoss(this.fight.wave)) {
+          this.safeFor = CLEAR_TIME + 1
+          if (cycleOf(this.fight.wave) + 1 < CYCLES) { this.keep(false); this.checkpoint!.hp = tuning.health } else this.checkpoint = null
+        } else this.keep(true)
       }
     }
     this.falls()
@@ -235,6 +274,7 @@ export class World {
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
     if (this.fight && roomOf(this.fight.wave + 1) !== this.room) this.enter(roomOf(this.fight.wave + 1))
+    if (this.fight) this.keep(false)
   }
 
   /** A boss is down and there is another cycle to play. */
@@ -323,7 +363,7 @@ export class World {
       this.revived = true; p.hp = 1; this.safeFor = UTILITY.reviveTime
       this.events.push('revive', p.x, p.y + 1, p.z)
     }
-    if (p.hp <= 0) { this.deadFor = 0; this.events.push('death', p.x, p.y, p.z) }
+    if (p.hp <= 0) { this.deadFor = 0; this.checkpoint = null; this.events.push('death', p.x, p.y, p.z) }
   }
 
   /** Blink can add something to the attack after it. */

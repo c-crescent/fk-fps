@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3 (not released yet)
+- **Runs are saved.** Close or reload the page and "Continue saved run" in the menu brings your run back: at the start of the wave you were in, or at the cards you had not picked yet. Health you lost in that wave stays lost, the cards stay the same, and death still ends the run.
+
 ## 0.2 (31 December 2026)
 A new look, a fourth class, and a clearer view of your skills and shields in a fight. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
 
