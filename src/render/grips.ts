@@ -102,7 +102,8 @@ const GESTURES: Record<Gesture, { keys: Key[]; time: number; speed: number }> = 
     { at: 0, hold: hold(-1, [-0.2, -0.2, -0.6], [0, 1, -0.2], [0.35, 0.1, 1], 'open') }, { at: 0.12, hold: hold(-1, [-0.2, -0.14, -0.6], [0, 1, -0.1], [0.35, 0.1, 1], 'open') },
     { at: 0.24, hold: hold(-1, [-0.2, -0.15, -0.58], [0, 1, 0], [0.35, 0.1, 1], 'fist') }, { at: 0.6, hold: hold(-1, [-0.2, -0.17, -0.58], [0, 1, 0], [0.35, 0.1, 1], 'fist') }] },
 }
-const HILT = [hold(1, [0, 0, 0.025], [-0.75, 0.66, 0], [-0.66, -0.75, 0], 'grip'), hold(-1, [0, 0, 0.025], [0.75, 0.66, 0], [0.66, -0.75, 0], 'grip')] as const
+// Thumb and index finger next to the guard; the other way round it looks held backwards
+const HILT = [hold(1, [0, 0, 0.025], [-0.508, -0.743, -0.435], [-0.825, 0.565, 0], 'grip'), hold(-1, [0, 0, 0.025], [0.508, -0.743, -0.435], [0.825, 0.565, 0], 'grip')] as const
 const HAFT = hold(1, [0, -0.045, 0], [0, 0, -1], [-1, 0, 0], 'grip'), STRAP = hold(-1, [0, 0, 0.07], [0, 0.1, -1], [1, 0, 0], 'grip')
 
 const smooth = (k: number) => k * k * (3 - 2 * k), part = (k: number, from: number, to: number) => Math.max(0, Math.min(1, (k - from) / (to - from)))
