@@ -146,21 +146,22 @@ describe('hands', () => {
     })
   })
 
-  it('one sword cuts from top right to bottom left, and back from top left to bottom right', () => {
-    const { view, take, go } = setUp('reaver'), { swords } = view as unknown as { swords: { blade(i: number): THREE.Object3D } }
+  it('one sword cuts from top right to bottom left, and back up as a backhand with the thumb down', () => {
+    const { view, grips, take, go } = setUp('reaver'), { swords } = view as unknown as { swords: { blade(i: number): THREE.Object3D } }
     const sword = (lands: number, since: number) => take({ tossed: false, sword: { out: true, two: false, lands, full: 0.3, since, dashing: false } })
-    /** Where the blade points on the screen: to the right, and up. */
-    const points = () => { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(swords.blade(0).quaternion); return [d.x, d.y] as const }
-    sword(0, 9); go(1); expect(points()[0]).toBeGreaterThan(0.3); expect(points()[1]).toBeGreaterThan(0.5)
-    for (const side of [1, -1]) {
-      for (let t = 0.3; t > 0.09; t -= STEP) { sword(t, 9); go(STEP) }
-      expect(side * points()[0]).toBeGreaterThan(0.2); expect(points()[1]).toBeGreaterThan(0.4)
-      for (let t = 0.09; t > 0; t -= STEP) { sword(t, 9); go(STEP) }
-      for (let t = 0.01; t < 0.1; t += STEP) { sword(0, t); go(STEP) }
-      expect(side * points()[0]).toBeLessThan(-0.4); expect(points()[1]).toBeLessThan(0)
-      // It waits up on the side that the next cut comes from
-      sword(0, 0.5); go(0.5); expect(side * points()[0]).toBeLessThan(-0.3); expect(points()[1]).toBeGreaterThan(0.5)
-    }
+    const { turn } = grips.hands.right as unknown as { turn: THREE.Quaternion }
+    /** Where the blade and the thumb point on the screen: to the right, and up. */
+    const blade = () => new THREE.Vector3(0, 0, -1).applyQuaternion(swords.blade(0).quaternion), thumb = () => new THREE.Vector3(0, 1, 0).applyQuaternion(turn)
+    const wind = () => { for (let t = 0.3; t > 0.09; t -= STEP) { sword(t, 9); go(STEP) } }
+    const cut = () => { for (let t = 0.09; t > 0; t -= STEP) { sword(t, 9); go(STEP) } for (let t = 0.01; t < 0.1; t += STEP) { sword(0, t); go(STEP) } }
+    const high = () => { expect(blade().x).toBeGreaterThan(0.3); expect(blade().y).toBeGreaterThan(0.4); expect(thumb().y).toBeGreaterThan(0) }
+    const low = () => { expect(blade().x).toBeLessThan(-0.4); expect(blade().y).toBeLessThan(0); expect(thumb().y).toBeLessThan(0) }
+    sword(0, 9); go(1); high()
+    wind(); high(); cut(); low()
+    sword(0, 0.5); go(0.5); low()          // waits there, in sight
+    expect(Math.abs(grips.hands.right.at.y / grips.hands.right.at.z)).toBeLessThan(0.45)
+    wind(); low(); cut(); high()
+    sword(0, 0.5); go(0.5); high()
   })
 
   it('an empty left hand is never in view: with one sword, or with the hammer', () => {

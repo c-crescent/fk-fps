@@ -15,21 +15,20 @@ interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 /** Two swords. For the right hand; the left one mirrors them. */
 const DOWN: Cut = { x: 0.1, y: -0.2, roll: 0.72, from: -0.66, to: 0.8, wrist: 0, lean: 0.42, trail: 0.1, out: 0, rise: 0 }        // high right to low left
 const OPEN: Cut = { ...DOWN, from: DOWN.to, to: DOWN.from }                      // two swords: from crossed, back up and out
-/** One sword: from high on one side to low on the other. The way back is a backhand, with the hand turned over. */
+/** One sword: from top right to bottom left, and back up the same way as a backhand, thumb down and the back of the hand first (the owner's words). */
 const RIGHT: Cut = { x: 0.06, y: -0.2, roll: 0.72, from: -0.54, to: 0.6, wrist: 1.05, lean: 0.27, trail: 0.2, out: 0.14, rise: 0.1 }
-const LEFT: Cut = { ...RIGHT, x: -RIGHT.x, roll: -RIGHT.roll, from: -RIGHT.from, to: -RIGHT.to }
+const LEFT: Cut = { ...RIGHT, y: -0.13, lean: 0.22, from: 0.4, to: RIGHT.from, rise: 0 }
 const WIDE: Cut = { x: 0.05, y: -0.24, roll: 0.3, from: -1.1, to: 1.2, wrist: 0, lean: 0.42, trail: 0.16, out: 0, rise: 0 }         // Dash Cut
 /** How far the hand is from the shoulder, and where on the blade the trail runs. */
 const ARM = 0.5, LONG = 1.25, TIP = 0.77 * LONG, MID = 0.5 * LONG
 const STRIKE = 0.1, AFTER = 0.09, HOLD = 0.12, SEGMENTS = 28, DASH = 0.26
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), step = new THREE.Quaternion()
 
-/** One sword at rest, blade up and out to the side the next cut comes from (the owner's picture). */
-function raised(side: number): Pose {
-  const z = new THREE.Vector3(side * -0.6, -0.75, 0.42).normalize(), x = new THREE.Vector3(-z.y, z.x, 0).normalize()
-  return { p: new THREE.Vector3(side * 0.12, -0.19, -0.44), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z)) }
-}
-const AT_RIGHT = raised(1), AT_LEFT = raised(-1)
+/** One sword at rest, blade up and out to the right, where the first cut comes from (the owner's picture). */
+const back = new THREE.Vector3(-0.6, -0.75, 0.42).normalize(), across = new THREE.Vector3(-back.y, back.x, 0).normalize()
+const REST: Pose = { p: new THREE.Vector3(0.12, -0.19, -0.44), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, new THREE.Vector3().crossVectors(back, across), back)) }
+/** Between the two cuts it waits low on the left, thumb down: where the backhand starts, but in sight. */
+const LOW = new THREE.Vector3(-0.15, -0.165, -0.54), FORWARD = -0.3
 
 /** One or two swords in your hands. The simulation decides when a cut lands; at that moment the blade crosses the middle of the screen. */
 export class SwordView {
@@ -72,7 +71,9 @@ export class SwordView {
       h.blade.visible = i === 0 || w.two; h.trail.visible = false
       if (!h.blade.visible) return
       if (cutting || w.lands > 0 || follow) this.pose(goal, cut, u, m, w.lands > 0 && !cutting && w.two ? 0.3 : 0)
-      else if (!w.two) { const to = ready ? AT_LEFT : AT_RIGHT; goal.p.copy(to.p); goal.q.copy(to.q) }
+      else if (!w.two) {
+        if (ready) { this.pose(goal, LEFT, 0, m, 0); goal.p.copy(LOW); goal.q.multiply(step.setFromAxisAngle(Y, FORWARD)) } else { goal.p.copy(REST.p); goal.q.copy(REST.q) }
+      }
       else { const side = ready ? -m * 0.35 : m; goal.p.set(side * 0.27, -0.2, -0.47); goal.q.setFromEuler(new THREE.Euler(0.55, side * -0.2, (ready ? m * 0.6 : side * -0.3))) }
       const k = cutting ? 1 : 1 - Math.exp(-(w.lands > 0 ? 4 / Math.max(0.03, w.full - strike) : 16) * dt)
       h.at.p.lerp(goal.p, k); h.at.q.slerp(goal.q, k)
