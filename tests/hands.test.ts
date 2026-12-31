@@ -91,6 +91,16 @@ describe('hands', () => {
     expect(grips.hands.left.at.x).toBeCloseTo(-grips.hands.right.at.x, 2)
   })
 
+  it('an empty left hand is never in view: with one sword, or with the hammer', () => {
+    const blow = { out: true, lands: 0, full: 0.3, since: 9 }
+    for (const [kit, held] of [['reaver', { tossed: false, sword: { ...blow, two: false, dashing: false } }], ['tinker', { tossed: false, tank: { fuel: 1, frost: false }, hammer: blow }]] as [KitId, LeftHand][]) {
+      const { view, grips, take, go } = setUp(kit), low = () => grips.hands.left.at.y / -grips.hands.left.at.z
+      take(held); go(0.6); expect(low()).toBeLessThan(-0.8)
+      // A sign brings it up, and then it goes away again
+      view.sign('clench'); go(0.3); expect(low()).toBeGreaterThan(-0.5); go(1); expect(low()).toBeLessThan(-0.8)
+    }
+  })
+
   it('something thrown starts at the hand and joins its real path', () => {
     const cam = new THREE.PerspectiveCamera(), real = () => new THREE.Vector3(0, 0, -5)
     cam.updateMatrixWorld()

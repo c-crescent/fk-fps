@@ -86,8 +86,6 @@ const GESTURES: Record<Gesture, { keys: Key[]; time: number; speed: number }> = 
     { at: 0, hold: hold(-1, [-0.2, -0.2, -0.6], [0, 1, -0.2], [0.35, 0.1, 1], 'open') }, { at: 0.12, hold: hold(-1, [-0.2, -0.14, -0.6], [0, 1, -0.1], [0.35, 0.1, 1], 'open') },
     { at: 0.24, hold: hold(-1, [-0.2, -0.15, -0.58], [0, 1, 0], [0.35, 0.1, 1], 'fist') }, { at: 0.6, hold: hold(-1, [-0.2, -0.17, -0.58], [0, 1, 0], [0.35, 0.1, 1], 'fist') }] },
 }
-/** The left hand while the right one swings a sword or the hammer, in the camera's space. */
-const GUARD = hold(-1, [-0.23, -0.21, -0.62], [0.25, 0.45, -1], [1, -0.25, 0], 'fist')
 const HILT = [hold(1, [0, 0, 0.025], [-0.75, 0.66, 0], [-0.66, -0.75, 0], 'grip'), hold(-1, [0, 0, 0.025], [0.75, 0.66, 0], [0.66, -0.75, 0], 'grip')] as const
 const HAFT = hold(1, [0, -0.045, 0], [0, 0, -1], [-1, 0, 0], 'grip'), STRAP = hold(-1, [0, 0, 0.07], [0, 0.1, -1], [1, 0, 0], 'grip')
 
@@ -195,7 +193,8 @@ export class Grips {
     else if (b.shield) { left = this.on(b.shield, STRAP, left); key = 'shield' }
     else if (b.second) { left = this.on(b.second, TRIGGER2[b.gun]!, left); key = 'second' }
     else if (b.swords[1]) { left = this.on(b.swords[1], HILT[1], left); key = 'sword' }
-    else if (sword || b.hammer) { left.p.copy(GUARD.p); left.p.x += x; left.p.y += y; left.q.copy(GUARD.q); left.shape = GUARD.shape; key = 'guard' }
+    // Nothing to do: never idle in view, always below the screen
+    else if (sword || b.hammer) { left.p.copy(POCKET.p); left.q.copy(POCKET.q); left.shape = POCKET.shape; key = 'pocket' }
     else if (k > 0) {
       along(b.gun === 'rifle' ? RIFLE : b.gun === 'revolver' ? REVOLVER : SHOTGUN, k, left)
       if (b.gun === 'shotgun' && k > 0.8) left.p.z += b.pump
