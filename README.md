@@ -2,7 +2,7 @@
 
 A roguelike FPS in the browser. The design and roadmap are in [DESIGN.md](DESIGN.md), the current state and next steps in [HANDOFF.md](HANDOFF.md).
 
-So far: waves of melee and ranged machines (Scrappers and Gunners), three big ones (Stomper, Ram and Mortar), three rooms, a flying boss (the Kestrel), a second cycle with three more machines (Squib, Lancer, Magnet) and a snake boss (the Adder), three classes (Vector, Deadeye and Reaver), a target range, a live tuning panel and a frame-rate stress test.
+So far: waves of melee and ranged machines (Scrappers and Gunners), three big ones (Stomper, Ram and Mortar), three rooms, a flying boss (the Kestrel), a second cycle with three more machines (Squib, Lancer, Magnet) and a snake boss (the Adder), three classes (Vector, then Deadeye and Reaver as unlocks), and a debug menu with a target range, a live tuning panel and a frame-rate stress test.
 TypeScript, Three.js, Rapier and Vite. No server and no network calls.
 
     npm install

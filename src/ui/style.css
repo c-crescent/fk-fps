@@ -24,15 +24,15 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 .row { display: flex; gap: 8px; } .row button { flex: 1; }
 
 #menu { position: fixed; inset: 0; display: flex; justify-content: space-between; overflow: auto; }
-#lead, #side { background: var(--paper); padding: clamp(20px, 3vw, 40px); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
-#lead { width: min(400px, 46%); } #side { width: min(380px, 46%); gap: 8px; }
-#side h2:not(:first-child), #lead h2 { margin-top: 14px; }
+#lead, #side, #debug { background: var(--paper); padding: clamp(20px, 3vw, 40px); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+#lead { width: min(400px, 46%); } #side { width: min(380px, 46%); gap: 8px; } #debug { width: 340px; gap: 8px; margin: 0 auto; }
+#side h2:not(:first-child), #debug h2:not(:first-child), #lead h2 { margin-top: 14px; }
 #status { color: var(--soft); min-height: 1.4em; } #status.bad { color: var(--hot-ink); }
 .keys, #system { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; }
 .keys dt { font-weight: 700; } .keys dd { color: var(--soft); }
 #system { margin-top: 10px; font-size: 15px; } #system dt { color: var(--soft); } #system dd { overflow-wrap: anywhere; }
-#side p { color: var(--soft); }
-@media (max-width: 760px) { #menu { display: block; } #lead, #side { width: 100%; } }
+#side p, #debug p, #unlock-text { color: var(--soft); }
+@media (max-width: 760px) { #menu { display: block; } #lead, #side, #debug { width: 100%; } }
 
 #hud { position: fixed; inset: 0; pointer-events: none; color: var(--ink); }
 #cross, #hitmark { position: absolute; left: 50%; top: 50%; }
@@ -66,13 +66,14 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 #vignette { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 130px 40px rgba(214,28,0,.85); }
 #threats { position: absolute; left: 50%; top: 50%; } #threats i { position: absolute; width: 90px; height: 12px; left: -45px; top: -6px; clip-path: polygon(50% 0, 100% 100%, 50% 60%, 0 100%); background: #ffd23d; opacity: 0; } #threats i.hit { background: #e02a00; }
 #banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-weight: 700; font-size: 64px; line-height: 1; color: var(--ink); opacity: 0; }
-#dead { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--paper); padding: 26px 40px; text-align: center; } #dead h2 { font-size: 56px; } #dead p { font-size: 20px; margin-top: 8px; }
-#hud:not(.range) #keys, #hud.range #health, #hud.range #roombox, #hud.range #wavebox, #hud.range #leftbox, #hud:not(.range) #weakbox { display: none; }
+#dead { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--paper); padding: 26px 40px; text-align: center; } #dead h2 { font-size: 56px; } #dead p { font-size: 20px; margin-top: 8px; } #dead #unlocked { font-size: 28px; font-weight: 700; color: var(--hot-ink); } #dead #unlocked.off { font-size: 20px; font-weight: 500; color: var(--soft); }
+#open-debug { margin-top: 14px; } #kits small { display: block; font-size: 14px; line-height: 1; }
+#hud:not(.range) #keys, body:not(.debug) #keys, #hud.range #health, #hud.range #roombox, #hud.range #wavebox, #hud.range #leftbox, #hud:not(.range) #weakbox { display: none; }
 #hud.over #cross, #hud.over .reload { display: none; }
 #perf { position: fixed; right: 20px; top: 20px; padding: 8px 12px; width: 220px; font-size: 15px; pointer-events: none; font-variant-numeric: tabular-nums; }
 #perf b { font-size: 34px; line-height: 1; } #graph { width: 100%; height: 48px; display: block; margin: 4px 0; }
 #perf dl { display: grid; grid-template-columns: 1fr auto; } #perf dt { color: var(--soft); }
-body.in-menu #perf, body.in-tuning #perf { display: none; }
+body:not(.debug):not(.benching) #perf, body.in-menu #perf, body.in-tuning #perf { display: none; }
 
 #benchbar { position: fixed; left: 20px; top: 20px; background: var(--paper); padding: 8px 8px 8px 16px; display: flex; gap: 16px; align-items: center; max-width: calc(100vw - 280px); } #benchbar b { font-size: 26px; font-variant-numeric: tabular-nums; }
 
@@ -102,7 +103,7 @@ body.in-menu #perf, body.in-tuning #perf { display: none; }
 #dead { max-width: min(640px, calc(100vw - 40px)); } #owned { color: var(--soft); }
 #hud.range #perks { display: none; }
 body.choosing #banner, body.choosing #perf { visibility: hidden; }
-select { font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--ink); min-height: 38px; padding: 2px 8px; } #lead label { align-items: center; }
+select { font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--ink); min-height: 38px; padding: 2px 8px; } #debug label { align-items: center; }
 
 #fade { position: absolute; inset: 0; background: var(--paper); opacity: 0; }
 #boss { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); width: min(520px, 40vw); text-align: center; font-weight: 700; font-size: 24px; line-height: 1; }

@@ -28,6 +28,8 @@ The owner's review of Reaver and of cycle 2. Proposals so far: all of cycle 2, R
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
 ## Latest decisions
+- The owner's unlocks: Vector from the start, Deadeye after the first Kestrel, Reaver after the second (`UNLOCK_AT` in `src/content/kits.ts`). The count is kept in the browser. Runs started with "Try a…" or "Start in" do not count (not confirmed by the owner). Upgrades have no unlocks.
+- Every testing tool is in the menu's Debug panel (button under Settings), and so are the keys T and F. While it is closed its options have no effect, except values already changed in the tuning panel. "Play every class" there ignores the unlocks.
 - Small machines have a path map of their own again (`clearance` 1.6 in `nav.ts`), so Scrappers and Squibs follow the player under a ramp. With one map for all of them, that was a safe place to stand.
 - 36 simulated Deadeye runs and three in the browser, with mixed builds, found no fault in the new tree. Free Reload is the strongest branch by far (waves about 20% faster, about half the damage taken); the owner has not decided whether that is too much.
 - Machines used to stop right above a player who stood beside a ramp or under a bridge. The paths no longer lead down through a floor; `tests/rooms.test.ts` checks the places where it happened.
@@ -40,7 +42,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 - "Heavy" is the default rifle sound. The other eight are still in the menu under Settings.
 - Deadeye's numbers are first guesses, set so that damage over time matches the rifle (147 and 149 per second). All of them are in the tuning panel (T).
 
-- Cycle 2 was built from a design the owner has not approved, so every rule and number in it is a first guess. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
+- Cycle 2 was built from a design the owner has not approved, so every rule and number in it is a first guess. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the debug menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
 - After the owner's first playtest of the Adder: its halves are two machines with their own health and health bar (`mate` in `src/sim/adder.ts`, `bosses` in `src/sim/fight.ts`), and it splits the moment it falls to 30%, breaking off its attack. It plants shock traps (`src/sim/traps.ts`) that creep towards the player, stun, hurt at any height and pull you out of the air.
 - Helpers keep coming in both boss fights, up to 7 at once, and some of them shoot. The owner asked for this after outrunning the old, melee-only ones. Trap and helper numbers are first guesses; all are in the tuning panel (T).
 - The owner asked for a bigger, longer Adder: 12 segments, about 31 m. Its body stays 1.15 m high on purpose, because an ordinary jump has to clear it to get out of the coil; only the head is higher. The coil's radius fits the body's length, so the ring just closes.
@@ -58,7 +60,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 ## How to add an upgrade tree
 1. Put the cards in the class's trees in `src/content/upgrades.ts` (`TREES` for Vector, `DEADEYE_TREES` for Deadeye). The offers in `src/sim/build.ts` then pick them up.
 2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts` for how the player moves, `src/sim/roll.ts` for what Deadeye's roll does to everything else. The Reaver has its own files: `src/content/reaver.ts`, `src/sim/shotgun.ts`, `src/sim/arms.ts` for what its left hand holds, `src/sim/blink.ts` and `src/sim/reap.ts`. Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding.
-3. The menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
+3. The debug menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
 
 A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), so `damage` means revolver damage while Deadeye is played. Stat upgrades then work for every class without extra code.
 
@@ -66,5 +68,5 @@ A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), 
 - `npm test`, then `npm run build` and `npm run test:browser`. The browser check tests the built page, so build first. Run the two suites one after the other: together they overload a 4-core machine and time out.
 - `node tests/browser-check.mjs range` runs one part of the browser check. The others are `fight` and `run`. Screenshots go to `test-output`.
 - Pushing to `main` tests and deploys, in one to two minutes. The owner tests on the live page and has asked for work to go straight to `main`, without pull requests.
-- Frame rates measured in a container use software drawing and say nothing about real speed. Use the stress test in the menu on a real computer.
+- Frame rates measured in a container use software drawing and say nothing about real speed. Use the stress test in the debug menu on a real computer.
 - Sources and licences of the recorded gunshots are in `src/assets/guns/SOURCES.md`. All are CC0.

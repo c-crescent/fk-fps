@@ -21,7 +21,7 @@ Single player, desktop browser first, offline desktop package later. No mobile.
 3. Beat the boss, which wins the run and completes a cycle.
 4. Stop, or carry on into the next cycle with the same build, until death.
 
-Death unlocks new kits and upgrades for later runs, never permanent power.
+Unlocks open new kits for later runs, never permanent power. You start with Vector; the first Kestrel you destroy unlocks Deadeye, the second Reaver.
 Cycles get harder through more machines, tighter timing and nastier combinations, not extra enemy health.
 
 ### Cycles

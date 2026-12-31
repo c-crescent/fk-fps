@@ -28,6 +28,17 @@ try {
   await page.goto(pathToFileURL('dist/index.html').href)
   await step('loads', async () => { await page.waitForSelector('#play:enabled', { timeout: 30000 }); await page.waitForTimeout(700); await shot('1-menu') })
   if (part === 'range') {
+  await step('only Vector is open, and the testing tools are in the debug menu', async () => {
+    const locked = () => page.locator('#kits button:disabled').count()
+    assert.equal(await locked(), 2); assert.equal(await page.innerText('#unlock-text'), 'Destroy the Kestrel to unlock Deadeye.')
+    for (const id of ['range', 'open-tuning', 's-weapon', 's-room', 'bench-buttons']) assert.equal(await page.isVisible(`#${id}`), false)
+    await page.click('#open-debug'); await shot('1b-debug'); assert.equal(await page.isVisible('#s-room'), true)
+    await page.click('#unlock-next'); assert.equal(await locked(), 1); await page.click('#unlock-next'); assert.equal(await locked(), 0); await page.click('[data-kit=reaver]')
+    await page.click('#lock-kits'); assert.equal(await locked(), 2); assert.equal(await page.getAttribute('[data-kit=vector]', 'aria-pressed'), 'true')
+    await page.check('#s-all-kits'); assert.equal(await locked(), 0)
+    await page.click('#open-debug'); assert.equal(await locked(), 2); await page.click('#open-debug'); assert.equal(await locked(), 0)
+    await page.reload(); await page.waitForSelector('#play:enabled', { timeout: 30000 }); assert.equal(await page.isVisible('#range'), true); assert.equal(await locked(), 0)
+  })
   await step('play captures the mouse', async () => { await page.click('#range'); await wait(() => __game.mode === 'play') })
   await step('mouse turns the view', async () => {
     const a = await get(() => __game.input.yaw); await page.mouse.move(700, 360); await page.mouse.move(760, 340)
@@ -214,7 +225,7 @@ try {
     await get(() => __game.world.enter(2)); await jump(9); await wait(() => !!__game.world.offer && __game.world.fight.wave === 9); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
     await wait(() => __game.world.room === 3); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.state === 'guns'); await shot('11-boss'); assert.equal(await page.isVisible('#boss'), true); assert.equal(await page.isVisible('#wavebox'), false)
     await get(() => { const k = __game.world.fight.boss; k.hp = k.maxHp * 0.25 }); await wait(() => __game.world.fight.boss.state === 'beam'); assert.equal(await get(() => document.querySelector('#boss').className), 'charged')
-    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); assert.equal(await page.isVisible('#boss'), false); await get(() => { __game.tuning.health = 100 }); await shot('12-won'); assert.equal(await page.innerText('#dead-title'), 'Run complete')
+    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); assert.equal(await page.isVisible('#boss'), false); await get(() => { __game.tuning.health = 100 }); await shot('12-won'); assert.equal(await page.innerText('#dead-title'), 'Run complete'); assert.equal(await page.innerText('#unlocked'), 'Deadeye unlocked! Pick it in the menu.')
     const picks = await get(() => __game.world.build.picks); await page.keyboard.press('KeyE'); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.fight.wave === 11 && __game.world.fight.aliveCount > 0); assert.equal(await get(() => __game.world.build.picks), picks); assert.equal(await page.innerText('#wave'), '10'); await shot('13-cycle-2')
     await get(() => __game.world.enter(2)); await jump(19); await wait(() => !!__game.world.offer && __game.world.fight.wave === 19); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
     await wait(() => __game.world.room === 4); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.kind === 'adder' && __game.world.fight.boss.attacking); await shot('14-adder'); assert.equal(await page.innerText('#boss span'), 'Adder')
@@ -223,6 +234,19 @@ try {
     await get(() => { __game.world.fight.bosses[0].damage(1e9) }); await page.waitForTimeout(400); await shot('17-half'); assert.equal(await get(() => __game.world.wonFor), -1); assert.match(await get(() => document.querySelectorAll('#boss b')[0].style.transform), /scaleX\(0\)/)
     await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); await get(() => { __game.tuning.health = 100 }); assert.equal(await page.innerText('#dead-title'), 'Run complete')
     await page.mouse.click(400, 300); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.tick < 600); await wait(() => document.querySelector('#dead').hidden)
+  })
+  await step('unlocks survive a reload; a run with a debug shortcut does not count, the second real Kestrel unlocks Reaver', async () => {
+    const ready = () => page.waitForSelector('#play:enabled', { timeout: 30000 }), menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
+    const open = () => page.locator('#kits button:enabled').allInnerTexts()
+    await page.reload(); await ready(); assert.deepEqual(await open(), ['Vector', 'Deadeye']); assert.equal(await page.innerText('#unlock-text'), 'Destroy the Kestrel again to unlock Reaver.'); await shot('18-unlocked')
+    const kill = async () => { await wait(() => __game.world.fight?.boss?.kind === 'kestrel'); await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 0.3) }
+    await page.click('[data-kit=deadeye]'); await page.click('#open-debug'); await page.selectOption('#s-room', '10'); await page.click('#play'); await kill()
+    assert.match(await page.innerText('#unlocked'), /does not count/); await menu(); assert.deepEqual(await open(), ['Vector', 'Deadeye']); assert.equal(await page.innerText('#play'), 'Fight')
+    // With the menu closed its choices are off: this fight starts in room 1
+    await page.click('#open-debug'); await page.click('#play'); await wait(() => __game.world.wonFor < 0 && __game.world.fight?.wave === 1); assert.equal(await get(() => __game.world.room), 0)
+    await get(() => { const w = __game.world, f = w.fight; for (const m of f.machines) if (m.alive) m.damage(1e6); f.queue.length = f.due = 0; w.enter(3); f.wave = 9; f.nextIn(0.1) }); await kill()
+    assert.equal(await page.innerText('#unlocked'), 'Reaver unlocked! Pick it in the menu.'); await shot('19-reaver'); await menu(); assert.equal((await open()).length, 3); assert.equal(await page.isVisible('#unlock-text'), false)
+    await page.click('#play'); await wait(() => __game.mode === 'play' && __game.world.wonFor < 0 && __game.world.tick > 0); assert.equal(await page.isVisible('#unlocked'), false)
   })
   await step('death screen, then a click starts again', async () => {
     await get(() => { __game.world.player.hp = 1 }); await wait(() => __game.world.deadFor > 0.7); await shot('7-dead')

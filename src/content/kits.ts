@@ -50,6 +50,12 @@ export const KITS: Record<KitId, Kit> = {
     },
   },
 }
+/** How often the Kestrel has to be destroyed before a class can be played. */
+export const UNLOCK_AT: Record<KitId, number> = { vector: 0, deadeye: 1, reaver: 2 }
+export const isUnlocked = (id: KitId, kestrels: number): boolean => kestrels >= UNLOCK_AT[id]
+/** The class the next Kestrel brings closer, if any is still locked. */
+export const nextUnlock = (kestrels: number): KitId | undefined =>
+  (Object.keys(UNLOCK_AT) as KitId[]).filter((id) => !isUnlocked(id, kestrels)).sort((a, b) => UNLOCK_AT[a] - UNLOCK_AT[b])[0]
 export const isKit = (id: unknown): id is KitId => typeof id === 'string' && Object.hasOwn(KITS, id)
 
 /** Fills `out` with the numbers this kit starts from. */

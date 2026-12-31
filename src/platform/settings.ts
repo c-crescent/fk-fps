@@ -14,6 +14,10 @@ export interface Settings {
   resolution: number              // fraction of the screen's native resolution
   shadows: 'live' | 'baked'
   effects: 'full' | 'reduced'
+  /** The debug menu is open. While it is closed, nothing in it affects the game except tuned values. */
+  debug: boolean
+  /** Debug: play every class, unlocked or not. */
+  allKits: boolean
 }
 export const PRESETS = {
   high: { resolution: 1, shadows: 'live', effects: 'full' },
@@ -21,7 +25,7 @@ export const PRESETS = {
 } as const satisfies Record<string, Partial<Settings>>
 
 const isMac = /Mac/i.test(navigator.userAgent)
-export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', ...PRESETS[isMac ? 'balanced' : 'high'] })
+export const defaultSettings = (): Settings => ({ sensitivity: 2.5, volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', debug: false, allKits: false, ...PRESETS[isMac ? 'balanced' : 'high'] })
 
 const KEY = 'gray-room:v1'
 interface Saved { settings: Settings; tuning: Tuning }
@@ -38,6 +42,8 @@ export function load(): Saved {
     settings.resolution = num(s.resolution, 0.4, 1, settings.resolution)
     if (isKit(s.kit)) settings.kit = s.kit
     if (typeof s.holdAim === 'boolean') settings.holdAim = s.holdAim
+    if (typeof s.debug === 'boolean') settings.debug = s.debug
+    if (typeof s.allKits === 'boolean') settings.allKits = s.allKits
     if (isGunSound(s.rifleSound)) settings.rifleSound = s.rifleSound
     if (s.shadows === 'live' || s.shadows === 'baked') settings.shadows = s.shadows
     if (s.effects === 'full' || s.effects === 'reduced') settings.effects = s.effects
@@ -49,4 +55,14 @@ export function save({ settings, tuning }: Saved): void {
   // Only values that differ, so improved defaults still reach players who never touched them
   const changed = Object.fromEntries(Object.entries(tuning).filter(([k, v]) => v !== DEFAULT_TUNING[k as keyof Tuning]))
   try { localStorage.setItem(KEY, JSON.stringify({ settings, tuning: changed })) } catch { /* playing without saving is fine */ }
+}
+
+// Apart from the settings, so that a second tab saving its settings cannot take unlocks away
+const PROGRESS_KEY = 'gray-room:kestrels'
+/** How many Kestrels have been destroyed, over all runs. */
+export function loadKestrels(): number {
+  try { const n = Number(localStorage.getItem(PROGRESS_KEY)); return Number.isInteger(n) && n > 0 ? n : 0 } catch { return 0 }
+}
+export function saveKestrels(n: number): void {
+  try { localStorage.setItem(PROGRESS_KEY, String(n)) } catch { /* unlocks then last until the page closes */ }
 }

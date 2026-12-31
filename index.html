@@ -33,7 +33,7 @@
     <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or move the mouse and click</p>
     <p id="card-owned"></p>
   </div>
-  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><p id="go-on" hidden>Press <b>E</b> to carry on into cycle 2 with this build.</p><p><b>Click</b> or press <b>R</b> to go again. <b>Esc</b> for the menu.</p></div>
+  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><p id="unlocked" hidden></p><p id="go-on" hidden>Press <b>E</b> to carry on into cycle 2 with this build.</p><p><b>Click</b> or press <b>R</b> to go again. <b>Esc</b> for the menu.</p></div>
   <div id="keys"><kbd>T</kbd> tune feel <kbd>F</kbd> frame stats <kbd>Esc</kbd> menu</div>
 </div>
 
@@ -51,27 +51,39 @@
     <p id="status">Loading physics…</p>
     <div class="row" id="kits" role="group" aria-label="Class"></div>
     <p id="kit-text"></p>
+    <p id="unlock-text" hidden></p>
     <button id="play" class="big" disabled>Fight</button>
-    <div class="row"><button id="restart" hidden>Restart run</button><button id="range" disabled>Target range</button></div>
-    <button id="open-tuning">Tune feel</button>
-    <label for="s-weapon"><span id="weapon-name">Try a rifle</span> <select id="s-weapon"><option value="">None</option></select></label>
-    <label for="s-movement">Try a movement <select id="s-movement"><option value="">None</option></select></label>
-    <label for="s-special"><span id="special-try">Try a grenade</span> <select id="s-special"><option value="">None</option></select></label>
-    <label for="s-room">Start in <select id="s-room"><option value="">Room 1</option><option value="4">Room 2, wave 4</option><option value="7">Room 3, wave 7</option><option value="10">Boss: the Kestrel</option><option value="11">Cycle 2: room 1, wave 10</option><option value="14">Cycle 2: room 2, wave 13</option><option value="17">Cycle 2: room 3, wave 16</option><option value="20">Cycle 2 boss: the Adder</option></select></label>
+    <button id="restart" hidden>Restart run</button>
     <p id="owned" hidden></p>
     <h2>Controls</h2>
     <dl class="keys">
       <dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, left button fires</dd>
       <dt>Space</dt><dd>Jump</dd><dt>Shift</dt><dd id="shift-does">Dash, or your movement upgrade</dd><dt>Right mouse</dt><dd>Weapon upgrade, once you have one</dd><dt>1 and 2</dt><dd>Shotgun and sword, once a Reaver has it</dd><dt>Q or G</dt><dd id="q-does">Grenade</dd>
-      <dt>E, V or wheel click</dt><dd>Melee</dd><dt>R</dt><dd>Reload</dd><dt>T</dt><dd>Tune feel</dd><dt>F</dt><dd>Show or hide frame stats</dd>
+      <dt>E, V or wheel click</dt><dd>Melee</dd><dt>R</dt><dd>Reload</dd>
     </dl>
   </section>
-  <section id="side">
+  <section id="debug" hidden>
+    <h2>Debug</h2>
+    <p>For testing. Closing this menu switches its options off; only values changed in Tune feel stay.</p>
+    <button id="range" disabled>Target range</button>
+    <button id="open-tuning">Tune feel</button>
+    <label for="s-weapon"><span id="weapon-name">Try a rifle</span> <select id="s-weapon"><option value="">None</option></select></label>
+    <label for="s-movement">Try a movement <select id="s-movement"><option value="">None</option></select></label>
+    <label for="s-special"><span id="special-try">Try a grenade</span> <select id="s-special"><option value="">None</option></select></label>
+    <label for="s-room">Start in <select id="s-room"><option value="">Room 1</option><option value="4">Room 2, wave 4</option><option value="7">Room 3, wave 7</option><option value="10">Boss: the Kestrel</option><option value="11">Cycle 2: room 1, wave 10</option><option value="14">Cycle 2: room 2, wave 13</option><option value="17">Cycle 2: room 3, wave 16</option><option value="20">Cycle 2 boss: the Adder</option></select></label>
+    <p>Runs that use "Try" or "Start in" do not count towards unlocks.</p>
+    <h2>Unlocks</h2>
+    <label class="check"><input id="s-all-kits" type="checkbox"> Play every class</label>
+    <div class="row"><button id="unlock-next">Unlock next</button><button id="lock-kits">Lock again</button></div>
     <h2>Stress test</h2>
     <p>30 moving bots, constant gunfire and explosions. Run it on both computers, then copy the result.</p>
     <div class="row" id="bench-buttons">
       <button data-min="1" disabled>1 min</button><button data-min="10" disabled>10 min</button><button data-min="20" disabled>20 min</button>
     </div>
+    <h2>Keys while playing</h2>
+    <dl class="keys"><dt>T</dt><dd>Tune feel</dd><dt>F</dt><dd>Show or hide frame stats</dd></dl>
+  </section>
+  <section id="side">
     <h2>Settings</h2>
     <div class="row" id="presets"><button data-preset="high">High (Windows)</button><button data-preset="balanced">Balanced (Mac)</button></div>
     <label for="s-sens">Mouse sensitivity <output id="o-sens"></output></label><input id="s-sens" type="range" min="0.1" max="8" step="0.05">
@@ -82,6 +94,7 @@
     <label class="check"><input id="s-fx" type="checkbox"> Full effects</label>
     <label class="check"><input id="s-hold" type="checkbox"> Hold to aim down sights</label>
     <dl id="system"><dt>Display</dt><dd id="i-hz">–</dd><dt>Graphics</dt><dd id="i-gpu">–</dd><dt>Mouse input</dt><dd id="i-raw">Checked when you press Play</dd></dl>
+    <button id="open-debug" aria-controls="debug">Debug</button>
   </section>
 </main>
 

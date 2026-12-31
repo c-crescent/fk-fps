@@ -1,12 +1,12 @@
 import { GUN_SOUNDS } from './platform/guns'
 import { KINDS, ROLES } from './content/machines'
-import { isBoss, ROOMS, waveNumber, startAt } from './content/rooms'
+import { isBoss, LAST_WAVE, ROOMS, waveNumber, startAt } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
-import { load, PRESETS, save } from './platform/settings'
-import { KITS, type KitId } from './content/kits'
+import { load, loadKestrels, PRESETS, save, saveKestrels } from './platform/settings'
+import { isUnlocked, KITS, nextUnlock, UNLOCK_AT, type KitId } from './content/kits'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
@@ -55,15 +55,27 @@ async function start(): Promise<void> {
     trials[tree].addEventListener('change', () => { status.textContent = 'Starts with your next fight or target range.' })
   }
   $('s-room').addEventListener('change', () => { status.textContent = 'Starts with your next fight.' })
-  const chosen = (tree: keyof typeof trials) => trials[tree].value.split(' ').filter(Boolean)
+  // A closed debug menu has no effect, whatever is still selected in it
+  const chosen = (tree: keyof typeof trials) => settings.debug ? trials[tree].value.split(' ').filter(Boolean) : []
+  const startRoom = () => settings.debug ? Number($<HTMLSelectElement>('s-room').value) : 0
+  let kestrels = loadKestrels()
+  const playable = (id: KitId) => isUnlocked(id, kestrels) || (settings.debug && settings.allKits)
   const kitButtons = (Object.keys(KITS) as KitId[]).map((id) => {
-    const b = $('kits').appendChild(document.createElement('button')); b.textContent = KITS[id].title; b.dataset.kit = id
+    const b = $('kits').appendChild(document.createElement('button')); b.dataset.kit = id
     b.addEventListener('click', () => { if (settings.kit === id) return; settings.kit = id; persist(); showKit(); if (!fresh) status.textContent = `${KITS[id].title} starts with your next fight or target range.` })
     return b
   })
   const showKit = () => {
-    const kit = KITS[settings.kit]
-    for (const b of kitButtons) b.setAttribute('aria-pressed', String(b.dataset.kit === settings.kit))
+    if (!playable(settings.kit)) { settings.kit = 'vector'; persist() }
+    const kit = KITS[settings.kit], next = nextUnlock(kestrels)
+    for (const b of kitButtons) {
+      const id = b.dataset.kit as KitId, open = playable(id)
+      b.setAttribute('aria-pressed', String(id === settings.kit)); b.disabled = !open
+      b.textContent = KITS[id].title
+      if (!open) b.appendChild(document.createElement('small')).textContent = 'Locked'
+    }
+    $('unlock-text').hidden = !next
+    if (next) $('unlock-text').textContent = `Destroy the Kestrel${kestrels ? ' again' : ''} to unlock ${KITS[next].title}.`
     $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
     $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'reaver' ? 'Blink, the way you are moving, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
     // Only this class's upgrades can be tried, so none leaks into another class
@@ -77,17 +89,50 @@ async function start(): Promise<void> {
   }
   showKit()
 
+  /** Whether this run's Kestrel counts: not when a debug shortcut helped it along. */
+  let counts = false
+  const setKestrels = (n: number) => { kestrels = n; saveKestrels(n); showKit() }
+  const kestrelDown = () => {
+    const note = $('unlocked')
+    if (!counts) {
+      note.hidden = !nextUnlock(kestrels); note.className = 'off'
+      note.textContent = 'This run used debug options, so it does not count towards unlocks.'
+      return
+    }
+    // Another tab may have counted some since
+    setKestrels(Math.max(kestrels, loadKestrels()) + 1)
+    const got = (Object.keys(KITS) as KitId[]).find((id) => UNLOCK_AT[id] === kestrels)
+    note.hidden = !got; note.className = ''
+    if (got) note.textContent = `${KITS[got].title} unlocked! Pick it in the menu.`
+  }
+  const showDebug = () => {
+    $('debug').hidden = !settings.debug; $('open-debug').setAttribute('aria-expanded', String(settings.debug))
+    $('open-debug').textContent = settings.debug ? 'Close debug' : 'Debug'
+    document.body.classList.toggle('debug', settings.debug)
+    showRestart(); showKit()
+  }
+  // The range's own button is in the debug menu, so without it this one leads back to a fight
+  const showRestart = () => {
+    $('restart').hidden = fresh || (!world.fight && settings.debug); $('restart').textContent = world.fight ? 'Restart run' : 'Start a fight'
+  }
+  $('open-debug').addEventListener('click', () => { settings.debug = !settings.debug; persist(); showDebug() })
+  const allKits = $<HTMLInputElement>('s-all-kits')
+  allKits.checked = settings.allKits
+  allKits.addEventListener('change', () => { settings.allKits = allKits.checked; persist(); showKit() })
+  $('unlock-next').addEventListener('click', () => { const next = nextUnlock(kestrels); if (next) setKestrels(UNLOCK_AT[next]) })
+  $('lock-kits').addEventListener('click', () => setKestrels(0))
+
   let fightNext = true, wasFire = true
   const newWorld = (options: ConstructorParameters<typeof World>[1]) => {
-    hud.reset(); world.dispose(); world = new World(tuning, options); view.attach(world); acc = 0
+    hud.reset(); $('unlocked').hidden = true; world.dispose(); world = new World(tuning, options); view.attach(world); acc = 0
   }
   const setMode = (m: Mode) => {
     mode = m; skip = 2
     $('menu').hidden = m !== 'menu'; $('tuning').hidden = m !== 'tuning'; $('benchbar').hidden = m !== 'bench'
     $('hud').hidden = m !== 'play' && m !== 'tuning'
-    document.body.classList.toggle('in-menu', m === 'menu'); document.body.classList.toggle('in-tuning', m === 'tuning')
+    document.body.classList.toggle('in-menu', m === 'menu'); document.body.classList.toggle('in-tuning', m === 'tuning'); document.body.classList.toggle('benching', m === 'bench')
     if (m === 'menu') {
-      $('play').textContent = fresh ? 'Fight' : 'Continue'; $('restart').hidden = fresh || !world.fight
+      $('play').textContent = fresh || world.deadFor >= 0 || world.wonFor >= 0 ? 'Fight' : 'Continue'; showRestart()
       const have = fresh ? [] : world.build.summary()
       $('owned').hidden = !have.length; $('owned').textContent = `Upgrades: ${have.join(', ')}`
       $('range').textContent = !fresh && !world.fight ? 'Start a fight' : 'Target range'
@@ -96,7 +141,8 @@ async function start(): Promise<void> {
 
   const begin = (fight: boolean) => {
     fresh = false; wasFire = true
-    newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && $<HTMLSelectElement>('s-room').value ? startAt(Number($<HTMLSelectElement>('s-room').value)) : {}) }); input.yaw = input.pitch = 0
+    counts = fight && !startRoom() && TREE_IDS.every((tree) => !chosen(tree).length)
+    newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && startRoom() ? startAt(startRoom()) : {}) }); input.yaw = input.pitch = 0
   }
   /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
   const play = async (start?: 'fight' | 'range') => {
@@ -123,9 +169,9 @@ async function start(): Promise<void> {
   $('open-tuning').addEventListener('click', openTuning)
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey) return
-    if (mode === 'play' && e.code === 'KeyT') openTuning()
+    if (mode === 'play' && settings.debug && e.code === 'KeyT') openTuning()
     else if (mode === 'tuning' && e.code === 'Escape') setMode('menu')
-    else if (e.code === 'KeyF' && (mode === 'play' || mode === 'bench')) overlay.toggle()
+    else if (e.code === 'KeyF' && ((mode === 'play' && settings.debug) || mode === 'bench')) overlay.toggle()
     else if (mode === 'bench' && e.code === 'Escape') endBench('Stopped early')
   })
   buildTuningPanel(tuning, persist, () => setMode('menu'))
@@ -307,7 +353,7 @@ async function start(): Promise<void> {
         case 'revive': sound.play('revive', 0.8, 0, 0); hud.announce(e.value ? 'Second Wind' : 'Revived'); break
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
         case 'shieldDown': sound.play('crash', 0.3); break
-        case 'waveClear': sound.play('clear', 0.6, 0, 0); hud.announce(world.fight && isBoss(world.fight.wave) && ROOMS[world.room]!.name ? `${ROOMS[world.room]!.name} destroyed` : 'Clear'); break
+        case 'waveClear': if (mode === 'play' && e.value === LAST_WAVE) kestrelDown(); sound.play('clear', 0.6, 0, 0); hud.announce(world.fight && isBoss(world.fight.wave) && ROOMS[world.room]!.name ? `${ROOMS[world.room]!.name} destroyed` : 'Clear'); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }
@@ -337,7 +383,7 @@ async function start(): Promise<void> {
         if (mode === 'play') {
           input.read(cmd)
           if ((world.deadFor > 0.5 || world.wonFor > 1) && (cmd.reload || (cmd.fire && !wasFire))) again = true
-          else if (world.wonFor > 1 && cmd.melee) { world.goOn(); cmd.melee = false }
+          else if (world.wonFor > 1 && cmd.melee) { world.goOn(); $('unlocked').hidden = true; cmd.melee = false }
           wasFire = cmd.fire
         }
         else if (bench) autopilot(bench.tick++, cmd, world.player.x, world.player.z)
@@ -383,6 +429,7 @@ async function start(): Promise<void> {
   setMode('menu')
   status.textContent = 'Ready'
   for (const b of document.querySelectorAll('button:disabled')) (b as HTMLButtonElement).disabled = false
+  showDebug()
   requestAnimationFrame(frame)
 }
 const IDLE = newCommand()
