@@ -74,7 +74,7 @@ export class Ram extends Machine {
   }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
+    const { t, player: p, events } = ctx, at = this.prey(ctx)
     this.tickTimers(dt)
     this.rest = Math.max(0, this.rest - dt * this.tempo)
     this.wary = Math.max(0, this.wary - dt)

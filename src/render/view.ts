@@ -4,6 +4,7 @@ import { ROOMS, type Room } from '../content/rooms'
 import type { Tuning } from '../content/tuning'
 import type { Settings } from '../platform/settings'
 import { DUAL, REVOLVER } from '../content/upgrades'
+import { Blink } from '../sim/blink'
 import { Revolver } from '../sim/revolver'
 import type { World } from '../sim/world'
 import { PLAYER } from '../sim/player'
@@ -18,7 +19,8 @@ import { SHELLS } from '../sim/shells'
 import { KESTREL_COLOR, KestrelView } from './kestrels'
 import { MarkView } from './marks'
 import { HazardView } from './hazards'
-import { RiftView } from './rifts'
+import { ArmView, leftHand } from './arms'
+import { BlinkView } from './blinks'
 import { LANCER_COLOR, LancerView } from './lancers'
 import { MAGNET_COLOR, MagnetView } from './magnets'
 import { SQUIB_COLOR, SquibView } from './squibs'
@@ -54,7 +56,8 @@ export class View {
   private readonly marks = new MarkView()
   private readonly hazards = new HazardView()
   private readonly status = new StatusView()
-  private readonly rifts = new RiftView()
+  private readonly blinks = new BlinkView()
+  private readonly arms = new ArmView()
   /** How far the camera still is from where a Blink put you. */
   private readonly glide = new THREE.Vector3()
   private readonly beamFrom = new THREE.Vector3()
@@ -90,7 +93,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.rifts.group, this.hazards.group, this.marks.mesh)
+    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.blinks.group, this.arms.group, this.hazards.group, this.marks.mesh)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -254,7 +257,12 @@ export class View {
           this.glide.set(e.x - e.nx, e.y - e.ny, e.z - e.nz); this.zoom = 1
           fx.burst(e.x, e.y + 1, e.z, 0, 0.3, 0, 26, 5, 0.07, 0xb04cff); fx.burst(e.nx, e.ny + 0.3, e.nz, 0, 0.4, 0, 12, 4, 0.06, 0xb04cff)
           break
-        case 'rift': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 30, 6, 0.08, 0x9a3cff); break
+        case 'nova': this.blinks.burst(e.x, e.y, e.z, e.value); fx.burst(e.x, e.y + 0.4, e.z, 0, 0.3, 0, 40, 9, 0.08, 0xb04cff); this.shake = Math.min(1, this.shake + 0.3); break
+        case 'tracer': fx.burst(e.x, e.y, e.z, 0, 0.2, 0, 10, 4, 0.05, 0xb04cff); break
+        case 'decoy': case 'vanish': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 24, 4, 0.07, 0xa45cff); break
+        case 'stampede': this.shake = Math.min(1, this.shake + 0.3); break
+        case 'knock': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 14, 8, 0.06, 0xc9a6ff); this.shake = Math.min(1, this.shake + 0.25); break
+        case 'edge': this.muzzle.set(0, -0.1, -0.9).applyMatrix4(this.camera.matrixWorld); fx.burst(this.muzzle.x, this.muzzle.y, this.muzzle.z, 0, 0.2, 0, 18, 6, 0.03, 0xb04cff); break
         case 'reap': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 30, 6, 0.07, 0xd0245c); this.shake = Math.min(1, this.shake + 0.2); break
         case 'jet': fx.burst(e.x, e.y, e.z, 0, -1, 0, 7, 5, 0.07, 0xff8a2a); break
         case 'rail': {
@@ -335,6 +343,10 @@ export class View {
           fx.burst(e.x, e.y + 0.1, e.z, 0, 0.5, 0, 50, 9, 0.11, 0x8a8f94); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.7, 0, 20, 7, 0.07, 0xffc24a)
           this.shake = Math.min(1, this.shake + 0.35 + 0.4 * e.nx)
           break
+        case 'guard': this.gun.bump(); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 10, 4, 0.04, 0xc9a6ff); this.shake = Math.min(1, this.shake + 0.2); break
+        case 'guardBreak': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 40, 6, 0.07, 0x9a5cff); this.shake = 1; break
+        case 'shieldBounce': fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 16, 6, 0.05, 0xc9a6ff); break
+        case 'dashCut': this.zoom = 1; fx.burst(e.x, e.y, e.z, -e.nx, 0.2, -e.nz, 20, 6, 0.06, 0x9a5cff); break
         case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
@@ -386,7 +398,7 @@ export class View {
     }
     // The slider is horizontal FOV on a 16:9 screen, the usual convention in shooters
     // Wider view and a lower stance for as long as the dash lasts
-    const dashing = p.dashTimer > 0
+    const dashing = p.dashTimer > 0 || (p.moves instanceof Blink && p.moves.charging > 0)
     if (dashing) this.zoom += (0.8 - this.zoom) * (1 - Math.exp(-14 * dt)); else this.zoom *= Math.exp(-5 * dt)
     if (this.zoom < 0.01) this.zoom = 0
     const alive = world.deadFor < 0, gun = world.rifle instanceof Revolver && alive ? world.rifle : null, scope = gun ? lerp(gun.prevScope, gun.scope, alpha) : 0
@@ -417,7 +429,8 @@ export class View {
     this.rings.update(world.fight?.shocks.items, alpha)
     this.hazards.update(world.hazards.tiles)
     this.status.update(world, alpha, dt)
-    this.rifts.update(world, alpha)
+    this.blinks.update(world, alpha, dt)
+    this.arms.update(world, alpha, dt)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 
@@ -428,7 +441,7 @@ export class View {
       const reload = w.reloading > 0 ? w.reloaded + 0.001 : 0
       this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
-      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25)
+      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, leftHand(world))
       const foe = world.rifle.turretTarget
       const ty = foe ? Math.atan2(x - foe.x, z - foe.z) - yaw : 0
       this.gun.updateTurret(dt, world.rifle.turretOn, Math.atan2(Math.sin(ty), Math.cos(ty)), foe ? Math.atan2(foe.y + 1 - y, Math.hypot(foe.x - x, foe.z - z)) - pitch : 0)

@@ -511,7 +511,7 @@ describe('rifle kit', () => {
     run(w, 0.3); run(w, 1.4, { special: true })
     expect(w.stats.kills).toBe(4); expect(w.player.hp).toBe(80); expect(count(w, 'throw')).toBe(1)
     run(w, 0.1, { special: true }); expect(count(w, 'throw')).toBe(1)
-    run(w, 5); run(w, 0.1, { special: true }); expect(count(w, 'throw')).toBe(2)
+    run(w, 6); run(w, 0.1, { special: true }); expect(count(w, 'throw')).toBe(2)
   })
   it('grenade does not reach through walls, or hurt you', () => {
     const { w, s } = duel(0, 0, -7.5, 0, 0, -2, { scrapperSpeed: 0.001 }); run(w, 0.2); run(w, 1.5, { special: true, pitch: -0.5 })

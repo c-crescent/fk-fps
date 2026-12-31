@@ -45,6 +45,8 @@ export class Bolts {
   }
 
   step(dt: number, p: Player, events: EventQueue, hurt: (amount: number, x: number, z: number) => void): void {
+    // An illusion stops shots like you would
+    const lure = p.lure.left > 0 && !p.lure.all ? p.lure : null
     for (const b of this.items) {
       if (!b.on) continue
       b.px = b.x; b.py = b.y; b.pz = b.z
@@ -59,7 +61,7 @@ export class Bolts {
       if (!b.mine && d < PLAYER.radius + RADIUS) {
         b.on = false
         hurt(b.damage, b.x - b.vx, b.z - b.vz)
-      } else if (b.left <= 0) {
+      } else if (b.left <= 0 || (lure && !b.mine && b.y > lure.y && b.y < lure.y + PLAYER.height && Math.hypot(b.x - lure.x, b.z - lure.z) < PLAYER.radius + RADIUS)) {
         b.on = false
         const l = Math.hypot(b.vx, b.vy, b.vz)
         events.push('boltWall', b.x, b.y, b.z, -b.vx / l, -b.vy / l, -b.vz / l)

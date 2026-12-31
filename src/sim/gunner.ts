@@ -18,7 +18,7 @@ export abstract class Shooter extends Machine {
 
   /** Close in without a view, back off when crowded, otherwise drift sideways. */
   protected decide(ctx: FightContext, dx: number, dz: number, dist: number, range: number): void {
-    const { tallNav: nav, physics } = ctx, p = this.fooled ? ctx.ghost : ctx.player, ux = dx / dist, uz = dz / dist
+    const { tallNav: nav, physics } = ctx, p = this.prey(ctx), ux = dx / dist, uz = dz / dist
     this.sees = physics.sees(this.x, this.y + this.muzzle, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z)
     if (!this.sees || dist > range) {
       this.followPath(nav, p)
@@ -55,7 +55,7 @@ export class Gunner extends Shooter {
   private enter(s: GunnerState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, events } = ctx, at = this.fooled ? ctx.ghost : ctx.player
+    const { t, events } = ctx, at = this.prey(ctx)
     this.tickTimers(dt)
     this.rest = Math.max(0, this.rest - dt * this.tempo)
     const dx = at.x - this.x, dz = at.z - this.z, dist = Math.hypot(dx, dz) || 0.001

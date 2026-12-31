@@ -3,7 +3,7 @@ import { DEFAULT_TUNING } from '../src/content/tuning'
 import { GRENADE, MOVES, RIFLE, STATS, TRADED, TREES, UTILITIES, UTILITY, type Category, type StatId, type UtilityId } from '../src/content/upgrades'
 import { Build, statText } from '../src/sim/build'
 import { newCommand, type Command } from '../src/sim/command'
-import { initPhysics, STEP_HZ } from '../src/sim/physics'
+import { DT, initPhysics, STEP_HZ } from '../src/sim/physics'
 import { Rng } from '../src/sim/rng'
 import { World } from '../src/sim/world'
 
@@ -421,7 +421,13 @@ describe('grenade tree', () => {
   })
   it('Extra Charge: two grenades, each of which comes back', () => {
     const w = armed(['cluster', 'clusterCharge']); run(w, 0.1, { special: true }); run(w, 0.1, { special: true }); run(w, 0.1, { special: true }); expect(count(w, 'throw')).toBe(2)
-    expect(w.special.stock).toBe(0); run(w, 6); expect(w.special.stock).toBe(1); run(w, 6); expect(w.special.stock).toBe(2)
+    expect(w.special.stock).toBe(0); run(w, 8); expect(w.special.stock).toBe(1); run(w, 6); expect(w.special.stock).toBe(2)
+  })
+  it('Cooldowns count once a skill is over: splinters, acid, the way back of a dash', () => {
+    const wait = (path: string[]) => { const w = armed(path); run(w, DT, { special: true }); let over = 0, s = 0; while (w.special.stock < 1 && s < 30) { run(w, DT); s += DT; if (w.special.busy) over = s } return { over, after: s - over } }
+    for (const path of [[], ['cluster'], ['sticky', 'acid']]) { const { over, after } = wait(path); expect(after).toBeCloseTo(DEFAULT_TUNING.grenadeCooldown, 1); expect(over).toBeGreaterThan(path[1] ? 5 : 0.5) }
+    const d = new World({ ...DEFAULT_TUNING }, { seed: 7, movement: ['farDash', 'farReturn'] }); d.player.teleport(-3, 0.05, 26); run(d, 0.3); run(d, DT, { movement: true })
+    run(d, 2.2); expect(d.player.moves.busy).toBe(true); run(d, 1.5); expect(d.player.moves.stock).toBe(0); run(d, 1); expect(d.player.moves.stock).toBe(1)
   })
   it('Boost: a throw at your feet launches you, unhurt and under the roof', () => {
     const w = armed(['cluster', 'clusterBoost']); let top = 0; run(w, 2, { special: true, pitch: -1.5 }, () => { top = Math.max(top, w.player.y) }); expect(top).toBeGreaterThan(3.5); expect(top).toBeLessThan(8); expect(w.player.hp).toBe(100)

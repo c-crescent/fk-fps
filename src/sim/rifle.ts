@@ -26,6 +26,8 @@ export interface Field {
   /** Damages one machine and reports the hit. The normal points out of it, the direction is the shot's. */
   wound(t: Foe, amount: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dx: number, dy: number, dz: number, weak: boolean): void
   blast(x: number, y: number, z: number, radius: number, damage: number, skip?: Foe): void
+  /** An attack went off and hit these. */
+  attacked?(foes: Iterable<Foe>): void
 }
 export interface Hit { x: number; y: number; z: number; nx: number; ny: number; nz: number; d: number; foe: Foe | null; weak: boolean; solid: boolean }
 export interface Round { on: boolean; x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; life: number }
@@ -60,6 +62,8 @@ export class Rifle {
     w.rate = n.has('burstLauncher') ? RIFLE.launcherRate : n.has('burstArea') ? RIFLE.burstRate * RIFLE.areaRate : n.has('burst') ? RIFLE.burstRate : 1
     w.cost = n.has('burstLauncher') ? RIFLE.launcherCost : 1
   }
+  /** What is left of a hit on the player that came from (x, z). */
+  guard(amount: number, _x: number, _z: number): number { return amount }
   /** A machine was destroyed, by anything. */
   died(_m: Machine, _t: Tuning): void {}
   clear(): void { for (const r of this.rounds) r.on = false; this.marks.length = 0; this.turretAt = null }

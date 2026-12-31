@@ -3,20 +3,20 @@ import type { TreeNode } from './upgrades'
 /** Reaver's trees. The design and the reasons behind the numbers are in UPGRADES.md. */
 export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
   weapon: [
-    { id: 'both', title: 'Both Barrels', text: 'Right mouse button: fires two shells at once.', next: [
-      { id: 'bothPoint', title: 'Point Blank', text: 'Pellets do 60% more damage within 5 metres. Fades out by 8.' },
-      { id: 'bothKick', title: 'Kickback', text: 'The double shot throws you the opposite way. Aim at the floor to leap.' },
-      { id: 'bothWave', title: 'Blast Wave', text: 'The double shot throws back small machines in front of you. They hurt what they crash into, and themselves.' },
+    { id: 'shield', title: 'Shield', text: 'Hold the right mouse button: a round shield stops everything from the front. You cannot shoot behind it. It can break, and comes back after a while.', next: [
+      { id: 'shieldThrow', title: 'Throw', text: 'Left click behind the shield throws it. It bounces once, always into a machine nearby.' },
+      { id: 'shieldVault', title: 'Vault', text: 'Left click behind the shield leaps forward. The landing hurts everything around you.' },
+      { id: 'shieldFire', title: 'Enhanced', text: 'You can shoot with the shield raised.' },
     ] },
-    { id: 'slug', title: 'Slug', text: 'Right mouse button: fires a single exact bullet that loses no damage over distance.', next: [
-      { id: 'slugReturn', title: 'Return Shell', text: 'A slug that hits a weak point costs no shell.' },
-      { id: 'slugHarpoon', title: 'Harpoon', text: 'The slug pulls small machines to you, and pulls you to big ones.' },
-      { id: 'slugSplinter', title: 'Splinter', text: 'The slug bursts where it hits and strikes every other machine within 4 metres.' },
+    { id: 'sword', title: 'Sword', text: 'Right mouse button: slices everything close in front of you with a sword in your left hand.', next: [
+      { id: 'swordGuard', title: 'Guard', text: 'Hold the right mouse button after a slice to take half damage from the front.' },
+      { id: 'swordTempo', title: 'Tempo', text: 'Shotgun hits speed up your sword, and sword hits speed up your shotgun. Up to 50%.' },
+      { id: 'swordDash', title: 'Dash Cut', text: 'Left and right click together: dash forward and cut every machine you pass through.' },
     ] },
-    { id: 'drum', title: 'Drum', text: 'Three times the shells and more than twice the fire rate, for about half the damage per shot.', next: [
-      { id: 'drumSpin', title: 'Spin-Up', text: 'Every shot makes you fire faster, up to 60%, until you let go or reload.' },
-      { id: 'drumFeed', title: 'Drum Feed', text: 'A kill puts 3 shells back in the magazine, a big machine 8.' },
-      { id: 'drumShred', title: 'Shred', text: 'Every shot that hits the same machine does 5% more to it, up to 50%. Ends after 2 seconds without a hit.' },
+    { id: 'double', title: 'Double', text: 'A second shotgun in your left hand. Right mouse button fires it. Each reloads on its own, and takes longer.', next: [
+      { id: 'doubleLong', title: 'Long Shot', text: 'Left and right click together: both fire one tight blast that reaches much farther.' },
+      { id: 'doubleToss', title: 'Throwaway', text: 'Instead of reloading, you throw the shotgun forward. It explodes, and you draw a new one.' },
+      { id: 'doubleBack', title: 'Back Blast', text: 'Left and right click together: both fire behind you and launch you up and forward.' },
     ] },
   ],
   special: [
@@ -37,20 +37,20 @@ export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
     ] },
   ],
   movement: [
-    { id: 'cut', title: 'Cut Through', text: 'Blinking through a machine does 60 damage to it.', next: [
-      { id: 'cutChain', title: 'Chain Cut', text: 'A kill with Blink makes it ready again at once.' },
-      { id: 'cutStagger', title: 'Stagger', text: 'Machines you blink through stop for 1 second and drop any attack they are preparing.' },
-      { id: 'cutLoad', title: 'Quick Load', text: 'Every machine you blink through loads 2 shells.' },
+    { id: 'nova', title: 'Burst', text: 'Blink ends in a burst that hurts every machine around you.', next: [
+      { id: 'novaStun', title: 'Stun', text: 'The burst also stops machines for 1 second and breaks off attacks they are preparing.' },
+      { id: 'novaLaunch', title: 'Launch', text: 'The burst also throws small machines into the air.' },
+      { id: 'novaPower', title: 'Full Force', text: 'The burst does as much damage as a full shotgun blast, and grows with your weapon damage.' },
     ] },
-    { id: 'long', title: 'Long Blink', text: 'Blinks almost twice as far, to where you look, also up onto ledges.', next: [
-      { id: 'longCharge', title: 'Second Charge', text: 'Holds two Blinks.' },
-      { id: 'longClose', title: 'Close In', text: 'Aim at a machine within 16 metres to land right in front of it.' },
-      { id: 'longGhost', title: 'Ghost Walk', text: 'Blinks through cover and walls up to 3 metres thick.' },
+    { id: 'tracer', title: 'Delayed', text: 'Blink sends a tracer to where you look, also upwards. Press again within 3 seconds to blink to it.', next: [
+      { id: 'tracerDecoy', title: 'Illusion', text: 'Blinking to the tracer leaves an illusion behind. Many machines attack it instead of you.' },
+      { id: 'tracerCharge', title: 'Stampede', text: 'No tracer and no Blink: you charge for 3 seconds where you look and knock small machines away.' },
+      { id: 'tracerVanish', title: 'Vanish', text: 'After blinking to the tracer, no machine sees you for 2 seconds.' },
     ] },
-    { id: 'rift', title: 'Rift', text: 'Leaves a rift where you were. It pulls small machines together and slows big ones.', next: [
-      { id: 'riftBurst', title: 'Collapse', text: 'The rift explodes when it ends.' },
-      { id: 'riftTwin', title: 'Twin Rift', text: 'A second rift opens where you land.' },
-      { id: 'riftDeep', title: 'Deep Rift', text: 'The rift lasts 4 seconds and reaches farther.' },
+    { id: 'spare', title: 'Extra Charge', text: 'Holds two Blinks.', next: [
+      { id: 'spareParry', title: 'Parry', text: 'Blink charges your next attack: it sends shots in front of you back at the machines.' },
+      { id: 'spareStun', title: 'Stunning Hit', text: 'Blink charges your next attack: every machine it hits stops for 1 second.' },
+      { id: 'sparePull', title: 'Pull', text: 'Blink charges your next attack: every machine it hits is pulled towards you.' },
     ] },
   ],
 }
@@ -59,11 +59,25 @@ export const REAVER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
 export const SHOTGUN = {
   // One pellet in the middle, three around it, six on the outside
   inner: 3, outer: 6, innerAt: 0.42,
-  bothGap: 0.9, pointBlank: 0.6, pointFrom: 5, pointTo: 8, kick: 12, kickCeiling: 7,
-  waveReach: 8, waveAngle: 30, waveSpeed: 17, waveTime: 0.35, waveDamage: 4,
-  slug: 130 / 15, slugReach: 60, harpoonReach: 25, harpoonStop: 3, harpoonSmall: 22, harpoonBig: 26, harpoonMost: 1.2, splinterReach: 4, splinter: 3,
-  drumShells: 3, drumRate: 2.4, drumDamage: 0.55, drumReload: 1.25,
-  spin: 0.08, spinMost: 0.6, feed: 3, feedBig: 8, shred: 0.05, shredMost: 10, shredTime: 2,
+}
+/** What the left hand holds. Damage is in pellets, so weapon damage upgrades count. */
+export const ARMS = {
+  /** Two buttons pressed this close together count as one press of both. */
+  together: 0.15, mute: 0.35,
+  /** Degrees to each side that count as the front. */
+  front: 70,
+  // Shield: its health, how long it is gone once broken, and how it mends while lowered
+  shield: 100, shieldGone: 8, mendAfter: 3, mend: 25,
+  throwDamage: 6, throwSpeed: 32, throwReach: 26, bounceReach: 15, throwWait: 1.5,
+  vaultSpeed: 14, vaultUp: 8.5, vaultDamage: 9, vaultRadius: 4.5, vaultWait: 4,
+  slice: 4, sliceRate: 1.7, sliceReach: 3, sliceAngle: 55, guard: 0.5, guardAfter: 0.15,
+  tempo: 0.1, tempoMost: 0.5, tempoTime: 3,
+  dash: 7, dashTime: 0.16, dashDamage: 7, dashWait: 3.5,
+  // Double: how much longer each reload takes, and how long a lone press waits for the other button
+  reload: 1.5, chord: 0.05,
+  longCone: 1.4, longLoss: 0.4,
+  tossDamage: 12, tossRadius: 4.5, tossSpeed: 20, tossUp: 3, tossGravity: 14, tossTime: 1.4,
+  backCone: 6, backUp: 9, backPush: 13, backMost: 17, backCeiling: 7,
 }
 export const REAP = {
   /** Most health per second that damage gives back. */
@@ -74,7 +88,13 @@ export const REAP = {
   perPoint: 0.4, most: 10, rush: 0.08, rushMost: 0.4, drain: 20, drainReach: 6, drainTick: 0.25, early: 0.5,
 }
 export const BLINK = {
-  cut: 60, stagger: 1, shells: 2,
-  long: 1.8, closeReach: 16, closeAngle: 5, closeStop: 2.5, wall: 3,
-  riftTime: 1.5, riftReach: 5, riftPull: 9, riftSlow: 0.6, deepTime: 4, deepReach: 8, burst: 120, burstRadius: 4.5,
+  // Burst: damage of its own, or with Full Force in pellets
+  nova: 60, novaPellets: 10, novaRadius: 4.5, stun: 1, launch: 8,
+  // Delayed. Speeds are in Blink distances a second, so that number improves them too
+  tracerTime: 3, tracerSpeed: 2.8, tracerCeiling: 7,
+  decoyTime: 4, unseenTime: 2,
+  chargeTime: 3, chargeSpeed: 3, chargeTurn: 200, knockReach: 1.9, knockSpeed: 18, knockAside: 7, knockTime: 0.35, knockGap: 0.5,
+  // Extra Charge: how long after the attack shots still go back, and from how far
+  parryTime: 0.25, parryReach: 5,
+  pullStop: 2.5, pullSpeed: 22, pullMost: 0.6, pullBigStop: 5, pullBigSpeed: 9, pullBigMost: 0.35,
 }

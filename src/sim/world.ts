@@ -104,11 +104,11 @@ export class World {
     if (kit === 'reaver') {
       const machines = this.fight?.machines ?? []
       this.reap = new Reap({ player: this.player, events: this.events, physics: this.physics, machines, blast: this.blast, burn: this.sap })
-      this.player.moves = new Blink({ player: this.player, physics: this.physics, events: this.events, weapon: this.weapon, machines, blast: this.blast,
-        cut: (m, amount, dx, dz) => this.wound(m, amount, m.x, m.centerY, m.z, -dx, 0.2, -dz, dx, 0.2, dz, false) })
+      this.player.moves = new Blink({ player: this.player, physics: this.physics, events: this.events, machines, blast: this.blast,
+        deflect: (yaw, reach) => { const any = !!this.fight?.bolts.deflect(this.player, yaw, reach); if (any) this.events.push('block', this.player.x, this.player.y + 1.2, this.player.z); return any } })
     }
     this.rifle = new (kit === 'deadeye' ? Revolver : kit === 'reaver' ? Shotgun : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual, reap: this.reap,
-      foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast })
+      foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast, attacked: this.attacked })
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
     if (options.cards) {
       for (let i = 0; i < options.cards; i++) { const offer = this.build.offer(); this.build.take(offer.find((c) => c.type === 'tree') ?? offer[0]!) }
@@ -173,7 +173,7 @@ export class World {
       }
     }
     this.falls()
-    this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurt, this.burn)
+    this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurtBelow, this.burn)
     this.physics.step()
     if (this.dual) this.dual.step(DT, cmd, tuning); else if (this.reap) this.reap.step(DT, cmd, tuning); else this.special.step(DT, cmd, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
@@ -182,7 +182,7 @@ export class World {
     // The strike takes the gun off target for a moment; reloading carries on
     const striking = this.meleeCooldown > tuning.meleeCooldown - 0.2
     const trigger = weapon.trigger(cmd.fire, DT)
-    if (weapon.step(trigger && !striking, cmd.reload, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
+    if (weapon.step((weapon.override ?? trigger) && !striking, cmd.reload && !weapon.spared, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
       if (this.offerIn <= 0) {
@@ -258,7 +258,7 @@ export class World {
       p.shield = Math.min(UTILITY.shield, p.shield + UTILITY.shieldRate * DT)
     }
     if (build.has('block')) {
-      this.blockCooldown = Math.max(0, this.blockCooldown - DT)
+      if (this.blocking <= 0) this.blockCooldown = Math.max(0, this.blockCooldown - DT)
       this.blocking = Math.max(0, this.blocking - DT)
       if (this.blocking > 0 && this.fight?.bolts.deflect(p, cmd.yaw, UTILITY.blockReach)) this.blocked()
     }
@@ -269,14 +269,18 @@ export class World {
     this.events.push('block', this.player.x, this.player.y + 1.2, this.player.z)
   }
 
-  private readonly hurt = (amount: number, x: number, z: number, shell = false, fall = false): void => {
+  private readonly hurt = (amount: number, x: number, z: number, shell = false, fall = false, below = false): void => {
     const p = this.player
     if (this.deadFor >= 0 || this.safeFor > 0 || p.moves.safe) return
     if (shell && this.blocking > 0) { if (this.blockCooldown <= 0) this.blocked(); return }
-    this.sinceHurt = 0
     amount *= this.roll.taken
     // Nothing of Reap softens a fall
     let left = amount = fall || !this.reap ? amount : this.reap.soften(amount, this.tuning)
+    if (!fall && !below) {
+      left = amount = this.rifle.guard(amount, x, z)
+      if (amount <= 0) return
+    }
+    this.sinceHurt = 0
     const over = Math.min(p.over, left); p.over -= over; left -= over
     this.reap?.hit()
     const shield = Math.min(p.shield, left)
@@ -294,11 +298,17 @@ export class World {
     if (p.hp <= 0) { this.deadFor = 0; this.events.push('death', p.x, p.y, p.z) }
   }
 
+  /** Blink can add something to the attack after it. */
+  private readonly attacked = (foes: Iterable<Foe>): void => { const { moves } = this.player; if (moves instanceof Blink) moves.attacked(foes) }
+
+  /** From the floor: nothing you hold in front of you helps. */
+  private readonly hurtBelow = (amount: number, x: number, z: number): void => this.hurt(amount, x, z, false, false, true)
+
   /** Caught by a shock trap: hurt, held for a moment, and pulled out of the air. */
   private readonly zap = (x: number, z: number): boolean => {
     const p = this.player
     if (this.deadFor >= 0 || this.safeFor > 0 || p.moves.safe) return false
-    this.hurt(this.tuning.trapDamage, x, z)
+    this.hurtBelow(this.tuning.trapDamage, x, z)
     p.moves.halt(); p.jumpBuffer = 0; p.stunFor = this.tuning.trapStun
     this.events.push('zapped', p.x, p.y + 1, p.z)
     return true
@@ -371,12 +381,13 @@ export class World {
       if (hit && !this.byCollider.has(hit.collider.handle)) continue
       best = e; bestD = d
     }
-    if (!best) return
+    if (!best) { this.attacked([]); return }
     this.stats.melee++
     const struck = 'kind' in best ? best.nearest(p.x, p.z) : best
     events.push('meleeHit', struck.x, struck.y + 0.7, struck.z, fx, 0.3, fz)
     const finish = 'kind' in best && best.ripe
     if (this.harm(best, finish ? 1e9 : t.meleeDamage)) this.killed(best, fx, 0, fz, false, finish)
+    this.attacked([best])
   }
 
   /** All damage the player deals passes here, so Reap can add to it and drink from it. */

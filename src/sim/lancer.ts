@@ -29,7 +29,7 @@ export class Lancer extends Shooter {
   private enter(s: LancerState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, events } = ctx, at = this.fooled ? ctx.ghost : ctx.player
+    const { t, events } = ctx, at = this.prey(ctx)
     this.tickTimers(dt)
     this.rest = Math.max(0, this.rest - dt * this.tempo)
     const dx = at.x - this.x, dz = at.z - this.z, dist = Math.hypot(dx, dz) || 0.001
@@ -75,7 +75,7 @@ export class Lancer extends Shooter {
 
   /** Swings the line towards where the player will be if they keep running: `k` is how much of the way this step. */
   private aim(ctx: FightContext, k: number): void {
-    const { t, physics } = ctx, at = this.fooled ? ctx.ghost : ctx.player, g = this.goal, r = this.ray
+    const { t, physics } = ctx, at = this.prey(ctx), g = this.goal, r = this.ray
     const flight = Math.hypot(at.x - this.x, at.z - this.z) / t.lanceSpeed, v = Math.hypot(at.vx, at.vz)
     // Never more than running speed, so a dash always outruns it
     const lead = ((t.lancerLock / this.tempo + flight + 1 / SWING) * Math.min(v, t.runSpeed)) / (v || 1), mx = physics.walls.x - 0.4, mz = physics.walls.z - 0.4

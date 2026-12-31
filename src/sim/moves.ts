@@ -24,6 +24,8 @@ export class Moves {
   /** On the way down in a Slam, and the height it began at. */
   slamming = false
   private slamFrom = 0
+  /** Something the skill left on you still lasts, such as Afterguard. */
+  lasting = false
   /** Rebound: seconds left to jump back up, and how high. */
   private reboundFor = 0; private reboundHeight = 0
   private nodes: ReadonlySet<string> = new Set()
@@ -49,13 +51,15 @@ export class Moves {
   reset(): void {
     this.stock = this.most; this.fuel = 1; this.buffer = this.returnFor = this.flight = this.reboundFor = 0
     this.p.dashTimer = this.p.dashJumpCooldown = 0
-    this.thrusting = this.climbing = this.returning = this.inAir = this.airDashed = this.slamming = false
+    this.thrusting = this.climbing = this.returning = this.inAir = this.airDashed = this.slamming = this.lasting = false
     this.trail.length = 0
   }
 
   /** Ends whatever is going on, without giving anything back. */
   halt(): void { this.p.dashTimer = this.returnFor = this.flight = this.reboundFor = 0; this.climbing = this.returning = this.thrusting = this.slamming = false; this.trail.length = 0 }
   private has(id: string): boolean { return this.nodes.has(id) }
+  /** The skill or something it started is still going on, a second press included. The wait only counts once it is over. */
+  get busy(): boolean { return this.p.dashTimer > 0 || this.flight > 0 || this.slamming || this.returnFor > 0 || this.returning || this.reboundFor > 0 || this.lasting }
   get most(): number { return this.has('rollThree') ? 3 : this.has('rollTwo') || this.has('leapCharge') || this.has('farCharge') ? 2 : 1 }
   /** In the middle of a roll that nothing can hurt. */
   get safe(): boolean { return this.p.dashTimer > 0 && this.has('rollSafe') }
@@ -96,7 +100,7 @@ export class Moves {
     const p = this.p, onGround = p.grounded || p.sinceGround < COYOTE
     this.sinceUse += dt
     if (p.grounded) this.airDashed = false
-    if (p.dashTimer <= 0 && this.flight <= 0 && !this.slamming && this.stock < this.most) {
+    if (!this.busy && this.stock < this.most) {
       p.dashJumpCooldown -= dt
       if (p.dashJumpCooldown <= 0) { this.stock++; p.dashJumpCooldown = this.stock < this.most ? this.wait(t) : 0 }
     }
@@ -161,7 +165,7 @@ export class Moves {
     this.dirZ = l > 0.01 ? wz / l : -Math.cos(cmd.yaw)
     this.buffer = 0; this.inAir = air; this.climbing = false; this.startY = p.y
     if (air) { this.airDashed = true; this.airSpeed = Math.min(MOVES.airDashMost, Math.max(t.dashJumpSpeed, Math.hypot(p.vx, p.vz) + MOVES.airDashAdds)) }
-    else { if (this.stock === this.most) p.dashJumpCooldown = this.wait(t); this.stock-- }      // starts counting once the dash is over
+    else { if (this.stock === this.most) p.dashJumpCooldown = this.wait(t); this.stock-- }
     p.dashTimer = this.dashTime(t)
     if (this.has('farReturn')) { this.returnFor = MOVES.returnTime; this.trail.length = 0; this.trail.push(p.x, p.y, p.z) }
     this.used = true

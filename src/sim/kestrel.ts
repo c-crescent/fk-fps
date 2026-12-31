@@ -90,7 +90,7 @@ export class Kestrel extends Machine {
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
     const { t, player: p, events } = ctx
     this.tickTimers(dt)
-    const at = this.fooled ? ctx.ghost : p, toPlayer = Math.atan2(at.x - this.x, at.z - this.z)
+    const at = this.prey(ctx), toPlayer = Math.atan2(at.x - this.x, at.z - this.z)
     this.rest = Math.max(0, this.rest - dt * this.tempo); this.goalFor -= dt; this.burned -= dt
     if (this.shouldThink(ctx.tick)) {
       this.sees = this.physics.sees(this.x, this.y + NOSE.up, this.z, p.x, p.y + PLAYER.eye * 0.75, p.z)

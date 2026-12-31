@@ -15,15 +15,15 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Vector | Complete: rifle, dash, grenade, and all three upgrade trees |
 | Deadeye | Complete: revolver, dodge roll, dual wielding, and all three upgrade trees |
 | Utility and Stats cards | Complete, shared by all classes |
-| Reaver | Built and on main, from a proposal the owner has not reviewed: shotgun, Blink, Reap, and all three upgrade trees |
+| Reaver | Built: shotgun, Blink, Reap, and all three upgrade trees. The Shotgun tree (Shield, Sword, Double) and the Blink tree (Burst, Delayed, Extra Charge) are the owner's own design; the owner has not reviewed the rest |
 | Cycle 2 | First playable version, on main: Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has not reviewed its design or numbers |
 
-With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed. With the Adder changes below: 551 tests.
+With the Dodge Roll tree, Reaver and cycle 2 combined, all 542 tests and the three browser checks passed. With the Adder changes below: 551 tests. With the Reaver's new Shotgun and Blink trees and the cooldown rule: 563 tests and the three browser checks.
 
 **Not yet confirmed by a person:** how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-The owner's review of Reaver and of cycle 2: their designs, numbers and names are all proposals. Still missing: the Adder as a normal enemy, which cycle 3 needs.
+The owner's review of Reaver and of cycle 2. Proposals so far: all of cycle 2, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Still missing: the Adder as a normal enemy, which cycle 3 needs.
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
@@ -46,6 +46,8 @@ Open question: should shock tiles react to machines as well? They react only to 
 - The owner asked for a bigger, longer Adder: 12 segments, about 31 m. Its body stays 1.15 m high on purpose, because an ordinary jump has to clear it to get out of the coil; only the head is higher. The coil's radius fits the body's length, so the ring just closes.
 - The Adder's body follows the exact path of its head. Its head can only turn so far from its neck and backs out when wedged, or segments would overlap. `tests/adder.test.ts` measures this and prints how long the fight takes.
 
+- `player.lure` in `src/sim/player.ts` makes machines go for a place instead of the player: the Reaver's Illusion and Vanish. A new machine should aim at `prey(ctx)` in `src/sim/machine.ts`, never at the player directly, so that this and Afterimage work on it.
+
 ## Rules that are easy to break
 - Every machine is always vulnerable. No bonus damage during openings; weak points are the only bonus.
 - Every attack has a visible and audible warning and can be dodged. Big attacks take turns.
@@ -55,7 +57,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 
 ## How to add an upgrade tree
 1. Put the cards in the class's trees in `src/content/upgrades.ts` (`TREES` for Vector, `DEADEYE_TREES` for Deadeye). The offers in `src/sim/build.ts` then pick them up.
-2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts` for how the player moves, `src/sim/roll.ts` for what Deadeye's roll does to everything else. Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding.
+2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts` for how the player moves, `src/sim/roll.ts` for what Deadeye's roll does to everything else. The Reaver has its own files: `src/content/reaver.ts`, `src/sim/shotgun.ts`, `src/sim/arms.ts` for what its left hand holds, `src/sim/blink.ts` and `src/sim/reap.ts`. Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding.
 3. The menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
 
 A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), so `damage` means revolver damage while Deadeye is played. Stat upgrades then work for every class without extra code.

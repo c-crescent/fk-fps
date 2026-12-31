@@ -46,11 +46,11 @@ export class Stomper extends Machine {
   private enter(s: StomperState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx
+    const { t, player: p, events } = ctx, at = this.lured ? p.lure : p
     this.tickTimers(dt)
     this.ptilt = this.tilt
     this.rest = Math.max(0, this.rest - dt * this.tempo)
-    const dx = p.x - this.x, dz = p.z - this.z, dy = p.y - this.y, dist = Math.hypot(dx, dz) || 0.001
+    const dx = at.x - this.x, dz = at.z - this.z, dy = at.y - this.y, dist = Math.hypot(dx, dz) || 0.001
     // It does not aim, so a ghost halves its reach instead
     const range = t.shockRange * (this.fooled ? GRENADE.ghostRing : 1)
     let wx = 0, wz = 0, turn = 3
@@ -64,7 +64,7 @@ export class Stomper extends Machine {
           this.enter('raise'); events.push('raise', this.x, this.y + 1.5, this.z)
           break
         }
-        if (this.shouldThink(ctx.tick)) this.followPath(ctx.bigNav, p)
+        if (this.shouldThink(ctx.tick)) this.followPath(ctx.bigNav, at)
         // Close enough: hold the ground instead of walking over the player, but only where it can also slam
         if (dist < 4.5 && dy > -0.6 && dy < 1) break
         const l = Math.hypot(this.goX, this.goZ) || 1
