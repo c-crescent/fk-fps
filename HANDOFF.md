@@ -28,6 +28,7 @@ Changes from the owner's playtests of 0.1. Built from proposals the owner has no
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
 ## Latest decisions
+- Missile Volley (`src/sim/volley.ts`) replaced the Shoulder Turret. The owner wants a builder class later and keeps automated helpers for it; what the turret did is in DESIGN.md. The volley's numbers are first guesses (UPGRADES.md).
 - The owner's unlocks: Vector from the start, Deadeye after the first Kestrel, Reaver after the second (`UNLOCK_AT` in `src/content/kits.ts`). The count is kept in the browser. Runs started with "Try a…" or "Start in" do not count (not confirmed by the owner). Upgrades have no unlocks.
 - The owner picked the Night yard style for 0.2. It has two halves: `src/content/looks.ts` for the rooms and light, and the blocks at the top and end of `src/ui/style.css` for the interface. Room data keeps the light theme's colours; the dark look swaps them. New machine parts should use `flat()` from `rig.ts`, or they vanish in the dark.
 - The rows at the crosshair are in `src/ui/reticle.ts`. The owner's rules: one thing per row, and no upgrade may hide or move an ability's cooldown there. So above is the right mouse button, below is Shift, a reload is a circle of its own (as in Deadlock), Q stays in its corner, and a shield's health is right above yours. `tests/reticle.test.ts` checks this for every build. How see-through they are is `--rest`, `--busy` and `--ready` at the end of `style.css`.

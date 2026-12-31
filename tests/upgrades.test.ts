@@ -267,9 +267,45 @@ describe('rifle tree', () => {
     }
     expect(behind(['lockOn', 'lockWalls'])).toBeCloseTo(10); expect(behind(['lockOn'])).toBe(0)
   })
-  it('Shoulder Turret: shoots by itself for 6 seconds, even behind you', () => {
-    const w = armed(['lockOn', 'lockTurret']); w.player.teleport(0, 0, 14); const m = dummy(w, 0, 0, 24); run(w, 0.05, { alt: true }); run(w, 8); expect(w.stats.shots).toBe(0)
-    const shots = lost(m) / 12; expect(shots).toBeGreaterThan(44); expect(shots).toBeLessThan(49); expect(w.rifle.active).toBe(0)
+  describe('Missile Volley', () => {
+    const VOLLEY = ['lockOn', 'lockVolley'], hold = { altHeld: true }, each = DEFAULT_TUNING.damage * RIFLE.volleyDamage
+    const flat = { pitch: LOW }
+    it('sweeping marks each small machine once; letting go sends one missile to each', () => {
+      const w = armed(VOLLEY), all = [-6, -2, 2, 6].map((x, i) => dummy(w, i, x, 12, 80)); let yaw = 0.6
+      run(w, 0.7, { ...hold, ...flat }, (c) => { yaw -= 1.2 / (0.7 * STEP_HZ); c.yaw = yaw }); expect(w.rifle.marks.map((m) => m.n)).toEqual([1, 1, 1, 1]); expect(count(w, 'missile')).toBe(0)
+      // Looking away does not matter any more
+      run(w, 2, { yaw: 3 }); expect(count(w, 'missile')).toBe(4); expect(all.every((m) => !m.alive)).toBe(true); expect(w.stats.kills).toBe(4); expect(w.stats.shots).toBe(0)
+    })
+    it('big machines take up to six, one after the other, and never more than it takes to destroy them', () => {
+      const w = armed(VOLLEY), m = dummy(w, 0, 0, 12); run(w, 0.3, { ...hold, ...flat }); expect(w.rifle.salvo.count).toBe(2); run(w, 2, { ...hold, ...flat }); expect(w.rifle.salvo.count).toBe(6)
+      run(w, 2); expect(lost(m)).toBeCloseTo(6 * each); expect(w.rifle.marks).toHaveLength(0)
+      const two = armed(VOLLEY); dummy(two, 0, 0, 12, 110); run(two, 2, { ...hold, ...flat }); expect(two.rifle.salvo.count).toBe(2)
+    })
+    it('waits 6 seconds, counted from the last missile; a hold over nothing costs nothing', () => {
+      const w = armed(VOLLEY); run(w, 0.5, { ...hold, yaw: 3 }); run(w, 0.1); expect(w.rifle.altUsable).toBe(true); expect(w.rifle.salvo.out).toBe(false)
+      const m = dummy(w, 0, 0, 0); run(w, 0.02, { alt: true, ...flat }); expect(w.rifle.salvo.out).toBe(true); run(w, 3, hold, () => { if (w.rifle.salvo.out) expect(w.rifle.cooldown).toBe(0); return !w.rifle.salvo.out })
+      expect(lost(m)).toBeCloseTo(each); expect(w.rifle.cooldown).toBeCloseTo(RIFLE.volleyCooldown); run(w, RIFLE.volleyCooldown - 0.1, { ...hold, ...flat }); expect(w.rifle.salvo.aiming).toBe(false); run(w, 0.2, { ...hold, ...flat }); expect(w.rifle.salvo.aiming).toBe(true)
+    })
+    it('hits machines close by, far off and high up without circling them', () => {
+      for (const [x, z, y] of [[0, 21.8, 0], [1.5, 20, 0], [0, 14, 5], [0, -8, 6]] as const) {
+        const w = armed(VOLLEY), m = dummy(w, 0, x, z, 1e5, y), yaw = Math.atan2(-x, 24 - z), pitch = Math.atan2(m.centerY - 1.62, 24 - z)
+        run(w, 1.5, { ...hold, yaw, pitch }); expect(w.rifle.salvo.count).toBe(6); run(w, 0.02, { yaw, pitch }); const s = run(w, 4, { yaw, pitch }, () => !w.rifle.salvo.out); expect(s).toBeLessThan(1.8); expect(lost(m), `${x} ${y} ${z}`).toBeCloseTo(6 * each)
+      }
+    })
+    it('a destroyed machine frees its marks, also when it comes back in the same body', () => {
+      const w = armed(VOLLEY), m = dummy(w, 0, 0, 12); run(w, 2, { ...hold, ...flat }); w.rifle.died(m, w.tuning); m.spawn(10, 0, 0, w.tuning); expect(w.rifle.salvo.count).toBe(0)
+      run(w, 0.1, { yaw: 3 }); expect(w.rifle.salvo.out).toBe(false)
+      const f = armed(VOLLEY), n = dummy(f, 0, 0, -10); run(f, 2, { ...hold, ...flat }); run(f, 0.5); f.rifle.died(n, f.tuning); n.x = 15; run(f, 5); expect(f.rifle.salvo.out).toBe(false); expect(lost(n)).toBe(0)
+    })
+    it('a stun does not let go of the marks, and a new room does', () => {
+      const w = armed(VOLLEY); dummy(w, 0, 0, 12); run(w, 0.5, { ...hold, ...flat }); w.player.stunFor = 0.4; run(w, 0.6, { ...hold, ...flat }); expect(w.rifle.salvo.aiming).toBe(true); expect(count(w, 'missile')).toBe(0)
+      run(w, 0.1); expect(w.rifle.salvo.out).toBe(true); w.enter(1); expect(w.rifle.salvo.count).toBe(0); run(w, 0.05); expect(w.rifle.cooldown).toBeGreaterThan(5)
+    })
+    it('walls hide machines from it, and a lock that was running ends when you take it', () => {
+      const w = armed(VOLLEY); dummy(w, 0, 12, 22); run(w, 0.5, { ...hold, ...flat }); expect(w.rifle.marks).toHaveLength(0)
+      const l = armed(['lockOn']); dummy(l, 0, 0, 12); run(l, 0.1, { alt: true, ...flat }); expect(l.rifle.active).toBeGreaterThan(0)
+      l.offer = [{ type: 'tree', category: 'weapon', id: 'lockVolley', title: '', text: '' }]; l.choose(0); expect(l.rifle.active).toBe(0); expect(l.rifle.cooldown).toBe(RIFLE.lockCooldown); expect(l.rifle.marks).toHaveLength(0)
+    })
   })
   it('every path survives a real fight and replays identically', () => {
     for (const v of TREES.weapon) for (const n of v.next!) {
@@ -277,7 +313,7 @@ describe('rifle tree', () => {
         const w = armed([v.id, n.id], { health: 1e6, startWave: 6 }); w.fight!.nextIn(0.1); let k = 0
         run(w, 12, { fire: true }, (c) => {
           if (w.offer) w.choose(0)
-          const p = w.player, m = w.fight!.machines.find((x) => x.alive); c.alt = k++ % 60 === 0; c.right = k % 200 < 100 ? 1 : -1
+          const p = w.player, m = w.fight!.machines.find((x) => x.alive); c.alt = k % 60 === 0; c.altHeld = k++ % 60 < 40; c.right = k % 200 < 100 ? 1 : -1
           if (m) { c.yaw = Math.atan2(p.x - m.x, p.z - m.z); c.pitch = Math.atan2(m.centerY - p.y - 1.62, Math.hypot(p.x - m.x, p.z - m.z)) }
         })
         return w
@@ -285,7 +321,6 @@ describe('rifle tree', () => {
       const a = play(); expect(a.stats.kills, n.id).toBeGreaterThan(3); expect(play().hash(), n.id).toBe(a.hash())
     }
   }, 60000)
-  it('keeps its numbers sane', () => { expect(RIFLE.turretRate * RIFLE.turretDamage).toBeLessThan(DEFAULT_TUNING.fireRate) })
 })
 
 describe('dash tree', () => {

@@ -95,7 +95,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.blinks.group, this.arms.group, this.hazards.group, this.marks.mesh)
+    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.blinks.group, this.arms.group, this.hazards.group, this.marks.group)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -309,7 +309,11 @@ export class View {
           this.shake = Math.min(1, this.shake + Math.max(0, 0.22 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 60))
           break
         }
-        case 'turret': this.gun.turretFire(); this.muzzle.set(-0.42, 0.14, -1).applyMatrix4(this.camera.matrixWorld); fx.tracer(this.muzzle, e.x, e.y, e.z, 0.018, 0xffd23d, 16); break
+        case 'missile': this.gun.launcherFire(); this.shake = Math.min(1, this.shake + 0.08); break
+        case 'missileHit':
+          this.shots.explode(e.x, e.y, e.z, e.value); fx.burst(e.x, e.y, e.z, e.nx, e.ny + 0.3, e.nz, 16, 7, 0.07, 0xff8a2a)
+          this.shake = Math.min(1, this.shake + Math.max(0, 0.2 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 60))
+          break
         case 'hitWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 7, 3.2, 0.035, 0x4c5358); fx.mark(e.x, e.y, e.z, e.nx, e.ny, e.nz); break
         case 'hitTarget': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.weak ? 12 : 6, 4.2, 0.045, e.weak ? 0xffffff : ACCENT); break
         case 'kill':
@@ -472,9 +476,7 @@ export class View {
       this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, leftHand(world))
-      const foe = world.rifle.turretTarget
-      const ty = foe ? Math.atan2(x - foe.x, z - foe.z) - yaw : 0
-      this.gun.updateTurret(dt, world.rifle.turretOn, Math.atan2(Math.sin(ty), Math.cos(ty)), foe ? Math.atan2(foe.y + 1 - y, Math.hypot(foe.x - x, foe.z - z)) - pitch : 0)
+      this.gun.updateLauncher(dt, world.rifle.salvo.aiming || world.rifle.salvo.out)
       // Behind the scope the gun itself is out of sight
       if (scope < 0.6) { r.clearDepth(); r.render(this.gun.scene, this.gun.camera) }
     }

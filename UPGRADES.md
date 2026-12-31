@@ -38,13 +38,18 @@ A Weapon card shows one variant. If you do not take it, the next Weapon card is 
 | | | **Explosive third**: the last bullet of each three-shot burst does explosive damage |
 | **Lock-on** | Right click (with a cooldown) locks on to enemies in front; shots do not miss while it lasts | **Headshots**: can hit the weak point if the reticle is close enough to it |
 | | | **Through walls**: locks on behind walls and pierces them for reduced damage |
-| | | **Shoulder turret**: summons a turret that aims by itself, instead of locking on |
+| | | **Missile Volley**: instead of locking on, hold right click and sweep to mark up to six targets, then release to fire a homing missile at each |
 
 Notes
 - Through walls is possible: the game already knows where walls are along a shot. Locked enemies need an outline visible through walls.
 - Right click belongs to the weapon; the dash is on Shift only.
 - Numbers are in `RIFLE` in `src/content/upgrades.ts`. Damage is a multiple of the rifle's damage, so weapon damage upgrades keep counting.
 - Reading: Fork splits towards several enemies behind the first; Pierce carries on in a straight line.
+- Missile Volley replaced the Shoulder Turret, because the owner wants to keep automated helpers for a builder class (DESIGN.md). Its numbers and these readings are first guesses:
+  - A missile does 4 times the rifle's damage (80), which destroys a Scrapper, Gunner or Squib. It has no blast, does not hit weak points and loses nothing over distance.
+  - It marks what is within 5° of the crosshair, in plain sight and up to 50 m away: a new machine every 0.06 s, the same one again every 0.2 s. No machine gets more marks than it takes to destroy it, so small ones take one (a Lancer two) and big ones up to all six.
+  - Marks stay while the button is held, even behind a wall, where they turn blue: missiles steer, but walls stop them. The rifle keeps firing meanwhile.
+  - The wait is 6 s and starts when the last missile has landed or gone. Letting go with nothing marked costs nothing. A stun does not let go.
 
 ### Revolver (Deadeye)
 | Level 1 | What it does | Level 2: one of |

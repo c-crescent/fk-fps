@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RIFLE } from '../content/upgrades'
 import type { World } from '../sim/world'
 import { SHOT_COLOR } from './gunners'
 import { lerp } from './rig'
@@ -13,6 +14,7 @@ export class ShotView {
   private readonly grenades: THREE.InstancedMesh
   private readonly shade = new THREE.Color()
   private readonly rounds: THREE.InstancedMesh
+  private readonly missiles: THREE.InstancedMesh; private readonly flames: THREE.InstancedMesh
   private readonly blasts: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; size: number }[] = []
   private nextBlast = 0
   private readonly o = new THREE.Object3D()
@@ -32,7 +34,10 @@ export class ShotView {
     this.grenades = make(new THREE.IcosahedronGeometry(0.15, 0), 0xffffff)
     this.rounds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: 0xff7a2c, fog: false }), 16)
     this.rounds.frustumCulled = false; this.rounds.count = 0
-    this.group.add(this.shell, this.core, this.grenades, this.rounds)
+    this.missiles = make(new THREE.ConeGeometry(0.075, 0.5, 6).rotateX(Math.PI / 2), 0xffffff)
+    this.flames = make(new THREE.CylinderGeometry(0.06, 0.005, 1.7, 6).rotateX(Math.PI / 2).translate(0, 0, -1.05), 0xffffff)
+    ;(this.flames.material as THREE.MeshBasicMaterial).color.set(0xff8a2a)
+    this.group.add(this.shell, this.core, this.grenades, this.rounds, this.missiles, this.flames)
     for (let i = 0; i < BLASTS; i++) {
       const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: 0xffa24a, transparent: true, depthWrite: false }))
       mesh.visible = false
@@ -65,6 +70,15 @@ export class ShotView {
       o.scale.setScalar(Math.min(1, (4 - r.life) * 6)); o.updateMatrix()
       this.rounds.setMatrixAt(k++, o.matrix)
     }
+    let v = 0
+    for (const m of world.rifle.salvo.missiles) {
+      if (!m.on) continue
+      o.position.set(lerp(m.px, m.x, alpha), lerp(m.py, m.y, alpha), lerp(m.pz, m.z, alpha))
+      o.lookAt(this.look.set(o.position.x + m.dx, o.position.y + m.dy, o.position.z + m.dz))
+      o.scale.setScalar(Math.min(1, (RIFLE.volleyLife - m.life) * 6)); o.updateMatrix()
+      this.missiles.setMatrixAt(v, o.matrix); this.flames.setMatrixAt(v++, o.matrix)
+    }
+    for (const m of [this.missiles, this.flames]) { m.count = v; if (v) m.instanceMatrix.needsUpdate = true }
     o.scale.setScalar(1)
     this.rounds.count = k; if (k) this.rounds.instanceMatrix.needsUpdate = true
     let q = 0

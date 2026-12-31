@@ -10,6 +10,7 @@ import { PLAYER, type Player } from './player'
 import type { Reap } from './reap'
 import type { Rng } from './rng'
 import type { Target } from './targets'
+import { Volley, type Mark } from './volley'
 import type { Weapon } from './weapon'
 
 export type Foe = Target | Machine
@@ -41,18 +42,18 @@ export class Rifle {
   charge = 0
   /** Charge the last railgun shot was fired with. */
   power = 1
-  /** Seconds the lock or the turret has left. */
+  /** Seconds the lock has left. */
   active = 0
   cooldown = 0
-  /** Machines locked on to right now; `open` tells whether you can see them. */
-  readonly marks: { foe: Foe; open: boolean }[] = []
+  /** Machines locked on to right now, or marked for a missile. */
+  readonly marks: Mark[] = []
+  /** Missile Volley, which replaces the lock. */
+  readonly salvo: Volley
   readonly rounds: Round[] = Array.from({ length: 16 }, () => ({ on: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, life: 0 }))
   protected nodes = new Set<string>()
   private tick = 0
-  private turretGap = 0
-  private turretAt: Foe | null = null
 
-  constructor(protected f: Field) {}
+  constructor(protected f: Field) { this.salvo = new Volley(f, this.marks) }
 
   /** Call whenever the build changes. */
   configure(build: Build, _t: Tuning): void {
@@ -61,27 +62,27 @@ export class Rifle {
     w.burst = n.has('burst') && !n.has('burstLauncher') ? 3 : 0
     w.rate = n.has('burstLauncher') ? RIFLE.launcherRate : n.has('burstArea') ? RIFLE.burstRate * RIFLE.areaRate : n.has('burst') ? RIFLE.burstRate : 1
     w.cost = n.has('burstLauncher') ? RIFLE.launcherCost : 1
+    // Taken while a lock was running: that lock is over
+    if (this.volleys && this.active > 0) { this.active = 0; this.marks.length = 0; this.cooldown = RIFLE.lockCooldown }
   }
   /** What is left of a hit on the player that came from (x, z). */
   guard(amount: number, _x: number, _z: number): number { return amount }
   /** A machine was destroyed, by anything. */
-  died(_m: Machine, _t: Tuning): void {}
-  clear(): void { for (const r of this.rounds) r.on = false; this.marks.length = 0; this.turretAt = null }
-  private get turret(): boolean { return this.nodes.has('lockTurret') }
+  died(m: Machine, _t: Tuning): void { if (this.volleys) this.salvo.forget(m) }
+  clear(): void { for (const r of this.rounds) r.on = false; this.marks.length = 0; this.salvo.clear() }
+  get volleys(): boolean { return this.nodes.has('lockVolley') }
   /** Name of what the right mouse button does, or null while it does nothing. */
-  get altName(): string | null { return this.nodes.has('railgun') ? 'Railgun' : this.turret ? 'Turret' : this.nodes.has('lockOn') ? 'Lock-on' : null }
+  get altName(): string | null { return this.nodes.has('railgun') ? 'Railgun' : this.volleys ? 'Volley' : this.nodes.has('lockOn') ? 'Lock-on' : null }
   /** 1 when the right mouse button is ready; drains while its effect runs. */
   get altReady(): number {
     if (this.nodes.has('railgun')) return this.charge
-    const time = this.turret ? RIFLE.turretTime : RIFLE.lockTime, wait = this.turret ? RIFLE.turretCooldown : RIFLE.lockCooldown
-    return this.active > 0 ? this.active / time : 1 - this.cooldown / wait
+    if (this.volleys) return this.salvo.out ? 0 : 1 - this.cooldown / RIFLE.volleyCooldown
+    return this.active > 0 ? this.active / RIFLE.lockTime : 1 - this.cooldown / RIFLE.lockCooldown
   }
   /** The railgun fires from a part charge, for the same part of its damage. */
   get canRail(): boolean { return this.charge >= RIFLE.railLeast }
   /** False while the right mouse button would do nothing. */
-  get altUsable(): boolean { return this.nodes.has('railgun') ? this.canRail : this.active > 0 || this.cooldown <= 0 }
-  get turretOn(): boolean { return this.turret && this.active > 0 }
-  get turretTarget(): Foe | null { return this.turretOn && this.turretAt?.alive ? this.turretAt : null }
+  get altUsable(): boolean { return this.nodes.has('railgun') ? this.canRail : this.active > 0 || (this.cooldown <= 0 && !this.salvo.out) }
 
   step(dt: number, cmd: Command, t: Tuning): void {
     const { events } = this.f
@@ -89,19 +90,23 @@ export class Rifle {
     this.flyRounds(dt, t)
     if (this.nodes.has('railgun')) { if (cmd.alt && this.canRail) { this.power = this.charge; this.charge = 0; this.rail(cmd, t) } return }
     if (!this.nodes.has('lockOn')) return
+    if (this.volleys) {
+      if (this.salvo.step(dt, cmd, t, this.cooldown <= 0)) { this.cooldown = RIFLE.volleyCooldown; events.push('lockEnd') }
+      else this.recharge(dt)
+      return
+    }
     if (this.active > 0) {
       this.active -= dt
-      if (this.active <= 0) { this.active = 0; this.marks.length = 0; this.turretAt = null; this.cooldown = this.turret ? RIFLE.turretCooldown : RIFLE.lockCooldown; events.push('lockEnd') }
-    } else if (this.cooldown > 0 && (this.cooldown = Math.max(0, this.cooldown - dt)) === 0) events.push('altReady')
+      if (this.active <= 0) { this.active = 0; this.marks.length = 0; this.cooldown = RIFLE.lockCooldown; events.push('lockEnd') }
+    } else this.recharge(dt)
     if (cmd.alt && this.active <= 0 && this.cooldown <= 0) {
-      this.active = this.turret ? RIFLE.turretTime : RIFLE.lockTime
-      this.tick = 0; this.turretGap = 0.25
+      this.active = RIFLE.lockTime
+      this.tick = 0
       events.push('lock')
     }
-    if (this.active <= 0) return
-    if (this.turret) this.runTurret(dt, t)
-    else if (this.tick % 4 === 0) this.findMarks(cmd)
+    if (this.active > 0 && this.tick % 4 === 0) this.findMarks(cmd)
   }
+  private recharge(dt: number): void { if (this.cooldown > 0 && (this.cooldown = Math.max(0, this.cooldown - dt)) === 0) this.f.events.push('altReady') }
 
   /** Where a shot goes: the reticle, moved by recoil and by chance within a cone. */
   protected aim(cmd: Command, degrees: number): { dx: number; dy: number; dz: number } {
@@ -129,7 +134,7 @@ export class Rifle {
     stats.shots++
     weapon.kick(t)
     if (n.has('burstLauncher')) { this.launch(ox, oy, oz, dx, dy, dz); return }
-    if (n.has('lockOn') && !this.turret && this.active > 0 && this.lockedShot(cmd, t)) return
+    if (n.has('lockOn') && this.active > 0 && this.lockedShot(cmd, t)) return
 
     const h = this.trace(ox, oy, oz, dx, dy, dz)
     events.push('shot', h.x, h.y, h.z, dx, dy, dz, h.d, weapon.second)
@@ -229,12 +234,12 @@ export class Rifle {
     for (const foe of this.f.foes) {
       if (!foe.alive || Math.hypot(foe.x - p.x, foe.z - p.z) > RIFLE.lockReach || this.aimAt(cmd, foe.x, centre(foe), foe.z) < limit) continue
       const open = physics.sees(p.x, eye, p.z, foe.x, centre(foe), foe.z)
-      if (open || this.nodes.has('lockWalls')) this.marks.push({ foe, open })
+      if (open || this.nodes.has('lockWalls')) this.marks.push({ foe, open, n: 1 })
     }
   }
   /** Sends the shot to the locked machine closest to the reticle. False when nothing is locked. */
   private lockedShot(cmd: Command, t: Tuning): boolean {
-    let best: { foe: Foe; open: boolean } | null = null, most = -2
+    let best: Mark | null = null, most = -2
     for (const m of this.marks) {
       if (!m.foe.alive) continue
       // Machines in plain sight come first
@@ -261,29 +266,6 @@ export class Rifle {
     if (weak) stats.weakHits++
     this.f.wound(foe, t.damage * (weak ? t.weakPointMultiplier : 1) * (best.open ? 1 : RIFLE.wallDamage) * this.reach(g.l - back, t), x, y, z, -g.dx, -g.dy, -g.dz, g.dx, g.dy, g.dz, weak)
     return true
-  }
-
-  // --- Shoulder turret ---
-
-  private runTurret(dt: number, t: Tuning): void {
-    const { player: p, physics, events } = this.f, eye = p.y + PLAYER.eye + 0.1
-    if (this.tick % 12 === 0 || !this.turretAt?.alive) {
-      let near = RIFLE.turretReach
-      this.turretAt = null
-      for (const foe of this.f.foes) {
-        const d = Math.hypot(foe.x - p.x, foe.z - p.z)
-        if (foe.alive && d < near && physics.sees(p.x, eye, p.z, foe.x, centre(foe), foe.z)) { near = d; this.turretAt = foe }
-      }
-    }
-    this.turretGap -= dt
-    const foe = this.turretAt
-    if (!foe || this.turretGap > 0) return
-    this.turretGap += 1 / RIFLE.turretRate
-    if (this.turretGap < 0) this.turretGap = 0
-    const dx = foe.x - p.x, dy = centre(foe) - eye, dz = foe.z - p.z, l = Math.hypot(dx, dy, dz) || 1, back = Math.min(l * 0.5, 'kind' in foe ? foe.shape.radius : 0.4)
-    const x = foe.x - (dx / l) * back, y = centre(foe) - (dy / l) * back, z = foe.z - (dz / l) * back
-    events.push('turret', x, y, z, dx / l, dy / l, dz / l, l)
-    this.f.wound(foe, t.damage * RIFLE.turretDamage * this.reach(l, t), x, y, z, -dx / l, -dy / l, -dz / l, dx / l, dy / l, dz / l, false)
   }
 
   // --- Grenade launcher ---

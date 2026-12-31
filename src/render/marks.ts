@@ -6,9 +6,12 @@ const MOST = 40
 
 /** Brackets around machines you are locked on to. Drawn over everything, so they show through walls. */
 export class MarkView {
-  readonly mesh: THREE.InstancedMesh
+  readonly group = new THREE.Group()
+  private readonly mesh: THREE.InstancedMesh
+  private readonly dots: THREE.InstancedMesh
   private readonly o = new THREE.Object3D()
   private readonly tint = new THREE.Color()
+  private readonly middle = new THREE.Vector3()
 
   constructor() {
     // Two brackets, left and right, of a unit square
@@ -20,14 +23,15 @@ export class MarkView {
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true, fog: false, side: THREE.DoubleSide }), MOST)
-    this.mesh.setColorAt(0, this.tint)
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.count = 0
+    const paint = new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true, fog: false, side: THREE.DoubleSide })
+    this.mesh = new THREE.InstancedMesh(g, paint, MOST)
+    this.dots = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateZ(Math.PI / 4), paint, MOST)
+    for (const m of [this.mesh, this.dots]) { m.setColorAt(0, this.tint); m.frustumCulled = false; m.renderOrder = 10; m.count = 0; this.group.add(m) }
   }
 
   update(world: World, alpha: number, camera: THREE.Camera): void {
     const { marks } = world.rifle, o = this.o
-    let n = 0
+    let n = 0, k = 0
     for (const m of marks) {
       const f = m.foe
       if (!f.alive || n >= MOST) continue
@@ -35,10 +39,20 @@ export class MarkView {
       o.position.set(lerp(f.px, f.x, alpha), lerp(f.py, f.y, alpha) + tall * 0.52, lerp(f.pz, f.z, alpha))
       o.quaternion.copy(camera.quaternion)
       const far = o.position.distanceTo(camera.position)
-      o.scale.setScalar(Math.max(tall * 0.62, far * 0.022)); o.updateMatrix()
-      this.mesh.setMatrixAt(n, o.matrix); this.mesh.setColorAt(n, this.tint.set(m.open ? 0xffd23d : 0x8fd0ff)); n++
+      const size = Math.max(tall * 0.62, far * 0.022)
+      this.tint.set(m.open ? 0xffd23d : 0x8fd0ff)
+      o.scale.setScalar(size); o.updateMatrix()
+      this.mesh.setMatrixAt(n, o.matrix); this.mesh.setColorAt(n++, this.tint)
+      if (!world.rifle.volleys) continue
+      // One dot per missile, in a row above the brackets
+      const dot = Math.max(0.07, far * 0.0065), middle = this.middle.copy(o.position)
+      o.scale.setScalar(dot)
+      for (let i = 0; i < m.n && k < MOST; i++) {
+        o.position.set((i - (m.n - 1) / 2) * dot * 3.2, size + dot * 2.6, 0).applyQuaternion(camera.quaternion).add(middle); o.updateMatrix()
+        this.dots.setMatrixAt(k, o.matrix); this.dots.setColorAt(k++, this.tint)
+      }
     }
-    this.mesh.count = n
-    if (n) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true }
+    this.mesh.count = n; this.dots.count = k
+    for (const m of [this.mesh, this.dots]) if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true }
   }
 }
