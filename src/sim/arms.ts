@@ -174,7 +174,7 @@ export class SwordArm extends Arm {
   /** Seconds since the last cut landed. */
   since = 9
   /** Winding up: seconds until the cut lands, and out of how many. */
-  private lands = 0; private full = 1
+  lands = 0; full = 1
   private want: 0 | 1 | 2 = 0
   /** Dash Cut under way. */
   private dash: { x: number; y: number; z: number; dx: number; dy: number; dz: number; time: number; far: number; done: Set<Foe> } | null = null
@@ -184,8 +184,6 @@ export class SwordArm extends Arm {
   override get usable(): boolean { return this.wait <= 0 && !this.dash }
   get dashing(): boolean { return !!this.dash }
   get two(): boolean { return this.has('swordTwo') }
-  /** How far a cut is wound up, 0 to 1. */
-  get wound(): number { return this.lands > 0 ? 1 - this.lands / this.full : 0 }
   private get blade(): typeof ARMS.one | typeof ARMS.two { return this.two ? ARMS.two : ARMS.one }
   override clear(): void { this.dash = null; this.pressed = this.asked = this.lands = 0 }
 

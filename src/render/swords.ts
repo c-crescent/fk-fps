@@ -1,0 +1,88 @@
+import * as THREE from 'three'
+import type { LeftHand } from './gun'
+
+type Swords = NonNullable<LeftHand['sword']>
+/** A plane tilted by `roll`, through a point near the shoulder. The blade swings in it like on a real arm, edge first, from angle `from` to `to` (radians, to the left of straight ahead). */
+interface Cut { x: number; y: number; roll: number; from: number; to: number }
+interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
+
+/** For the right hand. The left one mirrors them. */
+const DOWN: Cut = { x: 0.1, y: -0.2, roll: 0.72, from: -0.66, to: 0.8 }         // high right to low left
+const BACK: Cut = { x: -0.1, y: -0.2, roll: -0.66, from: 0.7, to: -0.8 }          // high left to low right
+const OPEN: Cut = { ...DOWN, from: DOWN.to, to: DOWN.from }                      // two swords: from crossed, back up and out
+const WIDE: Cut = { x: 0.05, y: -0.24, roll: 0.3, from: -1.1, to: 1.2 }         // Dash Cut
+/** How far the hand is from the shoulder, how much the blade leans out of the plane, and where on the blade the trail runs. */
+const ARM = 0.5, LEAN = 0.42, LONG = 1.25, TIP = 0.77 * LONG, MID = 0.5 * LONG
+const STRIKE = 0.1, AFTER = 0.09, HOLD = 0.2, TRAIL = 0.1, SEGMENTS = 28, DASH = 0.26
+const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), step = new THREE.Quaternion()
+
+/** One or two swords in your hands. The simulation decides when a cut lands; at that moment the blade crosses the middle of the screen. */
+export class SwordView {
+  private readonly hands: { blade: THREE.Object3D; trail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: Pose }[]
+  private turn = 0; private winding = false; private last = 9
+  private readonly goal: Pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() }
+
+  constructor(scene: THREE.Scene, sword: THREE.Object3D) {
+    this.hands = [0, 1].map(() => {
+      const g = new THREE.BufferGeometry(), index: number[] = []
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 6), 3).setUsage(THREE.DynamicDrawUsage))
+      // Pale at the tip, purple inside, and nothing at the far end
+      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: SEGMENTS + 1 }, (_, i) => { const k = (i / SEGMENTS) ** 1.5; return [0.75, 0.55, 1, 0.95 * k, 0.32, 0.1, 1, 0.35 * k] }).flat(), 4))
+      for (let i = 0; i < SEGMENTS; i++) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
+      g.setIndex(index)
+      const trail = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })), blade = sword.clone()
+      blade.scale.set(0.85, 0.85, LONG)
+      trail.frustumCulled = blade.visible = trail.visible = false; scene.add(blade, trail)
+      return { blade, trail, at: { p: new THREE.Vector3(0.27, -0.8, -0.45), q: new THREE.Quaternion() } }
+    })
+  }
+
+  /** `drawn`: how far the swords have replaced the shotgun, 0 to 1. `blow`: a melee strike with the hilt, 0 to 1. x and y sway with your steps. */
+  update(dt: number, w: Swords | undefined, drawn: number, blow: number, x: number, y: number): void {
+    if (!w || drawn < 0.02) { for (const h of this.hands) h.blade.visible = h.trail.visible = false; this.turn = 0; this.winding = false; return }
+    // Every new cut comes from the other side; after a pause it starts over
+    if (w.lands > 0 && !this.winding) this.turn = this.last > 1.3 ? 0 : this.turn + 1
+    if (w.dashing) this.turn = 0
+    this.winding = w.lands > 0; this.last = w.since
+    const cut = w.dashing || (this.dashed && w.since < DASH + HOLD) ? WIDE : this.turn % 2 === 0 ? DOWN : w.two ? OPEN : BACK
+    this.dashed = w.dashing || (this.dashed && w.since < DASH + HOLD && w.lands <= 0)
+    const strike = Math.min(STRIKE, w.full * 0.55), now = w.lands > 0 ? -w.lands : w.since
+    /** How far along the arc the blade is, `t` seconds after the cut landed. */
+    const along = (t: number) => cut === WIDE ? Math.min(1, Math.max(0, t / DASH)) : t < -strike ? 0 : t < 0 ? 0.5 * (1 + t / strike) ** 2 : t < AFTER ? 1 - 0.5 * (1 - t / AFTER) ** 2 : 1
+    const u = along(now), cutting = w.lands > 0 ? now > -strike : now < (cut === WIDE ? DASH : AFTER)
+    // Between two cuts the blade stays where the last one left it, ready for the way back
+    const wait = w.lands > 0 ? false : w.since < HOLD || (w.since < 0.95 && this.turn % 2 === 0 && cut !== WIDE)
+    this.hands.forEach((h, i) => {
+      const m = i ? -1 : 1, { goal } = this
+      h.blade.visible = i === 0 || w.two; h.trail.visible = false
+      if (!h.blade.visible) return
+      if (cutting || w.lands > 0 || wait) this.pose(goal, cut, u, m, w.lands > 0 && !cutting ? 0.3 : 0)
+      else { goal.p.set(m * 0.27, -0.24, -0.45); goal.q.setFromEuler(new THREE.Euler(0.55, m * -0.2, m * -0.3)) }
+      const k = cutting ? 1 : 1 - Math.exp(-(w.lands > 0 ? 4 / Math.max(0.03, w.full - strike) : 11) * dt)
+      h.at.p.lerp(goal.p, k); h.at.q.slerp(goal.q, k)
+      h.blade.position.copy(h.at.p); h.blade.quaternion.copy(h.at.q)
+      h.blade.position.x += x; h.blade.position.y += y - (1 - drawn) * 0.6; h.blade.position.z -= i ? 0 : blow * 0.2
+      const tail = along(now - TRAIL * (cut === WIDE ? 1.6 : 1))
+      if ((cutting || w.lands <= 0) && u - tail > 0.01) { h.trail.visible = true; h.trail.position.set(x, y, 0); this.streak(h.trail, cut, tail, u, m) }
+    })
+  }
+  private dashed = false
+  private readonly spot: Pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private readonly point = new THREE.Vector3()
+
+  /** The blade at `u` of the way. `lift` draws it back out of the plane a little, before the strike. */
+  private pose(out: Pose, c: Cut, u: number, m: number, lift: number): void {
+    out.q.setFromAxisAngle(Z, m * c.roll).multiply(step.setFromAxisAngle(Y, m * (c.from + (c.to - c.from) * u)))
+    out.p.set(0, 0, -ARM).applyQuaternion(out.q); out.p.x += m * c.x; out.p.y += c.y
+    out.q.multiply(step.setFromAxisAngle(X, LEAN + lift))
+  }
+  /** A crescent along the way of the tip: at its head as wide as the outer part of the blade, at its tail a point. */
+  private streak(mesh: THREE.Mesh, c: Cut, tail: number, head: number, m: number): void {
+    const a = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, at = this.spot
+    for (let i = 0; i <= SEGMENTS; i++) {
+      const k = i / SEGMENTS
+      this.pose(at, c, tail + (head - tail) * k, m, 0)
+      for (let j = 0; j < 2; j++) { const v = this.point.set(0, 0, -(j ? TIP - (TIP - MID) * k ** 1.4 : TIP)).applyQuaternion(at.q).add(at.p); a.setXYZ(2 * i + j, v.x, v.y, v.z) }
+    }
+    a.needsUpdate = true
+  }
+}
