@@ -209,7 +209,6 @@ export const DEFAULT_TUNING = {
   grenadeCooldown: 6,
   grenadeSpeed: 21,
 
-  fov: 100,
   headBob: 0.5,
   strafeTilt: 1.2,
   gunKick: 1,
@@ -448,7 +447,6 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'grenadeSpeed', label: 'Throw speed', min: 8, max: 45, step: 1, unit: 'm/s' },
   ] },
   { title: 'Camera', fields: [
-    { key: 'fov', label: 'Field of view', min: 70, max: 125, step: 1, unit: '°' },
     { key: 'headBob', label: 'Head bob', min: 0, max: 2, step: 0.1 },
     { key: 'strafeTilt', label: 'Strafe tilt', min: 0, max: 5, step: 0.1, unit: '°' },
     { key: 'gunKick', label: 'Gun kick', min: 0, max: 3, step: 0.1 },

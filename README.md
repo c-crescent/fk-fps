@@ -34,7 +34,9 @@ Your run is saved after every wave, so you can close the page and choose "Contin
 | Right mouse | Weapon upgrade, once you have one that uses it |
 | 1 and 2 | Shotgun and sword, or flamethrower and hammer, once you have that upgrade |
 | 1, 2, 3 | Choose an upgrade card |
-| Esc | Pause and menu |
+| Esc | Pause and menu, with your current upgrades |
+
+These are the defaults. Settings > Keys changes them, apart from Esc and the card numbers.
 
 ## Classes
 | Class | Weapon | Movement (Shift) | Special (Q) | Unlocked by |
@@ -68,7 +70,9 @@ Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Roo
 - **Dark** or **Light** changes the rooms and the menus. Dark is the default.
 - **High (Windows)** and **Balanced (Mac)** set resolution, shadows and effects together. If the game stutters, lower the resolution first.
 - **Reticle rows** sets how clearly the two curved rows at the crosshair show: right click above, Shift below, and the reload circle between them.
+- **Field of view** goes from 70° to 125°, measured across a 16:9 screen. The default is 100°.
 - Mouse sensitivity uses the same scale as Counter-Strike.
+- **Keys:** click a key, then press the new key or mouse button. If something else uses it, the two swap. Ctrl and Cmd cannot be used, because the browser closes the page on Ctrl+W.
 - **Debug** opens the testing tools: a target range, a live tuning panel (T), frame stats (F), a stress test, and ways to start with any class, upgrade or room. Runs that use "Try" or "Start in" do not count towards unlocks.
 
 ## Development

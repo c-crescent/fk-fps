@@ -148,11 +148,19 @@ export class Build {
 
   /** What the run has collected so far, for display. */
   summary(): string[] {
-    return [...(Object.keys(this.kit.trees) as Tree[]).flatMap((t) => this.walk(t).taken.map((n) => n.title)), ...[...this.owned].map((id) => UTILITIES[id].title),
-      ...this.changes()]
+    const { trees, utilities, stats } = this.overview()
+    return [...trees.flatMap((t) => t.taken.map((n) => n.title)), ...utilities.map((u) => u.title), ...stats.map((s) => s.text)]
+  }
+  /** The same in its parts, with what each upgrade does. Trees without an upgrade are left out. */
+  overview(): { trees: { tree: Tree; taken: TreeNode[] }[]; utilities: { id: UtilityId; title: string; text: string }[]; stats: { id: StatId; text: string; good: boolean }[] } {
+    return {
+      trees: (Object.keys(this.kit.trees) as Tree[]).map((tree) => ({ tree, taken: this.taken(tree) })).filter((t) => t.taken.length),
+      utilities: [...this.owned].map((id) => ({ id, ...UTILITIES[id] })),
+      stats: [...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => ({ id, text: statText(id, v, this.kit), good: v > 0 })),
+    }
   }
   /** Every changed stat with its total. */
-  changes(): string[] { return [...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v, this.kit)) }
+  changes(): string[] { return this.overview().stats.map((s) => s.text) }
 
   private change(id: StatId, by: number): void { this.sums.set(id, this.sum(id) + by) }
   private canRaise(id: StatId): boolean { const s = statOf(id); return s.how !== 'shorter' || this.sum(id) + s.up <= SHORTEST + 1e-9 }

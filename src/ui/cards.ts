@@ -6,7 +6,7 @@ import type { World } from '../sim/world'
 import { $ } from './dom'
 import { NODES, picture, STAT_PICTURES, UTILITY_PICTURES } from './pictures'
 
-const nodePicture = (kit: Kit, id: string) => NODES[(Object.keys(KITS) as KitId[]).find((k) => KITS[k] === kit)!][id]!
+export const nodePicture = (kit: Kit, id: string) => NODES[(Object.keys(KITS) as KitId[]).find((k) => KITS[k] === kit)!][id]!
 /** A held trigger from the fight must not pick a card by accident. */
 const GUARD = 350, SLIDE = 110
 
@@ -20,7 +20,8 @@ export class Cards {
   private slide = 0
   private since = 0
 
-  constructor(private pick: (index: number) => void) {}
+  /** `say` fills in the keys that a text names. */
+  constructor(private pick: (index: number) => void, private say: (text: string) => string) {}
 
   /** Shows the world's current offer, or hides when there is none. */
   update(world: World, visible: boolean): void {
@@ -73,7 +74,7 @@ export class Cards {
     if (c.type === 'stat') { pics.append(picture(STAT_PICTURES[c.up])); if (c.down) pics.append(picture(STAT_PICTURES[c.down], 'less')) }
     else pics.append(picture(c.type === 'tree' ? nodePicture(kit, c.id) : UTILITY_PICTURES[c.id]))
     add('h3', '', c.title)
-    if (c.type !== 'stat') add('p', '', c.text)
+    if (c.type !== 'stat') add('p', '', this.say(c.text))
     else {
       add('p', 'up', statText(c.up, statOf(c.up).up, kit))
       if (c.down) add('p', 'down', statText(c.down, -statOf(c.down).down, kit))

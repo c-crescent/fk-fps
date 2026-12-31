@@ -3,7 +3,7 @@ import type { TreeNode } from './upgrades'
 /** Tinker's trees. The design and the reasons behind the numbers are in UPGRADES.md. */
 export const TINKER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
   weapon: [
-    { id: 'repair', title: 'Repair', text: 'A hammer to switch to with 2; 1 is the flamethrower. It hits machines hard and repairs your turret.', next: [
+    { id: 'repair', title: 'Repair', text: 'A hammer to switch to with {second}; {first} is the flamethrower. It hits machines hard and repairs your turret.', next: [
       { id: 'repairDrone', title: 'Field Service', text: 'The hammer also repairs drones near you, and brings destroyed ones back sooner.' },
       { id: 'repairBoost', title: 'Overclock', text: 'A turret you strike with the hammer does 60% more damage for 8 seconds.' },
       { id: 'repairSteal', title: 'Salvage', text: 'Hitting machines with the hammer repairs your turret, however far away it is.' },
@@ -15,7 +15,7 @@ export const TINKER_TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]>
     ] },
     { id: 'burn', title: 'Burn', text: 'Everything your flames touch keeps burning for 3 seconds.', next: [
       { id: 'burnSpread', title: 'Spreading Fire', text: 'Burning machines set the ones close to them on fire.' },
-      { id: 'burnStream', title: 'Fire Stream', text: 'Hold the right mouse button for a narrow stream that reaches three times as far. Uses more fuel.' },
+      { id: 'burnStream', title: 'Fire Stream', text: 'Hold {alt} for a narrow stream that reaches three times as far. Uses more fuel.' },
       { id: 'burnWeak', title: 'Focused Flame', text: 'Flames hurt a weak point when your crosshair is on it.' },
     ] },
   ],

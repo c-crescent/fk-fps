@@ -220,7 +220,7 @@ describe('Reap tree', () => {
     const w = reaping(['harvest', 'harvestRush']); kill(w); expect(w.reap!.rush).toBeCloseTo(0.08); for (let i = 0; i < 6; i++) kill(w); expect(w.reap!.rush).toBeCloseTo(0.4); tap(w, { reload: true }); expect(w.weapon.reloading).toBeCloseTo(1.2 / 1.4, 1); run(w, 11); expect(w.weapon.fury).toBe(1)
   })
   it('Release: the label says when it works', () => {
-    const w = reaping(['overfill', 'overBlast']); expect(w.reap!.label).toBe('Reap'); w.reap!.heal(20, w.tuning); expect(w.reap!.label).toBe('Q: Release'); tap(w, { special: true }); expect(w.player.over).toBe(0); expect(w.reap!.label).toBe('Reap')
+    const w = reaping(['overfill', 'overBlast']); expect(w.reap!.label).toBe('Reap'); w.reap!.heal(20, w.tuning); expect(w.reap!.label).toBe('Release'); tap(w, { special: true }); expect(w.player.over).toBe(0); expect(w.reap!.label).toBe('Reap')
   })
   it('Drain Field: takes health from those near you and heals', () => {
     const w = reaping(['harvest', 'harvestDrain']); w.player.hp = 50; const m = put(w, 0, 4), far = put(w, 1, 12); run(w, 2); expect(lost(m)).toBeCloseTo(40, -1); expect(lost(far)).toBe(0); expect(w.player.hp).toBeGreaterThan(51)

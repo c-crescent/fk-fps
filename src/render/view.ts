@@ -474,7 +474,7 @@ export class View {
     const dual = alive ? world.dual : null, aim = dual ? lerp(dual.prevAim, dual.aim, alpha) : 0, smooth = (k: number) => k * k * (3 - 2 * k)
     this.gun.aim = smooth(aim)
     this.magnified = 1 + (REVOLVER.zoom - 1) * smooth(scope) + (DUAL.adsZoom - 1) * smooth(aim)
-    const fov = 2 * Math.atan((Math.tan(((t.fov + this.zoom * t.speedFov) * RAD) / 2) * (9 / 16)) / this.magnified) / RAD
+    const fov = 2 * Math.atan((Math.tan(((this.settings.fov + this.zoom * t.speedFov) * RAD) / 2) * (9 / 16)) / this.magnified) / RAD
     if (cam.fov !== fov || cam.userData.aspect !== cam.aspect) { cam.fov = fov; cam.userData.aspect = cam.aspect; cam.updateProjectionMatrix() }
 
     this.blast.intensity *= Math.exp(-32 * dt)

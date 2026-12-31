@@ -1,4 +1,5 @@
 import type { Command } from '../sim/command'
+import type { Action } from './keys'
 import type { Settings } from './settings'
 
 const COUNT_TO_RAD = (0.022 * Math.PI) / 180   // same scale as Counter-Strike and other Source games
@@ -17,10 +18,10 @@ export class Input {
   /** How much the view is enlarged. The mouse slows down with it, so aiming feels the same. */
   zoom = 1
   onLockChange: (locked: boolean) => void = () => {}
+  /** Keys and mouse buttons that are down, by code. */
   private readonly held = new Set<string>()
-  private fire = false
   private tapped = false   // a click shorter than one frame still fires once
-  private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false; private altHeld = false; private slot: 0 | 1 | 2 = 0
+  private jump = false; private movement = false; private reload = false; private melee = false; private special = false; private alt = false; private slot: 0 | 1 | 2 = 0
 
   constructor(private element: HTMLElement, private settings: Settings) {
     document.addEventListener('pointerlockchange', () => { this.release(); this.onLockChange(this.locked) })
@@ -34,33 +35,27 @@ export class Input {
     document.addEventListener('mousedown', (e) => {
       if (!this.locked) return
       if (this.onCard) { if (e.button === 0) this.onCard({ confirm: true }); return }
-      if (e.button === 0) this.fire = this.tapped = true
-      if (e.button === 1) { this.melee = true; e.preventDefault() }
-      if (e.button === 2) this.alt = this.altHeld = true
+      // The wheel would scroll, and the side buttons leave the page
+      if (e.button !== 0) e.preventDefault()
+      this.press(`Mouse${e.button}`)
     })
-    document.addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; if (e.button === 2) this.altHeld = false })
+    document.addEventListener('mouseup', (e) => { if (this.locked && e.button > 2) e.preventDefault(); this.held.delete(`Mouse${e.button}`) })
     document.addEventListener('contextmenu', (e) => { if (this.locked) e.preventDefault() })
     window.addEventListener('blur', () => this.release())
     document.addEventListener('keydown', (e) => {
       if (!this.locked) return
       if (!e.metaKey && !e.ctrlKey) e.preventDefault()
       if (e.repeat) return
-      this.held.add(e.code)
       if (this.onCard) {
+        this.held.add(e.code)
         const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code), pad = ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(e.code)
         if (digit >= 0 || pad >= 0) this.onCard({ digit: Math.max(digit, pad) })
-        else if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.onCard({ step: -1 })
-        else if (e.code === 'KeyD' || e.code === 'ArrowRight') this.onCard({ step: 1 })
-        else if (e.code === 'Space' || e.code === 'Enter') this.onCard({ confirm: true })
+        else if (this.is('left', e.code) || e.code === 'ArrowLeft') this.onCard({ step: -1 })
+        else if (this.is('right', e.code) || e.code === 'ArrowRight') this.onCard({ step: 1 })
+        else if (this.is('jump', e.code) || e.code === 'Enter') this.onCard({ confirm: true })
         return
       }
-      if (e.code === 'Space') this.jump = true
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.movement = true
-      if (e.code === 'KeyR') this.reload = true
-      if (e.code === 'Digit1' || e.code === 'Numpad1') this.slot = 1
-      if (e.code === 'Digit2' || e.code === 'Numpad2') this.slot = 2
-      if (e.code === 'KeyE' || e.code === 'KeyV') this.melee = true
-      if (e.code === 'KeyQ' || e.code === 'KeyG') this.special = true
+      this.press(e.code)
     })
     document.addEventListener('keyup', (e) => { this.held.delete(e.code) })
   }
@@ -80,18 +75,30 @@ export class Input {
   }
   unlock(): void { if (this.locked) document.exitPointerLock() }
 
-  private release(): void { this.held.clear(); this.tapped = this.fire = this.altHeld = this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false; this.slot = 0 }
-  private axis(plus: string, plus2: string, minus: string, minus2: string): number {
-    const h = this.held
-    return +(h.has(plus) || h.has(plus2)) - +(h.has(minus) || h.has(minus2))
+  private release(): void { this.held.clear(); this.tapped = this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false; this.slot = 0 }
+  private is(action: Action, code: string): boolean { return this.settings.keys[action].includes(code) }
+  /** Whether a key does something in a fight. */
+  uses(code: string): boolean { return Object.values(this.settings.keys).some((codes) => codes.includes(code)) }
+  private down(action: Action): boolean { for (const code of this.settings.keys[action]) if (this.held.has(code)) return true; return false }
+  private press(code: string): void {
+    this.held.add(code)
+    if (this.is('fire', code)) this.tapped = true
+    if (this.is('alt', code)) this.alt = true
+    if (this.is('jump', code)) this.jump = true
+    if (this.is('movement', code)) this.movement = true
+    if (this.is('reload', code)) this.reload = true
+    if (this.is('first', code)) this.slot = 1
+    if (this.is('second', code)) this.slot = 2
+    if (this.is('melee', code)) this.melee = true
+    if (this.is('special', code)) this.special = true
   }
 
   /** Fills the command for the next simulation step and consumes one-off presses. */
   read(cmd: Command): void {
-    cmd.forward = this.axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')
-    cmd.right = this.axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft')
+    cmd.forward = +this.down('forward') - +this.down('back')
+    cmd.right = +this.down('right') - +this.down('left')
     cmd.yaw = this.yaw; cmd.pitch = this.pitch
-    cmd.fire = this.fire || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.altHeld = this.altHeld; cmd.slot = this.slot; cmd.holdAim = this.settings.holdAim; cmd.movementHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
+    cmd.fire = this.down('fire') || this.tapped; this.tapped = false; cmd.jump = this.jump; cmd.movement = this.movement; cmd.reload = this.reload; cmd.melee = this.melee; cmd.special = this.special; cmd.alt = this.alt; cmd.altHeld = this.down('alt'); cmd.slot = this.slot; cmd.holdAim = this.settings.holdAim; cmd.movementHeld = this.down('movement')
     this.jump = this.movement = this.reload = this.melee = this.special = this.alt = false; this.slot = 0
   }
 }

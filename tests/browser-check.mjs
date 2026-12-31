@@ -1,4 +1,4 @@
-// Usage: browser-check.mjs [range|fight|run|saves]. Without an argument, runs all four side by side.
+// Usage: browser-check.mjs [range|fight|run|saves|settings]. Without an argument, runs all five, at most three at once.
 // Drives the built page in a real browser: real mouse and key events, screenshots, error capture.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -9,7 +9,9 @@ mkdirSync('test-output', { recursive: true })
 const part = process.argv[2]
 if (!part) {
   const { spawn } = await import('node:child_process')
-  const codes = await Promise.all(['range', 'fight', 'run', 'saves'].map((p) => new Promise((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', r))))
+  const parts = ['range', 'fight', 'run', 'saves', 'settings'], codes = []
+  // With a fourth, the long waves of 'run' take over 20 seconds on a 4-core machine and time out
+  await Promise.all([1, 2, 3].map(async () => { for (let p; (p = parts.shift());) codes.push(await new Promise((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', r))) }))
   process.exit(codes.some(Boolean) ? 1 : 0)
 }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
@@ -284,7 +286,7 @@ try {
     await page.evaluate(() => localStorage.setItem('gray-room:run:v1', '{"kit":"vector","wave":3')); await reload(); assert.equal(await page.isVisible('#saved'), false)
     await page.click('#play'); await wait(() => __game.mode === 'play' && __game.world.fight?.wave === 1)
   })
-  } else {
+  } else if (part === 'run') {
   await step('Fight starts', async () => { await page.click('#play'); await wait(() => __game.mode === 'play' && __game.world.fight?.wave === 1 && __game.world.fight.aliveCount > 0) })
   await step('the third wave leads to room 2, wave 9 to the boss, its end to the win screen; E goes on to cycle 2 and the Adder, and a click starts a new run', async () => {
     const jump = (wave) => page.evaluate((n) => { const w = __game.world, f = w.fight; for (const m of f.machines) if (m.alive) m.damage(1e6); f.queue.length = f.due = 0; f.wave = n - 1; f.nextIn(0.1)
@@ -330,6 +332,67 @@ try {
     await get(() => { __game.world.player.hp = 1 }); await wait(() => __game.world.deadFor > 0.7); await shot('7-dead')
     await page.mouse.click(400, 300); await wait(() => __game.world.deadFor < 0 && __game.world.player.hp === 100 && __game.world.tick < 600)
     assert.equal(await page.isVisible('#dead'), false)
+  })
+  } else if (part === 'settings') {
+  const menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
+  const ready = () => page.waitForSelector('#play:enabled', { timeout: 30000 })
+  const key = (action, place = 0) => page.locator(`[data-bind="${action} ${place}"]`)
+  const note = () => page.innerText('#key-note')
+  await step('field of view moves the picture, is kept, and comes over from the old tuning value', async () => {
+    assert.equal(await page.isVisible('#build'), false); await page.click('#tab-settings')
+    const lens = () => get(() => __game.view.camera.fov); const before = await lens()
+    await page.locator('#s-fov').fill('120'); assert.equal(await page.innerText('#o-fov'), '120°'); await wait((b) => __game.view.camera.fov > b + 5, before)
+    await page.reload(); await ready(); assert.equal(await page.inputValue('#s-fov'), '120')
+    await get(() => { const s = JSON.parse(localStorage.getItem('gray-room:v1')); delete s.settings.fov; delete s.settings.keys; s.tuning.fov = 85; localStorage.setItem('gray-room:v1', JSON.stringify(s)) })
+    await page.reload(); await ready(); assert.equal(await page.inputValue('#s-fov'), '85')
+  })
+  await step('keys change, swap, cancel and are kept', async () => {
+    await page.click('#change-keys'); await page.waitForTimeout(200); await shot('2-keys')
+    await key('special').click(); assert.equal(await key('special').innerText(), 'Press…'); await page.keyboard.press('KeyF'); assert.equal(await key('special').innerText(), 'F'); assert.match(await note(), /Special is now on F/)
+    await key('jump').click(); await page.keyboard.press('KeyR'); assert.equal(await key('reload').innerText(), 'Space'); await key('jump').click(); await page.keyboard.press('Space'); assert.equal(await key('jump').innerText(), 'Space'); assert.equal(await key('reload').innerText(), 'R')
+    // Space must not press the button again when it is let go
+    assert.equal(await page.locator('#key-list .waiting').count(), 0)
+    await key('jump').click(); await page.keyboard.press('Escape'); assert.equal(await key('jump').innerText(), 'Space'); await key('jump').click(); await page.keyboard.press('ControlLeft'); assert.match(await note(), /cannot be used/); await shot('3-refused')
+    await key('jump').click(); await page.keyboard.press('Backspace'); assert.match(await note(), /needs at least one key/)
+    // A left click elsewhere cancels; on the button itself it is taken, and does not start over
+    await key('alt').click(); await page.click('#keys-title'); assert.equal(await key('alt').innerText(), 'Right mouse')
+    await key('alt').click(); await key('alt').click(); assert.equal(await key('alt').innerText(), 'Left mouse'); assert.equal(await key('fire').innerText(), 'Right mouse'); await page.waitForTimeout(80); assert.equal(await page.locator('#key-list .waiting').count(), 0)
+    await key('movement').click(); await page.keyboard.press('KeyX'); await key('forward').click(); await page.keyboard.press('KeyI')
+    await page.reload(); await ready(); assert.equal(await page.innerText('[data-keys="forward left back right"]'), 'I A S D'); assert.equal(await page.innerText('[data-keys=movement]'), 'X or Right Shift'); assert.equal(await page.innerText('[data-keys=special]'), 'F or G')
+  })
+  await step('the changed keys play, and the old ones no longer do', async () => {
+    await page.click('#play'); await wait(() => __game.mode === 'play'); await get(() => { __game.world.fight.nextIn(1e9); __game.tuning.health = __game.world.player.hp = 1e6 })
+    assert.equal(await page.locator('#keys [data-debug-key=KeyF]').getAttribute('hidden'), ''); assert.deepEqual([await page.innerText('#dash kbd'), await page.innerText('#special kbd')], ['X', 'F'])
+    const z = await get(() => __game.world.player.z); await page.keyboard.down('KeyW'); await page.waitForTimeout(400); await page.keyboard.up('KeyW'); assert.ok(Math.abs(await get(() => __game.world.player.z) - z) < 0.1)
+    await page.keyboard.down('KeyI'); await wait((from) => Math.abs(__game.world.player.z - from) > 2, z); await page.keyboard.up('KeyI')
+    await page.keyboard.press('ShiftLeft'); await page.keyboard.press('KeyQ'); await page.waitForTimeout(300); assert.equal(await get(() => __game.world.player.dashJumpCooldown), 0); assert.equal(await get(() => __game.world.special.ready(__game.tuning)), 1)
+    await page.keyboard.press('KeyX'); await wait(() => __game.world.player.dashJumpCooldown > 0); await page.keyboard.press('KeyF'); await wait(() => __game.world.special.ready(__game.tuning) < 1)
+    await page.mouse.down(); await page.waitForTimeout(300); await page.mouse.up(); assert.equal(await get(() => __game.world.stats.shots), 0)
+    await page.mouse.down({ button: 'right' }); await wait(() => __game.world.stats.shots > 1); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(300); const shots = await get(() => __game.world.stats.shots); await page.waitForTimeout(300); assert.equal(await get(() => __game.world.stats.shots), shots)
+  })
+  await step('the pause screen shows the build and what it does, with the changed keys', async () => {
+    await menu(); assert.match(await page.innerText('#build'), /Your build\s+Vector\s+No upgrades yet/)
+    await page.click('#play'); await wait(() => __game.mode === 'play')
+    await get(() => {
+      const b = __game.world.build, tree = (category, id) => b.take({ type: 'tree', category, id }), stat = (up, down) => b.take({ type: 'stat', up, down })
+      tree('weapon', 'railgun'); tree('weapon', 'railPierce'); tree('movement', 'jetPack'); tree('special', 'sticky'); tree('special', 'acid')
+      for (const id of ['doubleJump', 'timedReload', 'finisher']) b.take({ type: 'utility', id }); stat('damage', 'health'); stat('damage', 'reload'); stat('runSpeed', 'melee'); stat('heal', 'magazine')
+    })
+    await menu(); const text = await page.innerText('#build'); await shot('4-paused')
+    for (const want of [/Rifle\s+Railgun\s+Rifle hits charge a railgun\. Left mouse button fires it/, /Pierce/, /Hold X to fly/, /Press R again/, /\+10% weapon damage/, /−8% melee/]) assert.match(text, want)
+    assert.equal(await page.isVisible('#owned'), false)
+    await get(() => { document.querySelector('#themes [data-theme=light]').click() }); await page.waitForTimeout(200); await shot('5-paused-light')
+    // Changing a key while paused changes the texts at once
+    await page.click('#change-keys'); await page.waitForTimeout(100); await shot('6-keys-light'); await key('movement').click(); await page.keyboard.press('KeyC'); assert.match(await page.innerText('#build'), /Hold C to fly/)
+    await page.setViewportSize({ width: 1000, height: 700 }); assert.equal(await page.isVisible('#build'), false); assert.match(await page.innerText('#owned'), /Upgrades: Railgun, Pierce/); await page.waitForTimeout(200); await shot('7-narrow')
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.click('#open-debug'); assert.equal(await page.isVisible('#build'), true); await page.waitForTimeout(200); await shot('8-wide-debug'); await page.click('#open-debug'); await page.setViewportSize({ width: 1280, height: 720 })
+  })
+  await step('cards and the end screen name the changed keys', async () => {
+    await page.click('#play'); await wait(() => __game.mode === 'play')
+    await get(() => { __game.world.offer = [{ type: 'tree', category: 'weapon', id: 'lockOn', title: 'Lock-on', text: '{alt}: for 3 seconds, shots cannot miss.' }, { type: 'utility', category: 'utility', id: 'timedReload', title: 'Timed Reload', text: 'Press {reload} again.' }] })
+    await wait(() => !document.querySelector('#cards').hidden); assert.match(await page.innerText('#card-row'), /Left mouse button: for 3 seconds[^]*Press R again/); await get(() => { __game.world.offer = null })
+    await get(() => { __game.world.safeFor = 0; __game.world.player.hp = 0.0001; __game.world.deadFor = 0.1 }); await wait(() => !document.querySelector('#dead').hidden); assert.match(await page.innerText('#dead .next'), /R or Right mouse: go again/)
+    await menu(); assert.match(await page.innerText('#build'), /Your last build/); await page.click('#keys-reset'); assert.equal(await key('movement').innerText(), 'Shift'); assert.equal(await page.innerText('#again-fire'), 'click')
   })
   }
   await step('no errors, no network requests', async () => { assert.deepEqual(errors, []); assert.deepEqual(requests, []) })

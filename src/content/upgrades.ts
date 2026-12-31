@@ -50,7 +50,7 @@ export const UTILITIES = {
   momentum: { title: 'Momentum', text: 'Kills shorten your movement cooldown. Bigger machines shorten it more.' },
   overhealth: { title: 'Overhealth', text: 'Your movement skill grants 15 extra health for 4 seconds.' },
   shield: { title: 'Shield', text: 'A 25-point shield that recharges after 5 seconds without being hit.' },
-  timedReload: { title: 'Timed Reload', text: 'Press R again inside the marked zone to finish a reload at once. A miss costs nothing.' },
+  timedReload: { title: 'Timed Reload', text: 'Press {reload} again inside the marked zone to finish a reload at once. A miss costs nothing.' },
   block: { title: 'Block', text: 'Melee sends shots back and stops mortar blasts. Recharges in 4 seconds after a block.' },
 } as const
 export type UtilityId = keyof typeof UTILITIES
@@ -65,7 +65,7 @@ export const UTILITY = {
 export interface TreeNode { id: string; title: string; text: string; next?: TreeNode[] }
 export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
   weapon: [
-    { id: 'railgun', title: 'Railgun', text: 'Rifle hits charge a railgun. Right mouse fires it from 20% charge; more charge, more damage.', next: [
+    { id: 'railgun', title: 'Railgun', text: 'Rifle hits charge a railgun. {alt} fires it from 20% charge; more charge, more damage.', next: [
       { id: 'railFork', title: 'Fork', text: 'The railgun shot splits towards up to 3 machines behind the one it hits.' },
       { id: 'railPierce', title: 'Pierce', text: 'The railgun shot goes through every machine in its path.' },
       { id: 'railBounce', title: 'Bounce', text: 'The railgun shot bounces once, off machines and walls, towards another machine.' },
@@ -75,7 +75,7 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
       { id: 'burstLauncher', title: 'Grenade Launcher', text: 'Fires small grenades that explode on contact. Each uses 3 rounds.' },
       { id: 'burstThird', title: 'Explosive Third', text: 'The last shot of every burst explodes.' },
     ] },
-    { id: 'lockOn', title: 'Lock-on', text: 'Right mouse button: for 3 seconds, shots cannot miss machines in front of you.', next: [
+    { id: 'lockOn', title: 'Lock-on', text: '{alt}: for 3 seconds, shots cannot miss machines in front of you.', next: [
       { id: 'lockHead', title: 'Headshots', text: 'Locked shots hit the weak point when you aim close to it.' },
       { id: 'lockWalls', title: 'Through Walls', text: 'Locks on behind walls too. Shots go through them for half damage.' },
       { id: 'lockVolley', title: 'Missile Volley', text: 'Instead of locking on, hold and sweep over machines to set up to 6 marks. Release to fire a homing missile at each. Big machines take several.' },
@@ -99,7 +99,7 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
     ] },
   ],
   movement: [
-    { id: 'dashJump', title: 'Dash Jump', text: 'A longer dash that Space cancels into a high leap at full speed.', next: [
+    { id: 'dashJump', title: 'Dash Jump', text: 'A longer dash that {jump} cancels into a high leap at full speed.', next: [
       { id: 'leapCharge', title: 'Second Charge', text: 'Holds two dashes.' },
       { id: 'leapAir', title: 'Air Dash', text: 'Dash once more in the air, on top of the speed you already have.' },
       { id: 'leapJump', title: 'Jump After Dash', text: 'Jump once more after the leap.' },
@@ -109,7 +109,7 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
       { id: 'farReturn', title: 'Backwards Dash', text: 'Press again within 2 seconds to go back to where the dash started.' },
       { id: 'farCharge', title: 'Second Charge', text: 'Holds two dashes.' },
     ] },
-    { id: 'jetPack', title: 'Jet Pack', text: 'Hold Shift to fly. Fuel refills on the ground.', next: [
+    { id: 'jetPack', title: 'Jet Pack', text: 'Hold {movement} to fly. Fuel refills on the ground.', next: [
       { id: 'jetBurst', title: 'Burst Start', text: 'Starting the jet pack launches you up and forward.' },
       { id: 'jetTimed', title: 'No Fuel', text: 'One press gives 3 seconds of free flight, then a cooldown.' },
       { id: 'jetHover', title: 'Hover', text: 'Slower, but stays up more than twice as long.' },
@@ -119,12 +119,12 @@ export const TREES: Record<'weapon' | 'special' | 'movement', TreeNode[]> = {
 /** Deadeye's trees. */
 export const DEADEYE_TREES: typeof TREES = {
   weapon: [
-    { id: 'sniper', title: 'Sniper', text: 'Hold the right mouse button to look through a scope. Much more damage per shot at any distance, but slower, and inaccurate without the scope.', next: [
+    { id: 'sniper', title: 'Sniper', text: 'Hold {alt} to look through a scope. Much more damage per shot at any distance, but slower, and inaccurate without the scope.', next: [
       { id: 'sniperCharge', title: 'Charged Shot', text: 'Damage grows while you stay zoomed in, up to 2.5 times. Every shot starts it over.' },
       { id: 'sniperQuick', title: 'Quick Scope', text: 'Zooms in much faster, and reloads much faster after a zoomed shot.' },
       { id: 'sniperHip', title: 'Combat Rifle', text: 'Shots without the scope become far more accurate.' },
     ] },
-    { id: 'fanning', title: 'Fanning', text: 'Right mouse button: fires every bullet left at once, in a cone.', next: [
+    { id: 'fanning', title: 'Fanning', text: '{alt}: fires every bullet left at once, in a cone.', next: [
       { id: 'fanSteady', title: 'Steady Hand', text: 'No cone: fanned bullets follow each other, and the gun climbs straight up. Pull down to hold it on target.' },
       { id: 'fanRicochet', title: 'Ricochet', text: 'Fanned bullets bounce once, off machines and walls, towards another machine.' },
       { id: 'fanTight', title: 'Tight Cone', text: 'A far narrower cone, but fanned bullets cannot hit weak points.' },
@@ -136,7 +136,7 @@ export const DEADEYE_TREES: typeof TREES = {
     ] },
   ],
   special: [
-    { id: 'ads', title: 'Aim Down Sights', text: 'While dual wielding, right mouse aims down both sights: a closer view, and far less damage lost over distance. Fanning moves to Q.', next: [
+    { id: 'ads', title: 'Aim Down Sights', text: 'While dual wielding, {alt} aims down both sights: a closer view, and far less damage lost over distance. Fanning moves to {special}.', next: [
       { id: 'adsPierce', title: 'Pierce', text: 'Aimed shots go through every machine in their path.' },
       { id: 'adsCrit', title: 'Critical Hits', text: 'While dual wielding, 30% of your bullets do double damage, aimed or not.' },
       { id: 'adsBlast', title: 'Volatile', text: 'Machines destroyed while you aim explode. The more health they had, the bigger the damage.' },
