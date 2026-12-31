@@ -1,12 +1,12 @@
 # Hand-off
 
-For whoever picks the project up next. Last updated for version 0.1, 31 December 2026.
+For whoever picks the project up next. Last updated for version 0.2, 31 December 2026.
 
 fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https://c-crescent.github.io/fk-fps/.
 [DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) every upgrade and its numbers, [CHANGELOG.md](CHANGELOG.md) what each version contains, [README.md](README.md) the player guide, commands and folders. This page only covers where things stand and what those files do not say.
 
 ## Where it stands
-**Version 0.1 is released.** The owner called it fine for now and stays open to changing anything. A full run works: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2.
+**Version 0.2 is the current release.** The owner stays open to changing anything. A full run works: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2.
 
 | Part | State |
 |---|---|
@@ -16,15 +16,15 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Deadeye | Complete: revolver, dodge roll, dual wielding, and all three upgrade trees |
 | Utility and Stats cards | Complete, shared by all classes |
 | Reaver | Built: shotgun, Blink, Reap, and all three upgrade trees. The Shotgun tree (Shield, Sword, Double) and the Blink tree (Burst, Delayed, Extra Charge) are the owner's own design; the owner has not reviewed the rest |
-| Tinker | Built for 0.2: flamethrower, turret, drone and all three trees, from the owner's list. Its numbers and the readings in UPGRADES.md are not reviewed |
+| Tinker | Built: flamethrower, turret, drone and all three trees, from the owner's list. Its numbers and the readings in UPGRADES.md are not reviewed |
 | Cycle 2 | Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has playtested the Adder and had it changed; the rest and the numbers are not reviewed |
 
-Version 0.1 passes all 567 tests and the three browser checks.
+Version 0.2 passes all 618 tests and the three browser checks.
 
 **Not yet confirmed by a person:** whether full runs with each class are fair and make you want another, how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-Changes from the owner's playtests of 0.1. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (music, saved runs, desktop package).
+Changes from the owner's playtests of 0.2. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (music, saved runs, desktop package).
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
@@ -73,7 +73,7 @@ A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), 
 ## How to release a version
 1. Add the version to the top of `CHANGELOG.md`, set it in `package.json` (`npm version --no-git-tag-version`), and update the download link in `README.md`.
 2. Run both test suites, push to `main`, and wait for the deployment.
-3. Make a GitHub release with a tag such as `v0.1.0` on that commit, with the changelog entry as its notes and `dist/index.html` attached as `fk-fps-0.1.html`. The page works offline.
+3. Make a GitHub release with a tag such as `v0.2.0` on that commit, with the changelog entry as its notes and `dist/index.html` attached as `fk-fps-0.2.html`. The page works offline.
 
 ## Working on it
 - `npm test`, then `npm run build` and `npm run test:browser`. The browser check tests the built page, so build first. Run the two suites one after the other: together they overload a 4-core machine and time out.
