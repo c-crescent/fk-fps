@@ -24,11 +24,12 @@ Version 0.2 passes all 618 tests and the three browser checks.
 **Not yet confirmed by a person:** whether full runs with each class are fair and make you want another, how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-Changes from the owner's playtests of 0.2. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (music, saved runs, desktop package).
+Changes from the owner's playtests of 0.2. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (music and the desktop package; saved runs are built).
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
 ## Latest decisions
+- **Saved runs** (0.3; the choices are not confirmed by the owner). `World.checkpoint` (`src/sim/run.ts`) is the run after the last cleared wave, as plain data. `main.ts` stores it whenever it changes, on pause and when the page closes. Never the middle of a fight: you come back to the start of the wave, with the lower of your health then and now, so that closing the page never undoes a bad wave. Build and card dice are saved, so the same cards come. Death or beating the Adder deletes it. A new run replaces it only once its first wave is cleared. Runs with "Try" or "Start in" are not saved. Anything new that lasts from wave to wave has to go into `RunState` and `readRun`, or it is lost on coming back; `tests/saves.test.ts` compares a run that is reopened all the time with one that is not. Renaming or removing an upgrade makes saves that own it unreadable, and they are dropped.
 - The owner picked "Solid" out of three picture styles for the upgrade cards. All pictures are in `src/ui/pictures.ts`, built from shared parts (`bot`, `you`, `turret`, `boom`, ...) with colour classes that follow Dark and Light. `Build.fit` in `src/sim/build.ts` decides what a card says about your build. `tests/cards.test.ts` fails when an upgrade has no picture.
 - **The Tinker** (`src/content/tinker.ts`) has its own files in `src/sim`: `flamethrower.ts` (with the hammer), `turrets.ts`, `drones.ts` and `summons.ts`, what machines can hit besides you. `fire.ts` holds burning, shared with Deadeye. `src/render/tinkers.ts` draws all of it. The fuel is the weapon's magazine with `tank` on.
 - `m.quarry` is the turret or drone a machine goes for, chosen in `divert` in `src/sim/fight.ts`. A new machine attack has to hurt summons too: use `ctx.summons` as the others do. `tests/tinker.test.ts` checks this for each kind.
@@ -79,7 +80,7 @@ A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), 
 
 ## Working on it
 - `npm test`, then `npm run build` and `npm run test:browser`. The browser check tests the built page, so build first. Run the two suites one after the other: together they overload a 4-core machine and time out.
-- `node tests/browser-check.mjs range` runs one part of the browser check. The others are `fight` and `run`. Screenshots go to `test-output`.
+- `node tests/browser-check.mjs range` runs one part of the browser check. The others are `fight`, `run` and `saves`. Screenshots go to `test-output`.
 - Pushing to `main` tests and deploys, in one to two minutes. The owner tests on the live page and has asked for work to go straight to `main`, without pull requests.
 - Frame rates measured in a container use software drawing and say nothing about real speed. Use the stress test in the debug menu on a real computer.
 - Sources and licences of the recorded gunshots are in `src/assets/guns/SOURCES.md`. All are CC0.

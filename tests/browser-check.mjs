@@ -1,4 +1,4 @@
-// Usage: browser-check.mjs [range|fight|run]. Without an argument, runs all three side by side.
+// Usage: browser-check.mjs [range|fight|run|saves]. Without an argument, runs all four side by side.
 // Drives the built page in a real browser: real mouse and key events, screenshots, error capture.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -9,7 +9,7 @@ mkdirSync('test-output', { recursive: true })
 const part = process.argv[2]
 if (!part) {
   const { spawn } = await import('node:child_process')
-  const codes = await Promise.all(['range', 'fight', 'run'].map((p) => new Promise((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', r))))
+  const codes = await Promise.all(['range', 'fight', 'run', 'saves'].map((p) => new Promise((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', r))))
   process.exit(codes.some(Boolean) ? 1 : 0)
 }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
@@ -260,6 +260,29 @@ try {
     const a = await get(() => __game.world.tick); await page.waitForTimeout(400); assert.equal(await get(() => __game.world.tick), a)
     assert.equal(await page.textContent('#play'), 'Continue'); await page.click('#play'); await wait(() => __game.mode === 'play')
     assert.ok(await get(() => __game.world.tick) >= a)
+  })
+  } else if (part === 'saves') {
+  await step('a run survives closing the page: on the cards and in the middle of a wave; a new run or a debug fight leaves it alone, and death ends it', async () => {
+    const ready = () => page.waitForSelector('#play:enabled', { timeout: 30000 }), menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
+    const reload = async () => { await page.reload(); await ready() }, resume = async () => { await page.click('#resume'); await wait(() => __game.mode === 'play' && __game.world.wonFor < 0) }
+    const clear = () => get(() => { const f = __game.world.fight; for (const m of f.machines) if (m.alive) m.damage(1e6); f.queue.length = f.due = 0 })
+    const titles = () => page.locator('.card').allInnerTexts(), build = () => get(() => __game.world.build.summary())
+    await get(() => localStorage.removeItem('gray-room:run:v1')); await reload(); assert.equal(await page.isVisible('#saved'), false); assert.equal(await page.innerText('#play'), 'Fight')
+    await page.click('#play'); await wait(() => __game.world.fight?.wave === 1 && __game.world.fight.aliveCount > 0)
+    await menu(); assert.match(await page.innerText('#keeping'), /once you clear its first wave/); await page.click('#play'); await wait(() => __game.mode === 'play')
+    await clear(); await page.waitForSelector('#cards:not([hidden])'); const dealt = await titles()
+    // Closed without pausing first
+    await reload(); await page.waitForTimeout(300); await shot('20-saved'); assert.match(await page.innerText('#saved-text'), /^Vector, room 1, wave 2, 100 health\./); assert.equal(await page.innerText('#play'), 'New run')
+    await resume(); await page.waitForSelector('#cards:not([hidden])'); assert.deepEqual(await titles(), dealt); await page.waitForTimeout(500); await page.keyboard.press('Digit1'); await wait(() => __game.world.build.picks === 1); const have = await build()
+    await wait(() => __game.world.fight.wave === 2 && __game.world.fight.aliveCount > 0); await get(() => { __game.world.player.hp = 41 }); await menu(); await shot('21-keeping'); assert.match(await page.innerText('#keeping'), /start this wave again/); assert.equal(await page.isVisible('#saved'), false)
+    await reload(); assert.match(await page.innerText('#saved-text'), /wave 2, \d+ health/)
+    // A new run and a debug fight, both left again
+    await page.click('#play'); await wait(() => __game.world.fight?.wave === 1); await menu(); assert.equal(await page.isVisible('#saved'), true); await shot('22-both')
+    await page.click('#open-debug'); await page.selectOption('#s-room', '4'); await page.click('#restart'); await wait(() => __game.world.fight?.wave === 4 && __game.world.fight.aliveCount > 0); await clear(); await wait(() => !!__game.world.offer); await menu(); await page.selectOption('#s-room', ''); await page.click('#open-debug')
+    await resume(); assert.deepEqual(await build(), have); assert.ok(await get(() => __game.world.player.hp) <= 41); await wait(() => __game.world.fight.wave === 2)
+    await get(() => { __game.world.player.hp = 0.01 }); await wait(() => __game.world.deadFor > 0.7); await menu(); assert.equal(await page.isVisible('#saved'), false); await reload(); assert.equal(await page.isVisible('#saved'), false)
+    await page.evaluate(() => localStorage.setItem('gray-room:run:v1', '{"kit":"vector","wave":3')); await reload(); assert.equal(await page.isVisible('#saved'), false)
+    await page.click('#play'); await wait(() => __game.mode === 'play' && __game.world.fight?.wave === 1)
   })
   } else {
   await step('Fight starts', async () => { await page.click('#play'); await wait(() => __game.mode === 'play' && __game.world.fight?.wave === 1 && __game.world.fight.aliveCount > 0) })
