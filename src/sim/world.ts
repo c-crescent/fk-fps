@@ -83,7 +83,8 @@ export class World {
   blockCooldown = 0
   private blocking = 0
   private overFor = 0
-  private sinceHurt = 99
+  /** Seconds since you were last hurt. */
+  sinceHurt = 99
   tick = 0
   private readonly rng: Rng
   private readonly byCollider = new Map<number, { target: Target | Machine; weak: boolean }>()
