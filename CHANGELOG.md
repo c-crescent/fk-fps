@@ -12,6 +12,7 @@
 - **Upgrade cards show how they fit your build:** the level in its tree, which of your upgrades it builds on or what it leads to, what a Utility works with, and what your changes to a stat add up to.
 - What you already have is listed with pictures below the cards.
 - **The Railgun's shot gets wider the more charge it has:** at full charge it also hits machines up to half a metre beside the crosshair's line. Streaks around the beam show how wide it hits.
+- **A bigger cylinder no longer delays the Golden Bullet:** it is always one of the first 6 shots, or the first 5 with Silver Bullet.
 
 ## 0.2 (31 December 2026)
 A new look, a fourth class, and a clearer view of your skills and shields in a fight. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.

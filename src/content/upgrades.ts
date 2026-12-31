@@ -185,7 +185,8 @@ export const REVOLVER = {
   sniperDamage: 2.4, sniperRate: 0.5, hipSpread: 4.5, combatSpread: 0.8, zoom: 2.5, zoomTime: 0.28, quickZoomTime: 0.1, quickReload: 0.55,
   chargeTime: 1.6, chargeDamage: 2.5,
   fanCone: 6, tightCone: 1.5, fanGap: 0.065, fanClimb: 1.5, ricochetReach: 25, ricochetDamage: 0.6,
-  gold: 3.5, silver: 2.5, goldWeak: 2, chainReach: 16, chainDamage: 0.75,
+  // The golden bullet is one of the first `goldWithin` shots, however big the cylinder; with Silver Bullet one fewer, so silver still fits in
+  goldWithin: 6, gold: 3.5, silver: 2.5, goldWeak: 2, chainReach: 16, chainDamage: 0.75,
 }
 /** Damage values are multiples of the revolver's damage, unless they say otherwise. Everything only while dual wielding. */
 export const DUAL = {

@@ -1,4 +1,4 @@
-import { RIFLE, UTILITY } from '../content/upgrades'
+import { REVOLVER, RIFLE, UTILITY } from '../content/upgrades'
 import type { Tuning } from '../content/tuning'
 import type { EventQueue } from './events'
 import type { Rng } from './rng'
@@ -72,7 +72,7 @@ export class Weapon {
   hands(guns: 1 | 2, t: Tuning): void {
     this.guns = this.solo ? 1 : guns; this.second = false; this.power = this.solo ? guns : 1
     if (guns === 2) { this.reloading = 0; this.ammo = this.size(t) } else this.ammo = Math.min(this.ammo, this.size(t))
-    this.deal(t.magazine)
+    this.deal(Math.ceil(this.ammo / this.guns))
   }
 
   /** Takes up to `n` rounds at once if the gun is ready, and makes the next shot wait. Returns how many it got. */
@@ -103,11 +103,12 @@ export class Weapon {
     this.golden = golden; this.silver = silver
     this.deal(Math.ceil(this.ammo / this.guns))
   }
-  /** Hides a golden bullet somewhere in the cylinder of `each` rounds; a second gun gets it in the same place. */
+  /** Hides a golden bullet among the next shots of `each` rounds, never later than a basic cylinder would; a second gun gets it in the same place. */
   private deal(each: number): void {
     this.chambers.clear()
     if (!this.golden || each < 1) return
-    const last = Math.min(this.silver ? 2 : 1, each), left = last + Math.floor(this.rng.next() * (each - last + 1))
+    const last = Math.min(this.silver ? 2 : 1, each), places = Math.min(each - last + 1, REVOLVER.goldWithin - (this.silver ? 1 : 0))
+    const left = each - Math.floor(this.rng.next() * places)
     for (let gun = 0; gun < this.guns; gun++) this.chambers.set(this.guns * (left - 1) + 1 + gun, 'gold')
   }
   /** The next bullet, as far as the player may know: silver is announced, gold is a secret. */

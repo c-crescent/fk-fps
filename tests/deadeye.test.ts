@@ -137,6 +137,26 @@ describe('Golden Bullet', () => {
     const rows = cylinders(['golden', 'goldSilver'], 50), places = new Set<number>(); for (const r of rows) { const g = r.indexOf(REVOLVER.gold); places.add(g); expect(r[g + 1]).toBe(REVOLVER.silver); expect(r.filter((d) => d === 1).length).toBe(4) }
     expect([...places].sort()).toEqual([0, 1, 2, 3, 4])
   })
+  it('a bigger cylinder still has it in the first 6 shots, or 5 with Silver Bullet, for one gun and two', () => {
+    for (const [nodes, most] of [[['golden'], 6], [['golden', 'goldSilver'], 5]] as const) for (const guns of [1, 2]) {
+      const places = new Set<number>()
+      for (let seed = 1; seed <= 40; seed++) {
+        const w = arena([...nodes], { revolverMagazine: 10 }, seed), kinds: string[] = []; if (guns === 2) run(w, DT, { special: true })
+        expect(w.weapon.ammo).toBe(10 * guns)
+        for (let i = 0; i < 4 / DT && kinds.length < 10 * guns; i++) { const n = w.stats.shots; run(w, DT, { fire: guns === 2 || i % 10 < 5 }); if (w.stats.shots > n) kinds.push(w.weapon.bullet) }
+        const one = kinds.filter((_, i) => i % guns === 0), g = one.indexOf('gold'); expect(one.length).toBe(10); expect(one.filter((k) => k === 'gold').length).toBe(1); places.add(g + 1)
+        expect(one.indexOf('silver')).toBe(most === 5 ? g + 1 : -1)
+      }
+      expect([...places].sort()).toEqual([1, 2, 3, 4, 5, 6].slice(0, most))
+    }
+  })
+  it('when dual wielding ends in the middle of a cylinder, it is among the rounds left', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const w = arena(['golden'], { revolverMagazine: 10 }, seed); run(w, DT, { special: true }); run(w, 3, {}, (c) => { c.fire = w.weapon.ammo > 4 })
+      while (w.weapon.guns === 2) run(w, DT)
+      expect(w.weapon.ammo).toBe(4); expect(count(w, 3, {}, 'gold', (c, i) => { c.fire = w.weapon.ammo > 0 && w.stats.shots < 20 && i % 10 < 5 })).toBe(1)
+    }
+  })
   it('two guns hold a golden bullet in the same place, also after a reload, and silver follows', () => {
     for (let seed = 1; seed < 25; seed++) {
       const w = arena(['golden', 'goldSilver'], {}, seed); run(w, DT, { special: true }); const all: { kind: string; left: boolean }[] = [], places = new Set<string>()
