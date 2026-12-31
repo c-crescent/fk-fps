@@ -1,1 +1,2 @@
 - `hit.wav`: "Pop Can Opening" by Alexsani, https://freesound.org/s/240218/, CC0. The fizz after the lid cracks, reversed.
+- `weak-hit.wav`: `damage_send_crit_01.mp3` from a sound mod supplied by the owner, apparently for Deadlock. Mixed to mono and cut to 0.26 s. **License not confirmed: check before release.**

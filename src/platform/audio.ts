@@ -1,4 +1,5 @@
 import hit from '../assets/hit.wav?inline'
+import weakHit from '../assets/weak-hit.wav?inline'
 import { GUN_SOUNDS, pcm, RATE, render, REVOLVER, SHOTGUN } from './guns'
 
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
@@ -9,9 +10,8 @@ type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
 
-/** Every sound but the guns and the normal hit is generated in code. t is seconds, p is 0..1 through the sound. */
-const RECIPES: Record<Exclude<SoundName, 'hit'>, [seconds: number, make: () => (t: number, p: number) => number]> = {
-  weak: [0.16, () => (t) => (Math.sin(t * TAU * 1760) + Math.sin(t * TAU * 2637) * 0.6) * 0.42 * Math.exp(-t * 28)],
+/** Every sound but the guns and the two hit sounds is generated in code. t is seconds, p is 0..1 through the sound. */
+const RECIPES: Record<Exclude<SoundName, 'hit' | 'weak'>, [seconds: number, make: () => (t: number, p: number) => number]> = {
   kill: [0.42, () => { let lp = 0; return (t, p) => {
     lp += (noise() - lp) * (0.4 * (1 - p) ** 2 + 0.02)
     return Math.tanh(lp * 2.4 * Math.exp(-t * 9) + Math.sin(TAU * (90 * t + 7 * (1 - Math.exp(-t * 22)))) * Math.exp(-t * 11)) * 0.7
@@ -121,7 +121,7 @@ export class Sound {
           for (let i = 0; i < data.length; i++) data[i] = fn(i / 44100, i / data.length) * Math.min(1, (data.length - i) / 200)
           this.buffers.set(name, buffer)
         }
-        for (const [name, url] of [['hit', hit]] as const) {
+        for (const [name, url] of [['hit', hit], ['weak', weakHit]] as const) {
           const data = pcm(url), buffer = ctx.createBuffer(1, data.length, RATE)
           buffer.copyToChannel(data, 0); this.buffers.set(name, buffer)
         }
