@@ -4,6 +4,7 @@ import { ShieldArm, SwordArm, TwinArm } from '../sim/arms'
 import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
 import type { LeftHand } from './gun'
+import { Flamethrower } from '../sim/flamethrower'
 
 /** What the Reaver holds besides the first shotgun, or null for nothing. */
 export function leftHand(world: World): LeftHand | null {
@@ -11,6 +12,7 @@ export function leftHand(world: World): LeftHand | null {
   if (arm instanceof ShieldArm) return { shield: { up: arm.up, here: arm.usable, health: arm.ready }, tossed: false }
   if (arm instanceof SwordArm) return { sword: { out: arm.out, two: arm.two, lands: arm.lands, full: arm.full, since: arm.since, dashing: arm.dashing }, tossed: false }
   if (arm instanceof TwinArm) return { twin: { reload: arm.twin.reloading > 0 ? arm.twin.reloaded + 0.001 : 0 }, tossed: arm.nodes.has('doubleToss') }
+  if (world.rifle instanceof Flamethrower) { const h = world.rifle.hammer; return { tossed: false, tank: { fuel: world.weapon.ammo / world.tuning.magazine, frost: world.rifle.frost }, ...(h && { hammer: { out: h.out, lands: h.lands, full: h.full, since: h.since } }) } }
   return null
 }
 

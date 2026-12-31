@@ -15,7 +15,7 @@ This is version 0.1, the first release. The game is still changing, and many of 
 3. Beat the Kestrel, a flying gunship. That wins the run.
 4. Start over, or press **E** to carry on into cycle 2 with the same build: nine harder waves with new machines, then the Adder, a mechanical snake. Beating it ends the run.
 
-If you die, you start again without your upgrades. Classes you have unlocked stay open; your browser remembers them.
+If you die, you start again without your upgrades. Each Kestrel you destroy unlocks a random class. Unlocked classes stay open; your browser remembers them.
 
 ![Three upgrade cards after a wave](docs/cards.png)
 
@@ -25,12 +25,12 @@ If you die, you start again without your upgrades. Classes you have unlocked sta
 | W A S D | Move |
 | Mouse | Aim; the left button fires |
 | Space | Jump |
-| Shift | Movement skill: dash, dodge roll or Blink |
-| Q or G | Special: grenade, dual wielding or Reap |
+| Shift | Movement skill: dash, dodge roll or Blink. The Tinker sends the drone |
+| Q or G | Special: grenade, dual wielding, Reap or turret |
 | E, V or wheel click | Melee |
 | R | Reload |
 | Right mouse | Weapon upgrade, once you have one that uses it |
-| 1 and 2 | Shotgun and sword, once a Reaver has the Sword upgrade |
+| 1 and 2 | Shotgun and sword, or flamethrower and hammer, once you have that upgrade |
 | 1, 2, 3 | Choose an upgrade card |
 | Esc | Pause and menu |
 
@@ -38,8 +38,9 @@ If you die, you start again without your upgrades. Classes you have unlocked sta
 | Class | Weapon | Movement (Shift) | Special (Q) | Unlocked by |
 |---|---|---|---|---|
 | **Vector** | Automatic rifle | Dash along the ground | Grenade | Open from the start |
-| **Deadeye** | Revolver: one hard, exact shot per click | Dodge roll | A second revolver for 5 seconds | Beating the Kestrel once |
-| **Reaver** | Shotgun: deadly up close | Blink: a short teleport that passes through machines | Reap: 5 seconds of half damage, healing from the damage you do | Beating the Kestrel twice |
+| **Deadeye** | Revolver: one hard, exact shot per click | Dodge roll | A second revolver for 5 seconds | A Kestrel kill |
+| **Reaver** | Shotgun: deadly up close | Blink: a short teleport that passes through machines | Reap: 5 seconds of half damage, healing from the damage you do | A Kestrel kill |
+| **Tinker** | Flamethrower: short reach, hits everything in front of you, refuels by itself | No movement skill: sends your drone at a machine | A turret that stays until it is destroyed | A Kestrel kill |
 
 Each class has its own upgrade trees for weapon, movement and special. Each tree has three variants, and each variant has three branches. Utility and Stats cards are shared by all classes. [UPGRADES.md](UPGRADES.md) describes every card.
 

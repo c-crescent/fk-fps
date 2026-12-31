@@ -15,10 +15,10 @@ export const MOST_MISSED = 2
 
 const percent = (v: number) => `${Math.round(v * 100)}%`
 /** "+5% weapon damage", "4% longer special cooldown". */
-export function statText(id: StatId, change: number): string {
-  const s = statOf(id), size = Math.abs(change)
-  if (s.how === 'shorter') return `${percent(size)} ${change > 0 ? 'shorter' : 'longer'} ${s.label}`
-  return `${change > 0 ? '+' : '−'}${id === 'health' ? Math.round(size * 100) : percent(size)} ${s.label}`
+export function statText(id: StatId, change: number, kit?: Kit): string {
+  const s = statOf(id), size = Math.abs(change), label = kit?.words?.[id] ?? s.label
+  if (s.how === 'shorter') return `${percent(size)} ${change > 0 ? 'shorter' : 'longer'} ${label}`
+  return `${change > 0 ? '+' : '−'}${id === 'health' ? Math.round(size * 100) : percent(size)} ${label}`
 }
 
 /** Everything picked during one run, which cards come next, and what it all does to the numbers. */
@@ -58,7 +58,7 @@ export class Build {
 
   /** Three cards from three different categories. Categories left out twice in a row come first. */
   offer(): Card[] {
-    const open = this.shuffle(ALL.filter((c) => c !== 'utility' || this.owned.size < Object.keys(UTILITIES).length))
+    const open = this.shuffle(ALL.filter((c) => c !== 'utility' || this.free().length > 0))
     const chosen = [...open.filter((c) => this.missed[c] >= MOST_MISSED), ...open.filter((c) => this.missed[c] < MOST_MISSED)].slice(0, CARDS)
     for (const c of ALL) this.missed[c] = chosen.includes(c) ? 0 : this.missed[c] + 1
     return this.shuffle(chosen).map((c) => this.card(c))
@@ -75,7 +75,7 @@ export class Build {
   /** What the run has collected so far, for display. */
   summary(): string[] {
     return [...(Object.keys(this.kit.trees) as Tree[]).flatMap((t) => this.walk(t).taken.map((n) => n.title)), ...[...this.owned].map((id) => UTILITIES[id].title),
-      ...[...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v))]
+      ...[...this.sums].filter(([, v]) => Math.abs(v) > 0.001).map(([id, v]) => statText(id, v, this.kit))]
   }
 
   private change(id: StatId, by: number): void { this.sums.set(id, this.sum(id) + by) }
@@ -99,21 +99,28 @@ export class Build {
     return { type: 'tree', category: tree, id: n.id, title: n.title, text: n.text, from: taken.at(-1)?.title }
   }
 
+  /** Would this shared card do nothing for the class as it is now? */
+  private useless(id: StatId | UtilityId): boolean {
+    return !!this.kit.useless?.some((u) => (!u.node || this.owns(u.node)) && ([...u.stats, ...u.utilities] as string[]).includes(id))
+  }
+  private owns(node: string): boolean { return Object.values(this.paths).some((p) => p.includes(node)) }
+  private free(): UtilityId[] { return (Object.keys(UTILITIES) as UtilityId[]).filter((id) => !this.owned.has(id) && !this.useless(id)) }
+
   private card(category: Category): Card {
     if (category === 'utility') {
-      const free = (Object.keys(UTILITIES) as UtilityId[]).filter((id) => !this.owned.has(id))
+      const free = this.free()
       // One you just turned down does not come straight back
       const id = this.pick(free.length > 1 ? free.filter((i) => i !== this.lastUtility) : free)
       this.lastUtility = id
       return { type: 'utility', category, id, title: UTILITIES[id].title, text: UTILITIES[id].text }
     }
     if (category === 'stats') {
-      const up = this.pick(TRADED.filter((id) => this.canRaise(id)))
-      return { type: 'stat', category, title: 'Trade-off', up, down: this.pick(TRADED.filter((id) => id !== up && this.canLower(id))) }
+      const traded = TRADED.filter((id) => !this.useless(id)), up = this.pick(traded.filter((id) => this.canRaise(id)))
+      return { type: 'stat', category, title: 'Trade-off', up, down: this.pick(traded.filter((id) => id !== up && this.canLower(id))) }
     }
     const node = this.treeCard(category)
     if (node) return node
-    const list = this.kit.improvements[category], free = list.filter((id) => this.canRaise(id))
+    const { instead } = this.kit, list = instead?.tree === category && this.owns(instead.node) ? instead.stats : this.kit.improvements[category], free = list.filter((id) => this.canRaise(id))
     return { type: 'stat', category, title: this.kit.names[category], up: this.pick(free.length ? free : list) }
   }
 

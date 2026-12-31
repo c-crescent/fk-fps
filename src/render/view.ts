@@ -5,6 +5,7 @@ import type { Tuning } from '../content/tuning'
 import type { Settings } from '../platform/settings'
 import { DUAL, REVOLVER } from '../content/upgrades'
 import { Blink } from '../sim/blink'
+import { Flamethrower } from '../sim/flamethrower'
 import { Revolver } from '../sim/revolver'
 import type { World } from '../sim/world'
 import { PLAYER } from '../sim/player'
@@ -28,6 +29,7 @@ import { StatusView } from './status'
 import { ShotView } from './shots'
 import { ADDER_COLOR, AdderView } from './adders'
 import { STOMPER_COLOR, StomperView } from './stompers'
+import { TINKER_COLOR, TinkerView } from './tinkers'
 import { TrapView } from './traps'
 import { ZoneView } from './zones'
 import { KINDS, ROLES } from '../content/machines'
@@ -60,6 +62,7 @@ export class View {
   private readonly status = new StatusView()
   private readonly blinks = new BlinkView()
   private readonly arms = new ArmView()
+  private readonly tinker = new TinkerView()
   /** How far the camera still is from where a Blink put you. */
   private readonly glide = new THREE.Vector3()
   private readonly beamFrom = new THREE.Vector3()
@@ -95,7 +98,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.blinks.group, this.arms.group, this.hazards.group, this.marks.group)
+    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.blinks.group, this.arms.group, this.hazards.group, this.marks.group, this.tinker.group)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -232,7 +235,7 @@ export class View {
     this.renderer.shadowMap.needsUpdate = true
     if (this.torsos) { this.torsos.castShadow = this.heads.castShadow = live; this.blobs.visible = !live }
     for (const c of this.crowd ? Object.values(this.crowd) : []) c.setShadows(live)
-    this.effects.scale = this.settings.effects === 'full' ? 1 : 0.35
+    this.effects.scale = this.settings.effects === 'full' ? 1 : 0.35; this.tinker.scale = this.settings.effects === 'full' ? 1 : 0.5
     this.width = 0
   }
 
@@ -382,6 +385,38 @@ export class View {
         case 'slice': this.shake = Math.min(1, this.shake + 0.1); break
         case 'dashCut': this.zoom = 1; fx.burst(e.x, e.y, e.z, -e.nx, 0.2, -e.nz, 20, 6, 0.06, 0x9a5cff); break
         case 'leap': this.zoom = 1; this.shake = Math.min(1, this.shake + 0.15); break
+        case 'flame': this.tinker.flame(e.value, e.weak, world.rifle instanceof Flamethrower && world.rifle.frost); this.shake = Math.max(this.shake, 0.12); break
+        case 'icicle': this.gun.fire(tuning, 1.1); this.shake = Math.min(1, this.shake + 0.14); break
+        case 'frozen': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 26, 5, 0.09, 0xbdf3ff); break
+        case 'mend': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 12, 3.5, 0.06, TINKER_COLOR); break
+        case 'boost': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 24, 6, 0.07, 0xffc21a); this.shake = Math.min(1, this.shake + 0.2); break
+        case 'hammerHit': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 14, 6, 0.05, 0xffe0a0); this.shake = Math.min(1, this.shake + 0.35); break
+        case 'turretBuild': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 20, 4, 0.08, 0x8a8f94); break
+        case 'turretUp': case 'droneUp': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 16, 4, 0.06, TINKER_COLOR); break
+        // Shots of turrets and drones end at e; the way back from there leads to the muzzle
+        case 'turretShot': {
+          if (world.turrets!.has('cannon')) { fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 8, 5, 0.06, 0xff8a2a); break }
+          this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value)
+          const own = world.turrets!, from = this.beamFrom, by = own.items.reduce((a, b) => Math.hypot(a.x - from.x, a.y - from.y, a.z - from.z) <= Math.hypot(b.x - from.x, b.y - from.y, b.z - from.z) ? a : b), kind = own.element(by)
+          const color = kind === 'fire' ? 0xff5a14 : kind === 'frost' ? 0x7fe0ff : kind === 'shock' ? 0xffe94a : 0x8dffc0, wide = own.has('rifleSniper') ? 0.09 : e.weak ? 0.05 : 0.03
+          if (own.has('rifleShotgun')) for (let n = 0; n < 4; n++) { const s = () => (Math.random() - 0.5) * e.value * 0.5; fx.tracer(from, e.x + s(), e.y + s() * 0.5, e.z + s(), 0.03, color, 10) }
+          fx.tracer(from, e.x, e.y, e.z, wide, color, own.has('rifleSniper') ? 4 : 9); fx.burst(e.x, e.y, e.z, -e.nx, -e.ny + 0.3, -e.nz, e.weak ? 9 : 4, 4, 0.05, color)
+          break
+        }
+        case 'arc': this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value); fx.tracer(this.beamFrom, e.x, e.y, e.z, 0.045, 0xffe94a, 6); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 6, 4, 0.05, 0xffe94a); break
+        case 'droneShot': this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value); fx.tracer(this.beamFrom, e.x, e.y, e.z, world.drones!.ground ? 0.045 : 0.022, 0x8dffc0, 11); fx.burst(e.x, e.y, e.z, -e.nx, -e.ny + 0.3, -e.nz, 3, 3, 0.04, 0x8dffc0); break
+        case 'summonHurt': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 8, 4, 0.05, 0xffb35a); break
+        // Taken down by you: it folds up without a bang
+        case 'turretDown': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, e.value ? 14 : 50, e.value ? 3 : 8, 0.1, e.value ? TINKER_COLOR : 0x34383c); if (!e.value) { this.shots.explode(e.x, e.y, e.z, 1.8); fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 30, 7, 0.09, TINKER_COLOR) } break
+        case 'droneDown': this.shots.explode(e.x, e.y, e.z, 0.9); fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 26, 6, 0.07, TINKER_COLOR); break
+        case 'droneWave': this.shots.explode(e.x, e.y + 0.2, e.z, e.value, TINKER_COLOR); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.4, 0, 30, 8, 0.08, TINKER_COLOR); break
+        case 'droneCharge': fx.burst(e.x, e.y - 0.6, e.z, -e.nx, 0.4, -e.nz, 14, 5, 0.08, 0x8a8f94); break
+        case 'well': fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 24, 6, 0.07, 0xb04cff); break
+        case 'giveShield': case 'giveDamage': {
+          const color = e.type === 'giveShield' ? 0x4aa3ff : 0xffc21a
+          this.muzzle.set(0.1, -0.35, -0.7).applyMatrix4(this.camera.matrixWorld); this.beamFrom.set(e.x, e.y, e.z); fx.tracer(this.beamFrom, this.muzzle.x, this.muzzle.y, this.muzzle.z, 0.03, color, 4); fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 14, 3, 0.06, color)
+          break
+        }
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
         case 'explode': {
@@ -465,6 +500,7 @@ export class View {
     this.status.update(world, alpha, dt)
     this.blinks.update(world, alpha, dt)
     this.arms.update(world, alpha, dt)
+    cam.updateMatrixWorld(); this.tinker.update(world, alpha, dt, cam)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 

@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { TargetSpec } from '../content/range'
 import { RANGE } from '../content/range'
-import type { Physics } from './physics'
+import { GROUP, type Physics } from './physics'
 import type { Rng } from './rng'
 
 export const TARGET = { radius: 0.42, height: 1.5, headY: 1.62, headRadius: 0.25, hp: 100, respawn: 1.6 }
@@ -28,9 +28,9 @@ export class Target {
   private readonly m = { x: 0, y: 0, z: 0 }
 
   constructor(private physics: Physics, private rng: Rng, private spec: TargetSpec | null, x: number, z: number) {
-    const made = physics.addCapsule(TARGET.radius, TARGET.height)
+    const made = physics.addCapsule(TARGET.radius, TARGET.height, GROUP.heavy)
     this.body = made.body; this.torso = made.collider
-    this.head = physics.addBall(made.body, TARGET.headRadius, TARGET.headY - TARGET.height / 2)
+    this.head = physics.addBall(made.body, TARGET.headRadius, TARGET.headY - TARGET.height / 2, GROUP.heavy)
     if (spec) this.place(...spec.at)
     else this.place(x, 0.05, z)
     if (spec?.kind === 'rail') this.phase = rng.next()

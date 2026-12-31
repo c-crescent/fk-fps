@@ -16,6 +16,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Deadeye | Complete: revolver, dodge roll, dual wielding, and all three upgrade trees |
 | Utility and Stats cards | Complete, shared by all classes |
 | Reaver | Built: shotgun, Blink, Reap, and all three upgrade trees. The Shotgun tree (Shield, Sword, Double) and the Blink tree (Burst, Delayed, Extra Charge) are the owner's own design; the owner has not reviewed the rest |
+| Tinker | Built for 0.2: flamethrower, turret, drone and all three trees, from the owner's list. Its numbers and the readings in UPGRADES.md are not reviewed |
 | Cycle 2 | Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has playtested the Adder and had it changed; the rest and the numbers are not reviewed |
 
 Version 0.1 passes all 567 tests and the three browser checks.
@@ -28,8 +29,10 @@ Changes from the owner's playtests of 0.1. Built from proposals the owner has no
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
 ## Latest decisions
-- Missile Volley (`src/sim/volley.ts`) replaced the Shoulder Turret. The owner wants a builder class later and keeps automated helpers for it; what the turret did is in DESIGN.md. The volley's numbers are first guesses (UPGRADES.md).
-- The owner's unlocks: Vector from the start, Deadeye after the first Kestrel, Reaver after the second (`UNLOCK_AT` in `src/content/kits.ts`). The count is kept in the browser. Runs started with "Try a…" or "Start in" do not count (not confirmed by the owner). Upgrades have no unlocks.
+- **The Tinker** (`src/content/tinker.ts`) has its own files in `src/sim`: `flamethrower.ts` (with the hammer), `turrets.ts`, `drones.ts` and `summons.ts`, what machines can hit besides you. `fire.ts` holds burning, shared with Deadeye. `src/render/tinkers.ts` draws all of it. The fuel is the weapon's magazine with `tank` on.
+- `m.quarry` is the turret or drone a machine goes for, chosen in `divert` in `src/sim/fight.ts`. A new machine attack has to hurt summons too: use `ctx.summons` as the others do. `tests/tinker.test.ts` checks this for each kind.
+- Missile Volley (`src/sim/volley.ts`) replaced the Shoulder Turret. Automated helpers belong to the Tinker. The volley's numbers are first guesses (UPGRADES.md).
+- The owner's unlocks: Vector from the start, and each Kestrel kill unlocks a random class that is still locked. Every class in `KITS` (`src/content/kits.ts`) apart from `STARTER` is in the draw, so a new class joins it by being added there. The unlocked classes are kept in the browser. Runs started with "Try a…" or "Start in" do not count (not confirmed by the owner). Upgrades have no unlocks.
 - The owner picked the Night yard style for 0.2. It has two halves: `src/content/looks.ts` for the rooms and light, and the blocks at the top and end of `src/ui/style.css` for the interface. Room data keeps the light theme's colours; the dark look swaps them. New machine parts should use `flat()` from `rig.ts`, or they vanish in the dark.
 - The rows at the crosshair are in `src/ui/reticle.ts`. The owner's rules: one thing per row, and no upgrade may hide or move an ability's cooldown there. So above is the right mouse button, below is Shift, a reload is a circle of its own (as in Deadlock), Q stays in its corner, and a shield's health is right above yours. `tests/reticle.test.ts` checks this for every build. How see-through they are is `--rest`, `--busy` and `--ready` at the end of `style.css`.
 - Every testing tool is in the menu's Debug panel (button under Settings), and so are the keys T and F. While it is closed its options have no effect, except values already changed in the tuning panel. "Play every class" there ignores the unlocks.
@@ -62,7 +65,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 
 ## How to add an upgrade tree
 1. Put the cards in the class's trees in `src/content/upgrades.ts` (`TREES` for Vector, `DEADEYE_TREES` for Deadeye). The offers in `src/sim/build.ts` then pick them up.
-2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts` for how the player moves, `src/sim/roll.ts` for what Deadeye's roll does to everything else. The Reaver has its own files: `src/content/reaver.ts`, `src/sim/shotgun.ts`, `src/sim/arms.ts` for what its left hand holds, `src/sim/blink.ts` and `src/sim/reap.ts`. Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding.
+2. Add the effects. Weapons: `src/sim/rifle.ts`, `src/sim/revolver.ts`, which builds on it, and `src/sim/weapon.ts` for timing and ammunition. Movement: `src/sim/moves.ts` for how the player moves, `src/sim/roll.ts` for what Deadeye's roll does to everything else. The Reaver has its own files: `src/content/reaver.ts`, `src/sim/shotgun.ts`, `src/sim/arms.ts` for what its left hand holds, `src/sim/blink.ts` and `src/sim/reap.ts`. So does the Tinker (see above). Special: `src/sim/special.ts` for the grenade and `src/sim/dual.ts` for dual wielding.
 3. The debug menu's "Try a…" lists fill themselves from the class's trees; an empty tree has no list.
 
 A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), so `damage` means revolver damage while Deadeye is played. Stat upgrades then work for every class without extra code.

@@ -5,12 +5,13 @@ import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
-import { load, loadKestrels, PRESETS, save, saveKestrels } from './platform/settings'
-import { isUnlocked, KITS, nextUnlock, UNLOCK_AT, type KitId } from './content/kits'
+import { load, loadUnlocks, PRESETS, save, saveUnlocks } from './platform/settings'
+import { drawUnlock, KITS, lockedKits, STARTER, type KitId } from './content/kits'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
 import { DT, initPhysics } from './sim/physics'
+import { Flamethrower } from './sim/flamethrower'
 import { World } from './sim/world'
 import { Cards } from './ui/cards'
 import { $ } from './ui/dom'
@@ -60,25 +61,24 @@ async function start(): Promise<void> {
   // A closed debug menu has no effect, whatever is still selected in it
   const chosen = (tree: keyof typeof trials) => settings.debug ? trials[tree].value.split(' ').filter(Boolean) : []
   const startRoom = () => settings.debug ? Number($<HTMLSelectElement>('s-room').value) : 0
-  let kestrels = loadKestrels()
-  const playable = (id: KitId) => isUnlocked(id, kestrels) || (settings.debug && settings.allKits)
+  let unlocked = loadUnlocks()
+  const playable = (id: KitId) => !lockedKits(unlocked).includes(id) || (settings.debug && settings.allKits)
   const kitButtons = (Object.keys(KITS) as KitId[]).map((id) => {
     const b = $('kits').appendChild(document.createElement('button')); b.dataset.kit = id
     b.addEventListener('click', () => { if (settings.kit === id) return; settings.kit = id; persist(); showKit(); if (!fresh) status.textContent = `${KITS[id].title} starts with your next fight or target range.` })
     return b
   })
   const showKit = () => {
-    if (!playable(settings.kit)) { settings.kit = 'vector'; persist() }
+    if (!playable(settings.kit)) { settings.kit = STARTER; persist() }
     const kit = KITS[settings.kit]
     for (const b of kitButtons) {
       const id = b.dataset.kit as KitId, open = playable(id)
       b.setAttribute('aria-pressed', String(id === settings.kit)); b.disabled = !open
       b.textContent = KITS[id].title
-      const more = UNLOCK_AT[id] - kestrels
-      b.appendChild(document.createElement('small')).textContent = open ? KITS[id].brief : `Destroy the Kestrel ${more > 1 ? `${more} times` : kestrels ? 'again' : 'once'} to unlock`
+      b.appendChild(document.createElement('small')).textContent = open ? KITS[id].brief : lockedKits(unlocked).length > 1 ? 'Each Kestrel you destroy unlocks a random class' : 'Destroy the Kestrel to unlock'
     }
     $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
-    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'reaver' ? 'Blink, the way you are moving, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
+    $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'tinker' ? 'Send your drone at the machine under the crosshair' : settings.kit === 'reaver' ? 'Blink, the way you are moving, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
     // Only this class's upgrades can be tried, so none leaks into another class
     for (const tree of TREE_IDS) {
       const list = trials[tree], nodes = kit.trees[tree]
@@ -92,17 +92,18 @@ async function start(): Promise<void> {
 
   /** Whether this run's Kestrel counts: not when a debug shortcut helped it along. */
   let counts = false
-  const setKestrels = (n: number) => { kestrels = n; saveKestrels(n); showKit() }
+  const setUnlocks = (list: KitId[]) => { unlocked = list; saveUnlocks(list); showKit() }
+  const unlockOne = () => { const got = drawUnlock(unlocked); if (got) setUnlocks([...unlocked, got]); return got }
   const kestrelDown = () => {
     const note = $('unlocked')
     if (!counts) {
-      note.hidden = !nextUnlock(kestrels); note.className = 'off'
+      note.hidden = !lockedKits(unlocked).length; note.className = 'off'
       note.textContent = 'This run used debug options, so it does not count towards unlocks.'
       return
     }
-    // Another tab may have counted some since
-    setKestrels(Math.max(kestrels, loadKestrels()) + 1)
-    const got = (Object.keys(KITS) as KitId[]).find((id) => UNLOCK_AT[id] === kestrels)
+    // Another tab may have unlocked some since
+    unlocked = [...new Set([...unlocked, ...loadUnlocks()])]
+    const got = unlockOne()
     note.hidden = !got; note.className = ''
     if (got) note.textContent = `${KITS[got].title} unlocked! Pick it in the menu.`
   }
@@ -120,8 +121,8 @@ async function start(): Promise<void> {
   const allKits = $<HTMLInputElement>('s-all-kits')
   allKits.checked = settings.allKits
   allKits.addEventListener('change', () => { settings.allKits = allKits.checked; persist(); showKit() })
-  $('unlock-next').addEventListener('click', () => { const next = nextUnlock(kestrels); if (next) setKestrels(UNLOCK_AT[next]) })
-  $('lock-kits').addEventListener('click', () => setKestrels(0))
+  $('unlock-next').addEventListener('click', () => void unlockOne())
+  $('lock-kits').addEventListener('click', () => setUnlocks([]))
 
   let fightNext = true, wasFire = true
   const newWorld = (options: ConstructorParameters<typeof World>[1]) => {
@@ -374,6 +375,32 @@ async function start(): Promise<void> {
         case 'shieldUp': sound.play('specialReady', 0.3, 0, 0); break
         case 'shieldDown': sound.play('crash', 0.3); break
         case 'waveClear': if (mode === 'play' && e.value === LAST_WAVE) kestrelDown(); sound.play('clear', 0.6, 0, 0); hud.announce(world.fight && isBoss(world.fight.wave) && ROOMS[world.room]!.name ? `${ROOMS[world.room]!.name} destroyed` : 'Clear'); break
+        case 'flame': { const cold = world.rifle instanceof Flamethrower && world.rifle.frost; sound.play(cold ? 'gas' : 'flame', (e.weak ? 0.55 : 0.42) * quiet, 0.1, e.weak ? 0.03 : 0.1); break }
+        case 'icicle': sound.play('launch', 0.4); sound.play('gas', 0.4); break
+        case 'frozen': sound.play('flash', 0.3 * near + 0.1, pan); break
+        case 'mend': sound.play('reloaded', 0.35, pan); break
+        case 'boost': sound.play('clang', 0.5, 0, 0.03); sound.play('upgrade', 0.35, 0, 0); break
+        case 'hammer': sound.play('melee', 0.7); break
+        case 'hammerHit': sound.play('clang', 0.6, 0, 0.05); break
+        case 'turretThrow': sound.play('throw', 0.7); break
+        case 'turretBuild': sound.play('ratchet', 0.15 + near * 0.4, pan, 0); break
+        case 'turretUp': sound.play('specialReady', 0.15 + near * 0.25, pan, 0); break
+        case 'turretShot': if (world.turrets?.has('cannon')) sound.play('launch', 0.15 + near * 0.35, pan); else sound.play('pew', (e.weak ? 0.2 : 0.1) + near * (e.weak ? 0.4 : 0.2), pan); break
+        case 'arc': sound.play('zip', 0.15 * near + 0.05, pan); break
+        case 'turretDown': if (e.value) sound.play('reload', 0.5, pan); else { sound.play('crash', 0.3 + near * 0.4, pan); hud.announce('Turret destroyed', 0.9) } break
+        case 'summonHurt': sound.play('wall', 0.2 + near * 0.5, pan); break
+        case 'droneShot': sound.play('zip', 0.04 + near * 0.1, pan); break
+        case 'droneDown': sound.play('pop', 0.15 + near * 0.35, pan); break
+        case 'droneUp': sound.play('specialReady', 0.2, pan, 0); break
+        case 'order': sound.play('lock', 0.4, 0, 0); break
+        case 'noOrder': sound.play('dry', 0.5); break
+        case 'droneDive': sound.play('leap', 0.15 + near * 0.3, pan); break
+        case 'droneDrop': sound.play('throw', 0.3 * near, pan); break
+        case 'droneCharge': sound.play('dash', 0.2 + near * 0.35, pan); break
+        case 'droneWave': sound.play('slam', 0.15 + near * 0.35, pan); break
+        case 'well': sound.play('dive', 0.12 + near * 0.2, pan); break
+        case 'giveShield': sound.play('specialReady', 0.25, pan, 0); break
+        case 'giveDamage': sound.play('upgrade', 0.3, pan, 0); break
         case 'land': sound.play('land', Math.min(0.9, e.value * 0.06) * quiet); break
       }
     }

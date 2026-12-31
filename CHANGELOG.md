@@ -4,6 +4,8 @@
 - **Dark by default.** The rooms, menus and in-game display are dark; Settings > Look switches between Dark and Light, and the browser remembers it. Machines get a soft outline in the dark so that their limbs stay visible.
 - **A new look, Night yard:** dark blue rooms with warm ceiling lamps, a new typeface, and figures straight on the scene instead of in boxes. Light has the same layout and lettering.
 - The class list says what each class carries and how to unlock it.
+- **A fourth class, the Tinker.** A flamethrower that runs on fuel and refills when you stop firing, a turret you throw (Q), and a drone that fights beside you and goes where Shift sends it. Machines attack both. Its 36 upgrades include a repair hammer, a freezethrower, mortar and sniper turrets, and a second drone or turret.
+- **Each Kestrel kill unlocks a random class** instead of Deadeye first and Reaver second. Classes you already have stay unlocked.
 - The menu's right side has two tabs, Controls and Settings, so neither runs off a small screen.
 - **Two faint curved rows at the crosshair.** Above: what the right mouse button does (railgun or Charged Shot charge, lock-on or turret, the wait for Dash Cut, Throw or Vault). Below: the Shift skill's charges, cooldown, fuel and time to press again. They show only what is not simply ready, in the same place in every build. A reload is a thin circle of its own between the rows and the crosshair, and the crosshair is red until it is done. A shield's health is a bar right above your own. Settings > Reticle rows makes them clearer, fainter or turns them off.
 - **Lock-on recharges faster:** 4 seconds after it ends instead of 7.

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { GRENADE } from '../content/upgrades'
+import { TURRET } from '../content/tinker'
 import type { World } from '../sim/world'
 import { lerp } from './rig'
 
-const MOST = 40, SLOW = 0x35c4f0, FROST = 0xe4fbff, MARK = 0xff2fa8, FIRE = 0xff6a1a, SHOCK = 0xffe03a, STUN = 0xffffff
+const MOST = 40, SLOW = 0x35c4f0, FROST = 0xe4fbff, MARK = 0xff2fa8, FIRE = 0xff6a1a, SHOCK = 0xffe03a, STUN = 0xffffff, BRITTLE = 0x9ff0ff
 
 /** What your grenades and bullets did to the machines: a ring at the feet when slowed, an arrow overhead when marked, a gem when burning or shocked, two circling ones when stunned, acid and your ghost. */
 export class StatusView {
@@ -55,11 +56,11 @@ export class StatusView {
         o.position.set(x, y + 0.12, z); o.scale.setScalar(wide * Math.min(1, m.slowFor * 3)); o.updateMatrix()
         this.rings.setMatrixAt(r, o.matrix); this.rings.setColorAt(r++, this.tint.set(m.frostFor > 0 || m.chill > 1 ? FROST : SLOW))
       }
-      for (const [left, color, side] of [[m.fireFor, FIRE, -1], [m.shockFor, SHOCK, 1]] as const) {
+      for (const [left, color, side] of [[m.fireFor, FIRE, -1], [m.shockFor, SHOCK, 1], [m.brittleFor, BRITTLE, 1]] as const) {
         if (left <= 0 || g3 >= MOST) continue
-        const both = m.fireFor > 0 && m.shockFor > 0 ? 0.24 : 0, k = m.blocks ? 1.7 : 1
+        const both = m.fireFor > 0 && (m.shockFor > 0 || m.brittleFor > 0) ? 0.24 : 0, k = m.blocks ? 1.7 : 1
         // Flames flicker, sparks jump
-        const beat = color === FIRE ? 1 + 0.25 * Math.sin(this.clock * 23 + x) : Math.sin(this.clock * 31 + z) > -0.3 ? 1.15 : 0.7
+        const beat = color === FIRE ? 1 + 0.25 * Math.sin(this.clock * 23 + x) : color === BRITTLE ? 1 : Math.sin(this.clock * 31 + z) > -0.3 ? 1.15 : 0.7
         o.position.set(x + side * both * k, y + Math.max(m.shape.height, m.shape.headY + m.shape.headRadius) + 0.45 * k, z)
         o.rotation.y = this.clock * 3; o.scale.set(k, k * beat, k).multiplyScalar(Math.min(1, left * 3)); o.updateMatrix()
         this.gems.setMatrixAt(g3, o.matrix); this.gems.setColorAt(g3++, this.tint.set(color))
@@ -81,13 +82,15 @@ export class StatusView {
       mesh.count = n
       if (n) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true }
     }
-    world.special.pools.forEach((p, i) => {
+    // The turret's acid is a smaller pool of the same stuff
+    const own = world.turrets, size = own ? TURRET.acidRadius / GRENADE.acidRadius : 1, time = own ? TURRET.acidTime : GRENADE.acidTime
+    ;(own ?? world.special).pools.forEach((p, i) => {
       const m = this.pools[i]!
       m.visible = p.on
       if (!p.on) return
       m.position.set(p.x, p.y + 0.03, p.z)
       m.quaternion.setFromUnitVectors(this.up, this.normal.set(-p.slopeX, 1, -p.slopeZ).normalize())
-      m.scale.setScalar(Math.min(1, (GRENADE.acidTime - p.left) * 5 + 0.2) * Math.min(1, p.left * 2))
+      m.scale.setScalar(size * Math.min(1, (time - p.left) * 5 + 0.2) * Math.min(1, p.left * 2))
       m.material.opacity = 0.5 + 0.08 * Math.sin(this.clock * 7)
     })
     const g = fight?.ghost, p = world.player

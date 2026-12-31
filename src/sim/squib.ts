@@ -67,6 +67,7 @@ export class Squib extends Machine {
     const { t, player: p } = ctx, z = this.zone!, up = p.y - (this.y + (p.x - this.x) * z.slopeX + (p.z - this.z) * z.slopeZ)
     this.damage(1e9)
     if (Math.hypot(p.x - this.x, p.z - this.z) < t.squibRadius && up < BLAST_HEIGHT && up > -1) ctx.hurt(t.squibDamage, this.x, this.z, true)
+    ctx.summons.circle(this.x, this.y, this.z, t.squibRadius, t.squibDamage, BLAST_HEIGHT)
     ctx.boom(this.x, this.y, this.z)
   }
 }

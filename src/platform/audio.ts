@@ -3,6 +3,7 @@ import { GUN_SOUNDS, RATE, render, REVOLVER, SHOTGUN } from './guns'
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
   | 'coil' | 'hiss' | 'fuse' | 'sight' | 'sightLock' | 'hum' | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'mark' | 'missile' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam' | 'flash' | 'slam'
+  | 'flame' | 'gas' | 'pew' | 'zip' | 'ratchet' | 'clang'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -84,6 +85,14 @@ const RECIPES: Record<SoundName, [seconds: number, make: () => (t: number, p: nu
   flash: [0.45, () => (t, p) => (noise() * Math.exp(-t * 60) + (Math.sin(TAU * 2350 * t) + Math.sin(TAU * 3530 * t) * 0.5) * 0.28 * Math.exp(-t * 9)) * 0.7 * (1 - p)],
   // Shorter and drier than the Stomper's, so the two are never confused
   slam: [0.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.45 * (1 - p) ** 3 + 0.02); ph += (46 + 150 * Math.exp(-t * 32)) / 44100; return Math.tanh((lp * 1.8 * Math.exp(-t * 14) + Math.sin(ph * TAU) * 1.5 * Math.exp(-t * 12)) * 1.6) * 0.85 * (1 - p) } }],
+  // Overlap: one starts every tenth of a second while the flame burns
+  flame: [0.3, () => { let a = 0, b = 0; return (_t, p) => { const n = noise(); a += (n - a) * 0.22; b += (n - b) * 0.025; return Math.tanh((a * 0.9 + b * 3.4) * 1.3) * 0.7 * Math.sin(p * Math.PI) } }],
+  gas: [0.3, () => { let a = 0, b = 0; return (_t, p) => { const n = noise(); a += (n - a) * 0.75; b += (n - b) * 0.18; return (a - b) * 0.42 * Math.sin(p * Math.PI) } }],
+  pew: [0.13, () => { let ph = 0; return (t, p) => { ph += (240 + 620 * Math.exp(-t * 45)) / 44100; return Math.tanh((Math.sin(ph * TAU) + noise() * 0.5 * Math.exp(-t * 60)) * 1.5) * 0.6 * (1 - p) ** 2 } }],
+  zip: [0.07, () => { let ph = 0; return (t, p) => { ph += (700 + 900 * Math.exp(-t * 60)) / 44100; return Math.sin(ph * TAU) * 0.4 * (1 - p) ** 1.5 } }],
+  // Quick even clicks and a latch at the end, over the 1.2 s in which a turret unfolds
+  ratchet: [1.2, () => (t, p) => { const q = (t * 11) % 1, end = Math.max(0, t - 1.08); return p < 0.86 ? (noise() * 0.5 + Math.sin(TAU * 1500 * t) * 0.3) * Math.exp(-q * 14) * 0.5 : t > 1.08 ? (Math.sin(TAU * 520 * t) + noise() * 0.6) * Math.exp(-end * 45) * 0.6 : 0 }],
+  clang: [0.32, () => (t) => (Math.sin(TAU * 610 * t) + Math.sin(TAU * 1540 * t) * 0.7 + Math.sin(TAU * 2470 * t) * 0.4 + noise() * 1.4 * Math.exp(-t * 80)) * 0.3 * Math.exp(-t * 17)],
   jet: [0.2, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * 0.16; return lp * 1.3 * Math.sin(p * Math.PI) } }],
   land: [0.14, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.1; return (lp + Math.sin(t * TAU * 75) * 0.6) * Math.exp(-t * 30) } }],
   step: [0.07, () => { let lp = 0; return (t) => { lp += (noise() - lp) * 0.16; return lp * 0.9 * Math.exp(-t * 48) } }],

@@ -2,16 +2,20 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Tuning } from '../content/tuning'
 import { SwordView } from './swords'
+import { TinkerHands } from './tinkers'
 
 /** One gun in one hand, with its own recoil and muzzle flash. */
 interface Hand { group: THREE.Group; flash: THREE.Mesh; kick: number; kickV: number; flashTime: number; dip: number }
-/** What the Reaver holds besides the first shotgun: a shield, one or two swords instead of it, or a second shotgun. */
+/** What the Tinker holds, or what the Reaver holds besides the first shotgun: a shield, one or two swords instead of it, or a second shotgun. */
 export interface LeftHand {
   shield?: { up: boolean; here: boolean; health: number }
   /** `lands`: seconds until the cut lands, out of `full`, or 0. `since`: seconds since it landed. */
   sword?: { out: boolean; two: boolean; lands: number; full: number; since: number; dashing: boolean }
   /** The second shotgun's reload, like the first one's. */
   twin?: { reload: number }
+  /** The flamethrower instead of the rifle, how full its tank is, and the hammer. */
+  tank?: { fuel: number; frost: boolean }
+  hammer?: { out: boolean; lands: number; full: number; since: number }
   /** Reloading throws the gun away: it is not in the hand until the new one comes up. */
   tossed: boolean
 }
@@ -30,6 +34,7 @@ export class GunView {
   private readonly twin: THREE.Group
   private readonly shield = new THREE.Group(); private readonly shieldFace: THREE.MeshBasicMaterial; private raised = 0; private jolt = 0
   private readonly swords: SwordView
+  private readonly tinker = new TinkerHands()
   /** How far the swords have replaced the shotgun, 0 to 1, and a melee strike with the hilt. */
   private drawn = 0; private blow = 0
   /** The Sniper's longer barrel and scope. */
@@ -71,7 +76,7 @@ export class GunView {
       return { group, flash, kick: 0, kickV: 0, flashTime: 0, dip: 0 }
     }
     this.right = hand(); this.left = hand()
-    this.right.group.add(this.rifle)
+    this.right.group.add(this.rifle, this.tinker.gun); this.scene.add(this.tinker.hammer)
     const frame = mergeGeometries([
       part(0.036, 0.042, 0.3, 0, 0.022, -0.25, 0x3a3f44),      // barrel
       part(0.022, 0.026, 0.24, 0, -0.012, -0.22, 0x202326),    // rod under it
@@ -163,6 +168,10 @@ export class GunView {
       this.shield.rotation.set(-0.3 * (1 - r), 0.9 - 0.75 * r, 0)
       this.shieldFace.opacity = 0.08 + 0.16 * s.health + 0.25 * this.jolt
     }
+    const tank = a?.tank
+    if (this.tinker.gun.visible !== !!tank) { this.tinker.gun.visible = !!tank; this.rifle.visible = !tank && !this.revolver && !this.wantShotgun }
+    if (tank) this.tinker.show(tank.fuel, tank.frost)
+    this.tinker.swing(a?.hammer, this.drawn, this.blow, x, y)
     this.swords.update(dt, a?.sword, this.drawn, this.blow, x, y)
   }
 
@@ -195,7 +204,7 @@ export class GunView {
     this.strikeTime += dt; this.pumped += dt
     this.pump.position.z = 0.1 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (this.pumped - 0.12) / 0.26)) * Math.PI))
     const st = this.strikeTime, hit = st < 0.06 ? st / 0.06 : Math.max(0, 1 - (st - 0.06) / 0.26) ** 2
-    this.blow = hit; this.drawn += ((left?.sword?.out ? 1 : 0) - this.drawn) * (1 - Math.exp(-18 * dt))
+    this.blow = hit; this.drawn += ((left?.sword?.out || left?.hammer?.out ? 1 : 0) - this.drawn) * (1 - Math.exp(-18 * dt))
     this.both += ((this.wantBoth || this.wantTwin ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
     for (const h of [this.right, this.left]) {
       const m = h === this.right ? 1 : -1, g = h.group, blow = m > 0 ? hit : 0

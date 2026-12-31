@@ -63,6 +63,20 @@ export const DEFAULT_TUNING = {
   reapResist: 0.5,
   reapSteal: 0.05,
 
+  // Tinker
+  flameDamage: 12,                 // of one tick, to every machine in the flame
+  flameRate: 10,
+  flameReach: 10,
+  flameFuel: 100,
+  flameRefill: 3,
+  turretDamage: 12,
+  turretHealth: 160,
+  turretCooldown: 10,
+  droneDamage: 9,
+  droneHealth: 60,
+  droneRebuild: 8,
+  droneCooldown: 5,
+
   health: 100,
   healPerKill: 10,
   meleeDamage: 100,
@@ -279,6 +293,20 @@ export const TUNING_GROUPS: { title: string; fields: TuningField[] }[] = [
     { key: 'reapCooldown', label: 'Reap cooldown', min: 0, max: 40, step: 0.5, unit: 's' },
     { key: 'reapResist', label: 'Reap: damage taken off', min: 0, max: 1, step: 0.05, unit: '×' },
     { key: 'reapSteal', label: 'Reap: damage that heals', min: 0, max: 0.5, step: 0.01, unit: '×' },
+  ] },
+  { title: 'Tinker', fields: [
+    { key: 'flameDamage', label: 'Flame damage per tick', min: 1, max: 60, step: 1 },
+    { key: 'flameRate', label: 'Flame ticks per second', min: 2, max: 20, step: 0.5, unit: '/s' },
+    { key: 'flameReach', label: 'Flame reach', min: 3, max: 25, step: 0.5, unit: 'm' },
+    { key: 'flameFuel', label: 'Fuel', min: 20, max: 400, step: 5 },
+    { key: 'flameRefill', label: 'Time to refill all fuel', min: 0.5, max: 10, step: 0.25, unit: 's' },
+    { key: 'turretDamage', label: 'Turret damage', min: 1, max: 60, step: 1 },
+    { key: 'turretHealth', label: 'Turret health', min: 20, max: 1000, step: 10 },
+    { key: 'turretCooldown', label: 'Turret cooldown', min: 0, max: 40, step: 0.5, unit: 's' },
+    { key: 'droneDamage', label: 'Drone damage', min: 1, max: 60, step: 1 },
+    { key: 'droneHealth', label: 'Drone health', min: 10, max: 500, step: 5 },
+    { key: 'droneRebuild', label: 'Drone rebuild time', min: 0.5, max: 40, step: 0.5, unit: 's' },
+    { key: 'droneCooldown', label: 'Drone order cooldown', min: 0, max: 20, step: 0.5, unit: 's' },
   ] },
   { title: 'Health and melee', fields: [
     { key: 'health', label: 'Your health', min: 20, max: 300, step: 5 },

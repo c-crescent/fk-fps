@@ -13,6 +13,9 @@ export type EventType =
   | 'load' | 'lob' | 'whistle' | 'shellLand'
   | 'hiss' | 'plant' | 'trapOn' | 'zapped' | 'coil' | 'rear' | 'split'
   | 'fuse' | 'boom' | 'sight' | 'sightLock' | 'hum' | 'discharge'
+  | 'flame' | 'icicle' | 'frozen' | 'mend' | 'boost' | 'hammer' | 'hammerHit'
+  | 'turretThrow' | 'turretBuild' | 'turretUp' | 'turretShot' | 'arc' | 'turretDown' | 'summonHurt'
+  | 'droneShot' | 'droneDown' | 'droneUp' | 'order' | 'noOrder' | 'droneDive' | 'droneDrop' | 'droneCharge' | 'droneWave' | 'well' | 'giveShield' | 'giveDamage'
   | 'hitWall' | 'hitTarget' | 'kill' | 'respawn'
 
 /** One reusable record. Meaning of the fields depends on the type. */

@@ -46,7 +46,7 @@ export class Stomper extends Machine {
   private enter(s: StomperState): void { this.state = s; this.time = 0 }
 
   step(dt: number, ctx: FightContext, mayAttack: boolean): void {
-    const { t, player: p, events } = ctx, at = this.lured ? p.lure : p
+    const { t, player: p, events } = ctx, at = this.lured ? p.lure : this.quarry ?? p
     this.tickTimers(dt)
     this.ptilt = this.tilt
     this.rest = Math.max(0, this.rest - dt * this.tempo)

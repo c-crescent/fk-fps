@@ -4,13 +4,17 @@ import { KINDS, THREAT } from '../content/machines'
 import { KITS, type KitId } from '../content/kits'
 import type { Tuning } from '../content/tuning'
 import { REAP } from '../content/reaver'
+import { FLAME } from '../content/tinker'
 import { UTILITY } from '../content/upgrades'
 import { Build, type Card } from './build'
 import { newCommand, type Command } from './command'
 import { EventQueue } from './events'
 import { Fight } from './fight'
 import { Hazards } from './hazards'
+import { Drone, Drones } from './drones'
 import { Dual } from './dual'
+import { Fire } from './fire'
+import { Flamethrower } from './flamethrower'
 import { DT, Physics } from './physics'
 import { Player, PLAYER } from './player'
 import { Rng } from './rng'
@@ -22,7 +26,9 @@ import { Revolver } from './revolver'
 import { Shotgun } from './shotgun'
 import { Rifle, type Foe } from './rifle'
 import { Grenade } from './special'
+import { Summons } from './summons'
 import { Target } from './targets'
+import { Turret, Turrets } from './turrets'
 import { PULL_DOWN } from './traps'
 import { Weapon } from './weapon'
 
@@ -30,6 +36,9 @@ export interface WorldOptions { seed: number; /** The class; Vector unless told 
 const CLEAR_TIME = 1.2, AFTER_PICK = 2, NEW_ROOM = 3.5, RETURN_DAMAGE = 80
 
 /** The whole game state. Knows nothing about graphics, sound or the browser. */
+/** Many small hits a second: only a hint of the white flash, so a machine keeps its colour. */
+const faint = (t: Foe): void => { t.flash = Math.min(t.flash, 0.35) }
+
 export class World {
   readonly events = new EventQueue()
   readonly physics: Physics
@@ -46,6 +55,10 @@ export class World {
   readonly dual: Dual | null = null
   /** Reaver's third slot. */
   readonly reap: Reap | null = null
+  /** Tinker's third slot. */
+  readonly turrets: Turrets | null = null
+  /** Tinker's Shift skill. */
+  readonly drones: Drones | null = null
   /** What Deadeye's roll does to everything else. */
   readonly roll: Roll
   readonly hazards = new Hazards()
@@ -107,8 +120,18 @@ export class World {
       this.player.moves = new Blink({ player: this.player, physics: this.physics, events: this.events, machines, blast: this.blast,
         deflect: (yaw, reach) => { const any = !!this.fight?.bolts.deflect(this.player, yaw, reach); if (any) this.events.push('block', this.player.x, this.player.y + 1.2, this.player.z); return any } })
     }
-    this.rifle = new (kit === 'deadeye' ? Revolver : kit === 'reaver' ? Shotgun : Rifle)({ physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual, reap: this.reap,
-      foes: this.fight?.machines ?? this.targets, struckBy: (c) => this.byCollider.get(c), wound: this.wound, blast: this.blast, attacked: this.attacked })
+    const gear = { physics: this.physics, player: this.player, weapon: this.weapon, events: this.events, rng: this.rng, stats: this.stats, dual: this.dual, reap: this.reap,
+      foes: this.fight?.machines ?? this.targets, struckBy: (c: number) => this.byCollider.get(c), wound: this.wound, blast: this.blast, attacked: this.attacked }
+    if (kit === 'tinker') {
+      const machines = this.fight?.machines ?? [], summons = this.fight?.summons ?? new Summons(this.events), fire = new Fire({ machines, physics: this.physics, events: this.events, burn: this.burn })
+      const yard = { player: this.player, physics: this.physics, events: this.events, fire, summons, foes: gear.foes, isFoe: (c: number) => this.byCollider.has(c), sting: this.sting, burn: this.scald, nav: () => this.fight?.nav ?? null,
+        blast: (x: number, y: number, z: number, radius: number, damage: number, touch?: (m: Machine) => void) => { this.aided = true; this.blast(x, y, z, radius, damage, undefined, touch); this.aided = false } }
+      const turrets = this.turrets = new Turrets(yard), drones = this.drones = new Drones(yard)
+      this.player.moves = drones
+      summons.lost = (s) => { if (s instanceof Turret) turrets.fell(s); else if (s instanceof Drone) drones.fell(s) }
+      this.rifle = new Flamethrower(gear, { fire, summons: summons.list, sear: (foe, amount, weak) => { const dead = this.harm(foe, amount, weak); faint(foe); if (dead) this.killed(foe, 0, 0.5, 0, weak) }, power: () => drones.power,
+        overclock: (s, seconds) => { if (s instanceof Turret) s.boost = seconds }, hasten: (seconds) => drones.hasten(seconds) })
+    } else this.rifle = new (kit === 'deadeye' ? Revolver : kit === 'reaver' ? Shotgun : Rifle)(gear)
     for (const category of ['weapon', 'movement', 'special'] as const) for (const id of options[category] ?? []) this.build.take({ type: 'tree', category, id, title: '', text: '' })
     if (options.cards) {
       for (let i = 0; i < options.cards; i++) { const offer = this.build.offer(); this.build.take(offer.find((c) => c.type === 'tree') ?? offer[0]!) }
@@ -122,9 +145,12 @@ export class World {
     this.special = new Grenade({ physics: this.physics, player: this.player, events: this.events, machines: this.fight?.machines ?? [], blast: this.blast,
       machineAt: (c) => { const m = this.byCollider.get(c)?.target; return m && 'kind' in m ? m : null },
       burn: this.burn })
-    ;(this.dual ?? this.reap ?? this.special).learn(this.build.path('special'))
+    this.third.learn(this.build.path('special')); this.turrets?.both(this.build.path('movement').includes('groundNone'))
     this.physics.step()
   }
+
+  /** Whatever is on Q for this class. */
+  get third(): Dual | Reap | Turrets | Grenade { return this.dual ?? this.reap ?? this.turrets ?? this.special }
 
   private addTarget(t: Target): void {
     this.targets.push(t)
@@ -175,7 +201,7 @@ export class World {
     this.falls()
     this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurtBelow, this.burn)
     this.physics.step()
-    if (this.dual) this.dual.step(DT, cmd, tuning); else if (this.reap) this.reap.step(DT, cmd, tuning); else this.special.step(DT, cmd, tuning)
+    this.third.step(DT, cmd, tuning); this.drones?.act(DT, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
     if (cmd.melee && this.meleeCooldown <= 0) this.melee(cmd)
     // The strike takes the gun off target for a moment; reloading carries on
@@ -202,7 +228,8 @@ export class World {
     if (card.type === 'utility' && card.id === 'shield') p.shield = UTILITY.shield
     this.rifle.configure(this.build, this.tuning)
     if (card.type === 'tree' && card.category === 'movement') { p.moves.learn(this.build.path('movement')); this.roll.learn(this.build.path('movement')) }
-    if (card.type === 'tree' && card.category === 'special') (this.dual ?? this.reap ?? this.special).learn(this.build.path('special'))
+    if (card.type === 'tree' && card.category === 'special') this.third.learn(this.build.path('special'))
+    this.turrets?.both(this.build.path('movement').includes('groundNone'))
     this.weapon.timed = this.build.has('timedReload')
     this.offer = null
     this.fight?.nextIn(AFTER_PICK)
@@ -239,7 +266,7 @@ export class World {
     this.physics.enter(ROOMS[room]!)
     this.settle(room)
     this.fight?.enter(room)
-    this.special.clear(); this.rifle.clear(); this.roll.clear()
+    this.special.clear(); this.turrets?.clear(); this.rifle.clear(); this.roll.clear()
     this.player.teleport(...ROOMS[room]!.spawn)
     this.physics.step()
     this.fight?.nextIn(NEW_ROOM)
@@ -392,6 +419,7 @@ export class World {
 
   /** All damage the player deals passes here, so Reap can add to it and drink from it. */
   private harm(t: Foe, amount: number, weak = false): boolean {
+    if (this.aided && 'kind' in t && t.brittleFor > 0) amount *= FLAME.brittle
     const before = t.hp, dead = 'kind' in t ? t.damage(amount * (this.reap?.power ?? 1), weak) : t.damage(amount * (this.reap?.power ?? 1))
     this.reap?.drink(before - Math.max(0, t.hp), this.tuning)
     return dead
@@ -401,6 +429,17 @@ export class World {
     const before = m.hp
     this.burn(m, amount * (this.reap?.power ?? 1)); this.reap?.drink(before - Math.max(0, m.hp), this.tuning)
   }
+
+  /** Set while the damage comes from a turret or a drone. */
+  private aided = false
+  /** A turret or drone hits. It gives you no hit mark, but a machine it destroys counts as yours. */
+  private readonly sting = (t: Foe, amount: number): void => {
+    this.aided = true
+    const dead = this.harm(t, amount)
+    this.aided = false; faint(t)
+    if (dead) this.killed(t, 0, 0.5, 0, false)
+  }
+  private readonly scald = (m: Machine, amount: number): void => this.burn(m, amount * (m.brittleFor > 0 ? FLAME.brittle : 1))
 
   /** Damage without hit sparks: acid and shock tiles. */
   private readonly burn = (m: Machine, amount: number): void => {
@@ -420,6 +459,7 @@ export class World {
     const p = this.player
     for (const n of [p.x, p.y, p.z, p.vx, p.vy, p.vz, this.weapon.ammo, this.stats.hits, this.stats.kills, p.hp]) add(n)
     for (const s of this.fight?.machines ?? []) { add(s.x); add(s.y); add(s.z); add(s.hp) }
+    for (const s of this.fight?.summons.list ?? []) { add(s.x); add(s.y); add(s.z); add(s.hp) }
     for (const t of this.targets) { add(t.x); add(t.y); add(t.z); add(t.hp) }
     return h.toString(16)
   }

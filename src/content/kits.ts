@@ -1,8 +1,9 @@
 import { REAVER_TREES } from './reaver'
+import { TINKER_TREES } from './tinker'
 import type { Tuning, TuningKey } from './tuning'
-import { DEADEYE_TREES, TREES, type StatId, type TreeNode } from './upgrades'
+import { DEADEYE_TREES, TREES, type StatId, type TreeNode, type UtilityId } from './upgrades'
 
-export type KitId = 'vector' | 'deadeye' | 'reaver'
+export type KitId = 'vector' | 'deadeye' | 'reaver' | 'tinker'
 export type Tree = 'weapon' | 'special' | 'movement'
 
 export interface Kit {
@@ -19,6 +20,12 @@ export interface Kit {
   trees: Record<Tree, TreeNode[]>
   /** Plain gains, with no downside: what a category offers once its tree is finished. */
   improvements: Record<Tree, StatId[]>
+  /** What a finished tree offers instead once this node is owned, because the node takes away what they would improve. */
+  instead?: { node: string; tree: Tree; stats: StatId[] }
+  /** Shared cards that would do nothing for this class, always or once it owns `node`. They are never offered. */
+  useless?: { node?: string; stats: StatId[]; utilities: UtilityId[] }[]
+  /** Other words for some stats. */
+  words?: Partial<Record<StatId, string>>
   /** Numbers that differ from Vector's: another tuning value to read, or a fixed one. */
   numbers: Partial<Record<TuningKey, TuningKey | number>>
 }
@@ -51,13 +58,30 @@ export const KITS: Record<KitId, Kit> = {
       spread: 0, spreadPerShot: 0, recoilSide: 0.5, recoilRecovery: 9, dashJumpCooldown: 'blinkCooldown',
     },
   },
+  tinker: {
+    title: 'Tinker', brief: 'Flamethrower, Turret, Drone', text: 'Flamethrower: short reach, hits everything in front of you, and its fuel comes back by itself. A turret and a drone fight beside you.',
+    names: { weapon: 'Flamethrower', special: 'Turret', movement: 'Drone' }, tries: { weapon: 'Try a flamethrower', special: 'Try a turret' }, special: 'Throw your turret; again to take it down',
+    trees: TINKER_TREES,
+    improvements: { weapon: ['damage', 'fireRate', 'magazine', 'reload', 'flameReach'], special: ['specialCooldown', 'turretDamage', 'turretHealth'], movement: ['movementCooldown', 'droneDamage', 'droneHealth'] },
+    instead: { node: 'groundNone', tree: 'movement', stats: ['specialCooldown', 'turretDamage', 'turretHealth'] },
+    // It never reloads, and flames have no weak points to hit. Without a drone nothing is left on Shift
+    useless: [{ stats: ['weakPoint'], utilities: ['timedReload'] }, { node: 'groundNone', stats: ['movementCooldown'], utilities: ['momentum', 'overhealth'] }],
+    words: { magazine: 'fuel', reload: 'refuelling speed', movementCooldown: 'drone cooldowns', specialCooldown: 'turret cooldown' },
+    numbers: {
+      damage: 'flameDamage', fireRate: 'flameRate', magazine: 'flameFuel', reloadTime: 'flameRefill', recoilUp: 0, recoilSide: 0,
+      spread: 0, spreadPerShot: 0, dashJumpCooldown: 'droneCooldown',
+    },
+  },
 }
-/** How often the Kestrel has to be destroyed before a class can be played. */
-export const UNLOCK_AT: Record<KitId, number> = { vector: 0, deadeye: 1, reaver: 2 }
-export const isUnlocked = (id: KitId, kestrels: number): boolean => kestrels >= UNLOCK_AT[id]
-/** The class the next Kestrel brings closer, if any is still locked. */
-export const nextUnlock = (kestrels: number): KitId | undefined =>
-  (Object.keys(UNLOCK_AT) as KitId[]).filter((id) => !isUnlocked(id, kestrels)).sort((a, b) => UNLOCK_AT[a] - UNLOCK_AT[b])[0]
+/** The class everyone starts with. Every other class in KITS is an unlock. */
+export const STARTER: KitId = 'vector'
+export const lockedKits = (unlocked: readonly KitId[]): KitId[] =>
+  (Object.keys(KITS) as KitId[]).filter((id) => id !== STARTER && !unlocked.includes(id))
+/** What the next Kestrel unlocks: any class that is still locked, all equally likely. */
+export const drawUnlock = (unlocked: readonly KitId[], random: () => number = Math.random): KitId | undefined => {
+  const left = lockedKits(unlocked)
+  return left[Math.floor(random() * left.length)]
+}
 export const isKit = (id: unknown): id is KitId => typeof id === 'string' && Object.hasOwn(KITS, id)
 
 /** Fills `out` with the numbers this kit starts from. */

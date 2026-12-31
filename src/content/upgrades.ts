@@ -17,8 +17,8 @@ export const STATS = {
   health: { label: 'max health', keys: ['health'], how: 'more', up: 0.06, down: 0.04, whole: true, least: -0.5 },
   heal: { label: 'health per kill', keys: ['healPerKill'], how: 'more', up: 0.12, down: 0.08 },
   runSpeed: { label: 'run speed', keys: ['runSpeed'], how: 'more', up: 0.03, down: 0.02 },
-  movementCooldown: { label: 'movement cooldown', keys: ['dashJumpCooldown', 'jetCooldown', 'jetRefill'], how: 'shorter', up: 0.06, down: 0.04 },
-  specialCooldown: { label: 'special cooldown', keys: ['grenadeCooldown', 'dualCooldown', 'reapCooldown'], how: 'shorter', up: 0.06, down: 0.04 },
+  movementCooldown: { label: 'movement cooldown', keys: ['dashJumpCooldown', 'jetCooldown', 'jetRefill', 'droneRebuild'], how: 'shorter', up: 0.06, down: 0.04 },
+  specialCooldown: { label: 'special cooldown', keys: ['grenadeCooldown', 'dualCooldown', 'reapCooldown', 'turretCooldown'], how: 'shorter', up: 0.06, down: 0.04 },
   melee: { label: 'melee damage and reach', keys: ['meleeDamage', 'meleeReach'], how: 'more', up: 0.12, down: 0.08 },
   // Only from finished trees, never traded
   blastDamage: { label: 'grenade damage', keys: ['grenadeDamage'], how: 'more', up: 0.08, down: 0 },
@@ -27,6 +27,11 @@ export const STATS = {
   dualTime: { label: 'dual wielding time', keys: ['dualTime'], how: 'more', up: 0.08, down: 0 },
   reapTime: { label: 'Reap time', keys: ['reapTime'], how: 'more', up: 0.08, down: 0 },
   blinkDistance: { label: 'Blink distance', keys: ['blinkDistance'], how: 'more', up: 0.08, down: 0 },
+  flameReach: { label: 'flame reach', keys: ['flameReach'], how: 'more', up: 0.06, down: 0 },
+  turretDamage: { label: 'turret damage', keys: ['turretDamage'], how: 'more', up: 0.08, down: 0 },
+  turretHealth: { label: 'turret health', keys: ['turretHealth'], how: 'more', up: 0.12, down: 0, whole: true },
+  droneDamage: { label: 'drone damage', keys: ['droneDamage'], how: 'more', up: 0.08, down: 0 },
+  droneHealth: { label: 'drone health', keys: ['droneHealth'], how: 'more', up: 0.12, down: 0, whole: true },
 } satisfies Record<string, Stat>
 export type StatId = keyof typeof STATS
 export const statOf = (id: StatId): Stat => STATS[id]

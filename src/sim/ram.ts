@@ -148,6 +148,7 @@ export class Ram extends Machine {
   private rush(ctx: FightContext, s: number, c: number, gone: number): void {
     const { t, player: p, events } = ctx
     this.travelled += gone
+    ctx.summons.box(this.x, this.y, this.z, this.yaw, SHAPE.halfWidth!, LENGTH, 1.3, t.rushDamage)
     if (!this.hasHit && p.y < this.y + 1.3 && this.overlap(p, this.x, this.z, this.yaw) > 0.12) {
       this.hasHit = true
       // Rolled right through it

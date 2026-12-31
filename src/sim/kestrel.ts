@@ -157,6 +157,7 @@ export class Kestrel extends Machine {
       case 'beam':
         this.follow(ctx, at, (t.laserTurn * Math.PI / 180) * dt * this.tempo)
         if (this.burned <= 0 && this.touches(p)) { this.burned = 0.5; ctx.hurt(t.laserDamage, this.x, this.z) }
+        ctx.summons.beam(this.ray, LASER.radius, t.laserDamage)
         if (this.time >= BEAM) { this.ray.length = 0; this.settle(t) }
         break
     }
