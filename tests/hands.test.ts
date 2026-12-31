@@ -47,10 +47,23 @@ describe('hands', () => {
       const { view, grips, go } = setUp('vector')
       let lowest = 0
       for (let k = 0.01; k < 1; k += 0.01) { if (throws && Math.abs(k - 0.3) < 0.005) view.sign('throw', 0xffffff); go(STEP, k); lowest = Math.min(lowest, grips.magazine.position.y) }
-      expect(lowest).toBeLessThan(-0.15)
+      // While the hand throws, no magazine hangs in the air
+      if (!throws) expect(lowest).toBeLessThan(-0.15)
       go(0.5)
       expect(grips.magazine.visible).toBe(true); expect(grips.magazine.position.length()).toBe(0)
     }
+  })
+
+  it.each([['vector', 0.585], ['deadeye', 0.8], ['reaver', 0.95]] as const)('%s reloads clear of the crosshair, feels the last part go in, and ends at rest', (kit, last) => {
+    const { view, right, go } = setUp(kit), rest = right.position.clone(), kick = () => (view as unknown as { right: { kickV: number } }).right.kickV, top = new THREE.Vector3()
+    let felt = 0
+    // Points along the top of the gun, up to its muzzle
+    for (let k = 0.01; k < 1; k += 0.014) {
+      const before = kick(); go(STEP, k); if (Math.abs(k - last) < 0.03) felt = Math.max(felt, kick() - before)
+      for (const z of kit === 'deadeye' ? [-0.2, -0.37] : [-0.2, -0.4, -0.55]) { top.set(0, 0.05, z).applyQuaternion(right.quaternion).add(right.position); expect(Math.hypot(top.x, top.y) / -top.z).toBeGreaterThan(0.1) }
+    }
+    expect(felt).toBeGreaterThan(1)
+    go(1); expect(right.position.distanceTo(rest)).toBeLessThan(0.001)
   })
 
   it('a throw leaves the crosshair free and ends with the hand back on the gun', () => {

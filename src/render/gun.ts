@@ -22,6 +22,9 @@ export interface LeftHand {
   tossed: boolean
 }
 
+type Six = [number, number, number, number, number, number]
+const STILL: Six = [0, 0, 0, 0, 0, 0]
+
 /** The gun in your hands: Vector's rifle, or one or two revolvers. Drawn in its own pass so it never pokes into walls. */
 export class GunView {
   private readonly grips: Grips
@@ -48,8 +51,8 @@ export class GunView {
   aim = 0
   /** How far the second gun is raised, 0 to 1. */
   private both = 0; private wantBoth = false; private wantTwin = false; private revolver = false
-  /** How far the gun is turned for a reload by hand, 0 to 1. */
-  private up = 0
+  /** How far a reload by hand has moved and turned the gun, how far that reload is, and how far the cylinder is out. */
+  private readonly move: Six = [0, 0, 0, 0, 0, 0]; private loaded = 0; private open = 0
   private swayX = 0; private swayY = 0
   private strikeTime = 1
   /** Missile Volley's launcher at your left shoulder, folded away unless it is in use. */
@@ -221,26 +224,29 @@ export class GunView {
     this.both += ((this.wantBoth || this.wantTwin ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
     // With a hand free to reload, the gun stays up and turns its side to you; otherwise it dips out of sight
     const kind: Gun = this.revolver ? 'revolver' : this.wantShotgun ? 'shotgun' : left?.tank ? 'flame' : 'rifle'
-    const free = !this.wantBoth && !this.wantTwin && !left?.shield?.here && this.drawn < 0.05, load = free ? reload : 0, { open, pump } = Grips.work(kind, load)
-    this.up += ((load > 0 && load < 0.9 ? 1 : 0) - this.up) * (1 - Math.exp(-13 * dt)); this.pump.position.z += pump
+    const free = !this.wantBoth && !this.wantTwin && !left?.shield?.here && this.drawn < 0.05, load = free ? reload : 0, { move, knock, open, pump } = Grips.work(kind, load, this.loaded)
+    // Follows closely, so a reload that ends early does not cut
+    this.move.forEach((v, i) => { this.move[i] = v + (move[i + 1]! - v) * (1 - Math.exp(-40 * dt)) }); this.open += (open - this.open) * (1 - Math.exp(-45 * dt))
+    this.right.kickV += 9 * knock; if (load > 0.1 && this.loaded <= 0.1) this.revolvers[0]!.turn += 4 * Math.PI
+    this.loaded = load; this.pump.position.z += pump
     for (const h of [this.right, this.left]) {
       const m = h === this.right ? 1 : -1, g = h.group, blow = m > 0 ? hit : 0
       if (m < 0 && !(g.visible = (this.revolver || this.wantTwin) && this.both > 0.02)) continue
       if (m > 0) g.visible = this.drawn < 0.95
-      const a = this.aim, still = 1 - 0.7 * a, tip = m > 0 && free ? h.dip : 0, up = m > 0 ? this.up : 0
+      const a = this.aim, still = 1 - 0.7 * a, tip = m > 0 && free ? h.dip : 0, [dx, dy, dz, rx, ry, rz] = m > 0 ? this.move : STILL
       g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still + bobX * 0.6 * m * still, (this.revolver ? -0.165 : -0.143) + 0.055 * a - this.swayY + bobY * 0.6 * still - (h.dip - tip) * 0.16 + fall - (m < 0 ? (1 - this.both) * 0.4 : this.drawn * 0.5), (this.revolver ? -0.58 : -0.66) + h.kick * 0.16)
       // A revolver flips up more than it pushes back
-      g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip - tip) * 0.55 + up * (kind === 'revolver' ? 0.5 : 0.2), m * 0.035 + this.swayX * 1.5 + up * 0.12, m * Math.min(1, h.dip - tip) * 0.5 - this.swayX * 2 - up * 0.38)
-      g.position.x -= blow * 0.2; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
+      g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip - tip) * 0.55 + rx, m * 0.035 + this.swayX * 1.5 + ry, m * Math.min(1, h.dip - tip) * 0.5 - this.swayX * 2 + rz)
+      g.position.x += dx - blow * 0.2; g.position.y += dy; g.position.z += dz; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
       g.rotation.y += blow * 1.15; g.rotation.z += blow * 0.5
       h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.long.visible ? -0.62 : this.revolver ? -0.41 : this.wantShotgun ? -0.64 : -0.55)
       h.flashTime -= dt; h.flash.visible = h.flashTime > 0
     }
     this.leftHand(dt, left, this.swayX + bobX * -0.6, -this.swayY + bobY * 0.6 + fall)
-    this.revolvers[0]!.drum.position.set(-0.066 * open, 0.012 - 0.012 * open, -0.04)
+    this.revolvers[0]!.drum.position.set(-0.066 * this.open, 0.012 - 0.012 * this.open, -0.04)
     const blades = this.drawn > 0.4 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
     this.grips.update(dt, { gun: kind, right: this.right.group, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && this.drawn > 0.4 ? this.tinker.hammer : null,
       shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + fall)
-    for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-30 * dt))
+    for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-(this.loaded > 0 ? 6 : 30) * dt))
   }
 }

@@ -3,7 +3,7 @@
 ## 0.3 (not released yet)
 
 ### What is new
-- **You can see your hands.** Two gloved hands and forearms hold your weapons (one is enough for the revolver), with gloves in each class's own colours. They swap the rifle's magazine, load the revolver's cylinder and the shotgun's shells, throw the grenade, the turret, the shield and an empty shotgun, and point the drone at its target. Grenades and turrets now visibly leave your hand; how they fly has not changed. The long guns lost their stocks, so that the right hand can be seen.
+- **You can see your hands.** Two gloved hands and forearms hold your weapons (one is enough for the revolver), with gloves in each class's own colours. The rifle flicks its empty magazine out and gets a new one pushed in, the revolver drops its cases and is flicked shut, and the shotgun takes three shells and a pump. The hands throw the grenade, the turret, the shield and an empty shotgun, and point the drone at its target. Grenades and turrets now visibly leave your hand; how they fly has not changed. The long guns lost their stocks, so that the right hand can be seen.
 - **The pause screen shows your build:** every upgrade you have and what it does, by weapon, special, movement, utility and stats. On a narrow window it is one line on the left.
 - **Field of view** has a slider in Settings, from 70° to 125°.
 - **You can change every key and mouse button** in Settings > Keys. A key that is already in use swaps places. Upgrade texts, the key signs in a fight and the Controls list name the keys you chose.
