@@ -61,9 +61,9 @@ Notes
 | **Sniper** | Slower, long range, more damage. Inaccurate unless zoomed in; gets a scope | **Charged shot**: damage grows the longer you stay zoomed in, up to a limit |
 | | | **Quick scope**: zooms in faster, and reloads faster after zoomed shots |
 | | | **Combat rifle**: firing from the hip becomes more accurate |
-| **Fanning** | Right click fires all remaining bullets at once in a cone | **Steady hand**: no random cone. The recoil is a straight vertical line instead, so the player can control it and stay accurate |
+| **Fanning** | Right click fires all remaining bullets in a quick burst. Each goes where the crosshair is, and kicks the aim in a random direction the player cannot control | **Steady hand**: no random kicks. The recoil is a straight vertical line instead, so the player can control it and stay accurate |
 | | | **Ricochet**: fanned bullets bounce once |
-| | | **Tightest cone**: much tighter still, but fanned bullets can no longer hit weak points |
+| | | **Tight cone**: the random kicks are much smaller, but fanned bullets can no longer hit weak points |
 | **Golden Bullet** | One bullet in each magazine does significantly more damage. You do not know which one | **Silver Bullet**: firing the Golden Bullet turns the next one silver: less damage than gold, more than normal. The Golden Bullet is never the 6th |
 | | | **Golden weak point**: significantly more damage when the Golden Bullet hits a weak point |
 | | | **Chain**: the Golden Bullet chains to another target |
@@ -75,8 +75,8 @@ Notes
 - Sniper: 2.4 times the damage at half the fire rate, 2.5 times zoom while right click is held (0.28 s to zoom in). 4.5° off from the hip.
 - Charged Shot: up to 2.5 times more after 1.6 s. Reading: every shot starts the charge over, and so does leaving the scope.
 - Quick Scope: 0.1 s to zoom in, reloads in 55% of the time after a zoomed shot. Combat Rifle: 0.8° off from the hip.
-- Fanning: 6° cone, all bullets in the same instant. Tight Cone: 1.5°. Ricochet: 60% damage after the bounce, and it bends towards a machine near its new path.
-- Steady Hand: a bullet every 0.065 s, each climbing exactly 1.5°. The aim only sinks back once the fan is over.
+- Fanning: a bullet every 0.065 s, each kicking about 2.7° (30% more or less) in a random direction. The kicks add up, and the aim only sinks back once the fan is over. Tight Cone: about 0.7°. Ricochet: 60% damage after the bounce, and it bends towards a machine near its new path.
+- Steady Hand: the same burst, each bullet climbing exactly 1.5°.
 - Golden Bullet: 3.5 times the damage. Silver: 2.5 times, and the ammo counter turns white when it is next. The gold one is never announced.
 - Golden Weak Point: twice as much again. Chain: 75% of the golden damage, up to 16 m.
 - With two guns, each has a Golden Bullet in the same place, so they come one right after the other. A reload loads both guns and picks a new place, again the same for both. The silver ones follow the same way. Fanning fires both cylinders.

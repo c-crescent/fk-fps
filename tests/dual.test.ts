@@ -64,7 +64,7 @@ describe('Aim Down Sights', () => {
       run(w, DT, { alt: true }); run(w, 0.3); expect(w.stats.shots).toBe(0); expect(held(w)).toBe(true); run(w, DT, { special: true }); run(w, 0.6); expect(w.stats.shots).toBe(12)
       run(w, 3); expect(w.weapon.guns).toBe(1); run(w, 1.5); run(w, DT, { alt: true }); run(w, 0.6); expect(w.stats.shots).toBe(18)
     }
-    const w = arena(['executioner'], { weapon: ['fanning'] }); dual(w); run(w, DT, { alt: true }); expect(w.stats.shots).toBe(12)
+    const w = arena(['executioner'], { weapon: ['fanning'] }); dual(w); run(w, DT, { alt: true }); run(w, 0.4); expect(w.stats.shots).toBe(12)
   })
   it("the Sniper's scope counts as aiming", () => {
     const w = arena(['ads', 'adsPierce'], { weapon: ['sniper'] }), a = put(w, 0, 6), b = put(w, 1, 9), at = aimAt(w, a, a.centerY); dual(w); one(w, at); expect(held(w)).toBe(false)

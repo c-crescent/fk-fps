@@ -11,6 +11,7 @@
 - **Every upgrade card has a picture,** in one style for all four classes, Utility and Stats. A trade-off shows what it raises, with what it lowers smaller beside it.
 - **Upgrade cards show how they fit your build:** the level in its tree, which of your upgrades it builds on or what it leads to, what a Utility works with, and what your changes to a stat add up to.
 - What you already have is listed with pictures below the cards.
+- **Fanning has random recoil instead of a cone:** the bullets leave in a quick burst, each exactly where the crosshair is, and each kicks your aim in a random direction. Tight Cone makes the kicks much smaller.
 - **The Railgun's shot gets wider the more charge it has:** at full charge it also hits machines up to half a metre beside the crosshair's line. Streaks around the beam show how wide it hits.
 - **A bigger cylinder no longer delays the Golden Bullet:** it is always one of the first 6 shots, or the first 5 with Silver Bullet.
 

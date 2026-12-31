@@ -46,6 +46,7 @@ Open question: should shock tiles react to machines as well? They react only to 
 - The Dodge Roll tree's readings and numbers are in UPGRADES.md and not confirmed by the owner. The main ones: a stun or a launch breaks off attacks that are still warnings, a stunned machine is immune for 3 s afterwards, and the Kestrel cannot be stunned.
 - Every gun loses damage over distance now, Vector's rifle too. The Dual Wield tree's rules, numbers and readings are in UPGRADES.md; `tests/dual.test.ts` prints how strong each path is.
 - The Revolver tree's numbers are first guesses. A test prints the sustained damage of every path next to the plain revolver.
+- Fanning (the owner's ask): no cone, every bullet goes where the crosshair is and kicks the aim in a random direction; Tight Cone only makes the kicks smaller. That the bullets follow each other like Steady Hand's, and the size of the kicks (set to be about as accurate as the old cones), are not confirmed.
 - Readings in the Revolver tree that the owner has not confirmed: the scope is held, not toggled; Charged Shot starts over after each shot; the next silver bullet is shown, the golden one never.
 - The Kestrel's weak points are its two gun pods, so one can always be hit. Its health as a boss went from 6000 to 9000 at the same time. The owner called this fine for now.
 - Its laser follows the player at 18° per second for 1.8 s. Moving on or using a pillar avoids it.
