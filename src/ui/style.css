@@ -54,8 +54,8 @@ output { font-variant-numeric: tabular-nums; font-weight: 700; }
 #dash, #special, #alt { position: absolute; right: 20px; bottom: 98px; padding: 6px 12px 6px 8px; width: 216px; display: flex; gap: 10px; align-items: center; font-weight: 700; } #dash div, #special div, #alt div { flex: 1; height: 8px; background: var(--line); } #special { bottom: 142px; } #alt { bottom: 186px; } #special.waiting, #alt.waiting { color: var(--soft); } #dash b, #special b, #alt b { background: var(--hot); } #alt div { position: relative; } #alt.rail div::after { content: ''; position: absolute; left: 20%; top: -3px; bottom: -3px; width: 2px; background: var(--ink); } #special.waiting b, #alt.waiting b { background: var(--soft); }
 #keys { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 6px 12px; } kbd { font: inherit; font-weight: 700; margin-left: 10px; } kbd:first-child { margin-left: 0; }
 
-#health { position: absolute; left: 20px; bottom: 20px; width: 270px; padding: 2px 16px 12px; background: var(--panel); } #health > b { font-size: 60px; line-height: 1; font-variant-numeric: tabular-nums; }
-#health div { height: 10px; background: var(--line); } #health i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; transform: scaleX(var(--full, 1)); } #health.low > b { color: var(--hot-ink); } #health.low i { background: var(--hot); }
+#health { position: absolute; left: 20px; bottom: 20px; width: 270px; padding: 2px 16px 12px; background: var(--panel); }
+#life i { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--full, 1)); } #health.low b { color: var(--hot-ink); }
 #hud::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: inset 0 0 90px 14px rgba(96,28,170,.55); }
 #hud.reaping::after { opacity: 1; }
 #hud.unseen::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(40,20,70,0) 45%, rgba(40,20,70,.6)); }
@@ -122,13 +122,12 @@ select { font: inherit; font-weight: 700; color: var(--ink); background: var(--f
 :root[data-theme=light] #banner { color: var(--ink); text-shadow: none; }
 :root:not([data-theme=light]) button:not(.big) { border-color: var(--line); } :root:not([data-theme=light]) button:not(.big):hover:not(:disabled) { border-color: var(--ink); }
 
-/* Night yard: no boxes in the way. Big figures straight on the scene, health in ten blocks */
+/* Night yard: no boxes in the way. Big figures straight on the scene */
 body { font-weight: 600; letter-spacing: .01em; }
 #hud { text-shadow: 0 1px 6px var(--halo), 0 0 2px var(--halo); } #hud :is(kbd, #cards, #dead) { text-shadow: none; }
 :is(h1, h2, #hp, #rounds, #banner, .card h3) { font-weight: 800; }
-:is(#health > b, #ammo b) { font-size: 92px; }
-#health { width: 330px; padding-left: 4px; } #health div { height: 14px; background: var(--track); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 4px), transparent calc(10% - 4px) 10%); }
-#health.up > b { color: var(--healed); }
+#ammo b { font-size: 92px; }
+#health.up b { color: var(--healed); }
 :is(#dash, #special, #alt) { flex-wrap: wrap; width: 156px; gap: 4px 8px; white-space: nowrap; bottom: 30px; padding: 0; font-size: 19px; } #dash { right: 250px; } #special { right: 422px; } #alt { right: 594px; }
 :is(#dash, #special, #alt) div { flex: 1 0 100%; height: 6px; background: var(--track); }
 #slots { bottom: 100px; right: 250px; } #perks { bottom: 160px; left: 24px; }
@@ -149,10 +148,13 @@ body { font-weight: 600; letter-spacing: .01em; }
 #reticle path { fill: none; stroke: currentColor; stroke-width: 4; } #reticle .track { stroke: #060c16; stroke-width: 6; stroke-opacity: .6; } #reticle .notch { stroke: #fff; stroke-width: 11; } #reticle .zone { stroke: #ffd23d; stroke-width: 10; stroke-opacity: .5; }
 #reticle [data-row=reload] { color: #ff9d4d; } #reticle [data-row=reload] path { stroke-width: 3; } #reticle [data-row=reload] .track { stroke-width: 5; stroke-opacity: .4; } #reticle [data-row=reload] .zone { stroke-width: 8; }
 #reticle :is([data-row=railgun], [data-row=charge], [data-row=lock], [data-row=volley], [data-row=trick]) { color: #ffc27a; }
-/* The shield's health: a bar as wide as yours, right above it */
-#alt.guard { right: auto; left: 24px; bottom: 52px; width: 310px; padding: 0; flex-wrap: wrap; justify-content: flex-end; } #alt.guard div { flex: 0 0 100%; height: 10px; } #alt.guard div b { background: #b48cff; } #alt.guard.waiting div b { opacity: .5; }
-#alt.guard:not([hidden]) ~ #health > b { display: block; margin-bottom: 18px; } #alt.guard:not([hidden]) ~ #perks { bottom: 180px; }
-:root[data-theme=light] #alt.guard div b { background: #6a35d8; }
+/* Your health in red, and every shield as a thin blue line right above it */
+:root { --life: #ff4b45; --shield: #3fa9ff; --shield-ink: #6cc4ff; --over-ink: #ffb3ab; } :root[data-theme=light] { --life: #d9302b; --shield: #1670d6; --shield-ink: #0f57ad; --over-ink: #b8423a; }
+#health { width: 310px; padding: 2px 0 12px 4px; } #figures { display: flex; align-items: baseline; gap: 12px; font-weight: 800; white-space: nowrap; } #figures b { font-size: 92px; line-height: 1; font-variant-numeric: tabular-nums; }
+#over { font-size: 44px; color: var(--over-ink); } #shieldtext { margin-left: auto; font-size: 21px; color: var(--shield-ink); font-variant-numeric: tabular-nums; }
+:is(#life, #shield) { position: relative; background: var(--track); } #life { height: 14px; } #life i { background: var(--life); } #life u { position: absolute; left: 100%; top: 0; height: 100%; width: var(--over, 0%); background: #ffb3ab; }
+#shield { height: 9px; margin-bottom: 5px; } #shield i { display: block; height: 100%; width: var(--full); background: var(--shield); } #shield u { position: absolute; left: var(--full); top: 0; height: 100%; width: var(--coming); opacity: .75; background: repeating-linear-gradient(115deg, var(--shield) 0 5px, transparent 5px 10px); }
+#shield.off { box-shadow: inset 0 0 0 1.5px var(--shield-ink); } #hud.shielded #perks { bottom: 174px; }
 /* Red for as long as a reload lasts */
 #hud #cross.reloading i { background: #ff3b30; }
 /* White on a light floor needs a little more */

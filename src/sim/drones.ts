@@ -52,6 +52,8 @@ export class Drones extends Moves {
   constructor(private d: Yard & { nav(): Nav | null }) { super(d.player, d.physics); d.summons.list.push(...this.all) }
 
   private get count(): number { return this.path.has('groundNone') ? 0 : this.path.has('multi') ? 2 : 1 }
+  /** Seconds until the Shield Drone gives you more, or null without one. A new one takes 2 seconds to start. */
+  get shieldIn(): number | null { const d = this.path.has('multiShield') ? this.all.find((x) => x.role === 'shield') : undefined; return d ? (d.alive ? Math.max(0, d.trick) : d.back + 2) : null }
   get ground(): boolean { return this.path.has('grounded') }
   private get here(): boolean { return this.all.some((d) => d.alive && d.role !== 'shield' && d.role !== 'booster') }
   override learn(path: readonly string[]): void {

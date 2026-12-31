@@ -9,6 +9,7 @@ import { Shotgun } from '../sim/shotgun'
 import type { World } from '../sim/world'
 import { $ } from './dom'
 import { Reticle } from './reticle'
+import { shieldOf } from './shield'
 
 /** Only touches the page when a value really changed; page updates are a common cause of dropped frames. */
 export class Hud {
@@ -34,9 +35,7 @@ export class Hud {
   private updatePerks(world: World): void {
     const { build, player: p } = world, chips: string[] = []
     if (world.safeFor > 0) chips.push(`Invulnerable ${Math.ceil(world.safeFor)}`)
-    if (p.over > 0) chips.push(`Overhealth ${Math.ceil(p.over)}`)
     if (world.roll.guardFor > 0) chips.push(`Damage taken −${Math.round((1 - ROLL.guard) * 100)}%`)
-    if (build.has('shield') || p.shield > 0) chips.push(`Shield ${Math.ceil(p.shield)}`)
     if (build.has('block')) chips.push(world.blockCooldown > 0 ? `Block in ${Math.ceil(world.blockCooldown)}` : 'Block ready')
     if (build.has('revive') && !world.revived) chips.push('Revive ready')
     if (world.drones?.boostFor) chips.push(`Damage +${Math.round((world.drones.power - 1) * 100)}%`)
@@ -58,6 +57,19 @@ export class Hud {
     $('perks').replaceChildren(...chips.map((c) => { const el = document.createElement('span'); el.textContent = c; return el }))
   }
   private perks = ''
+  private readonly shieldBar = $('shield'); private readonly shieldText = $('shieldtext'); private readonly overText = $('over'); private readonly lifeBar = $('life'); private shieldShown = ''
+  /** The blue bar right above your health, and extra health as a pale piece at the end of it. */
+  private updateShield(world: World, t: Tuning): void {
+    const s = shieldOf(world), over = Math.ceil(world.player.over), pct = (v: number) => `${Math.round(v * 200) / 2}%`
+    const now = s ? `${pct(s.value / s.most)} ${pct(s.coming)}` : '', words = !s ? '' : s.back > 0 ? `${s.value > 0 ? `${Math.ceil(s.value)}, back` : 'Back'} in ${Math.ceil(s.back)}` : String(Math.ceil(s.value))
+    this.text(this.shieldText, words); this.text(this.overText, over > 0 ? `+${over}` : '')
+    const key = `${now}|${over}`
+    if (key === this.shieldShown) return
+    this.shieldShown = key
+    this.shieldBar.hidden = !s; this.box.hud.classList.toggle('shielded', !!s)
+    if (s) { this.shieldBar.style.setProperty('--full', pct(s.value / s.most)); this.shieldBar.style.setProperty('--coming', pct(Math.min(s.coming, 1 - s.value / s.most))); this.shieldBar.classList.toggle('off', s.back > 0) }
+    this.lifeBar.style.setProperty('--over', pct(Math.min(0.5, over / t.health)))
+  }
   private readonly slots = $('slots'); private held = 0
 
   private text(el: HTMLElement, v: string): void { if (this.last.get(el) !== v) { this.last.set(el, v); el.textContent = v } }
@@ -122,6 +134,7 @@ export class Hud {
       this.text(b.hp, String(hp)); b.bar.style.setProperty('--full', String(Math.min(1, p.hp / t.health)))
       b.health.classList.toggle('low', p.hp <= t.health * 0.3)
     }
+    this.updateShield(world, t)
     this.healTime -= dt; b.health.classList.toggle('up', this.healTime > 0)
     this.red = Math.max(0, this.red - dt * 1.6)
     const red = Math.round(Math.max(this.red, p.hp <= t.health * 0.3 ? 0.35 : 0) * 25) / 25
@@ -186,12 +199,11 @@ export class Hud {
     const alt = world.rifle.altName
     if (alt !== this.altShown) { this.altShown = alt; this.altBox.hidden = !alt; this.altBox.querySelector('span')!.textContent = alt ?? '' }
     if (alt) {
-      const full = Math.round(world.rifle.altReady * 60) / 60
+      // A shield's health is above yours, so here it is only ready or on its way back
+      const full = alt === 'Shield' && world.rifle.altUsable ? 1 : Math.round(world.rifle.altReady * 60) / 60
       if (full !== this.alt) { this.alt = full; this.altFill.style.transform = `scaleX(${full})` }
       this.altBox.classList.toggle('waiting', !world.rifle.altUsable)
       this.altBox.classList.toggle('rail', alt === 'Railgun')
-      // A shield is health, so it sits right above yours
-      this.altBox.classList.toggle('guard', alt === 'Shield')
     }
     // The shotgun and the sword, and which one you hold
     const arm = world.rifle instanceof Shotgun ? world.rifle.arm : null, hammer = world.rifle instanceof Flamethrower ? world.rifle.hammer : null, held = arm instanceof SwordArm ? (arm.out ? 2 : 1) : hammer ? (hammer.out ? 2 : 1) : 0

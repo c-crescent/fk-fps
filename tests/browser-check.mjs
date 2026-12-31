@@ -132,7 +132,7 @@ try {
     await page.keyboard.press('KeyQ'); await wait(() => __game.world.reap.active > 0); await page.waitForTimeout(300); await shot('4m-reap')
     const z = await get(() => __game.world.player.z); await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.moves.stock === 0); assert.ok(z - await get(() => __game.world.player.z) > 3)
     const right = (down) => page.mouse[down ? 'down' : 'up']({ button: 'right' })
-    await menu(); await page.selectOption('#s-weapon', 'shield shieldThrow'); await page.selectOption('#s-movement', 'tracer tracerDecoy'); await again(); await stand(); assert.equal(await page.innerText('#alt span'), 'Shield'); assert.ok(await get(() => document.querySelector('#alt').classList.contains('guard')))
+    await menu(); await page.selectOption('#s-weapon', 'shield shieldThrow'); await page.selectOption('#s-movement', 'tracer tracerDecoy'); await again(); await stand(); assert.equal(await page.innerText('#alt span'), 'Shield')
     await right(true); await wait(() => __game.world.rifle.arm.up); await page.waitForTimeout(400); await shot('4n-shield'); await page.mouse.down(); await page.mouse.up(); await wait(() => __game.world.rifle.arm.disc); await right(false); await wait(() => __game.world.rifle.arm.usable && __game.world.rifle.arm.wait > 0); await wait(() => document.querySelector('#reticle [data-row=trick]'))
     await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.moves.tracer); await page.waitForTimeout(200); await shot('4o-tracer'); await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.player.lure.left > 0)
     await menu(); await page.selectOption('#s-weapon', 'sword swordDash'); await again(); await stand(); await page.keyboard.press('Digit2'); await wait(() => __game.world.rifle.arm.out); await page.mouse.down(); await wait(() => __game.world.rifle.arm.since < 0.2); await shot('4p-sword'); await page.mouse.up(); assert.equal(await page.innerText('#alt span'), 'Dash Cut'); await right(true); await wait(() => __game.world.rifle.arm.wait > 0); await right(false); await page.keyboard.press('Digit1'); await wait(() => !__game.world.rifle.arm.out)
@@ -148,8 +148,10 @@ try {
     for (const tree of ['weapon', 'movement', 'special']) await page.selectOption(`#s-${tree}`, ''); await again(); await stand(); assert.equal(await page.innerText('#rounds'), '100'); assert.equal(await page.innerText('#dash span'), 'Drone'); assert.equal(await page.innerText('#special span'), 'Turret'); assert.equal(await page.isVisible('#slots'), false)
     await page.mouse.down(); await wait(() => __game.world.weapon.ammo < 70); await shot('4s-flame'); await page.mouse.up(); await wait(() => document.querySelector('#rounds').innerText === '100'); assert.equal(await get(() => __game.world.weapon.reloading), 0)
     await get(() => { __game.input.pitch = -0.3 }); await page.keyboard.press('KeyQ'); await wait(() => __game.world.turrets.items[0].state === 'on'); await get(() => { __game.input.pitch = 0 }); await page.waitForTimeout(300); await shot('4t-turret')
-    await wait(() => __game.world.targets.some((t) => t.alive)); await get(() => { const g = __game, p = g.world.player, t = g.world.targets.filter((i) => i.alive).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; t.hp = 1e6; g.input.yaw = Math.atan2(p.x - t.x, p.z - t.z) })
-    await page.keyboard.press('ShiftLeft'); await wait(() => __game.world.drones.busy); assert.equal(await page.innerText('#dash span'), 'Drone attacking'); await wait(() => document.querySelector('#reticle [data-row=run]')); await shot('4u-order')
+    // Targets on rails slide away between aiming and the key on a slow computer, so it may take a second press
+    const aim = () => get(() => { const g = __game, p = g.world.player, t = g.world.targets.filter((i) => i.alive).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; t.hp = 1e6; g.input.yaw = Math.atan2(p.x - t.x, p.z - t.z) })
+    await wait(() => __game.world.targets.some((t) => t.alive)); for (let i = 0; i < 6 && !await get(() => __game.world.drones.busy); i++) { await aim(); await page.keyboard.press('ShiftLeft'); await page.waitForTimeout(250) }
+    await wait(() => __game.world.drones.busy); assert.equal(await page.innerText('#dash span'), 'Drone attacking'); await wait(() => document.querySelector('#reticle [data-row=run]')); await shot('4u-order')
     await menu(); await page.selectOption('#s-weapon', 'repair repairBoost'); await again(); assert.match(await page.innerText('#slots'), /Flamethrower[^]*Hammer/); await page.keyboard.press('Digit2'); await wait(() => __game.world.rifle.hammer.out); await page.mouse.down(); await wait(() => __game.world.rifle.hammer.since < 0.3); await shot('4v-hammer'); await page.mouse.up()
     await menu(); await page.selectOption('#s-weapon', ''); await page.click('[data-kit=vector]'); await again()
   })
@@ -242,6 +244,12 @@ try {
       const yaw = await get(() => __game.input.yaw); await page.mouse.move(300, 300); await page.mouse.move(700, 300); await page.waitForSelector('.card.on'); await shot('10-card-chosen')
       assert.equal(await get(() => __game.input.yaw), yaw); await page.mouse.down(); await page.mouse.up()
     })
+  })
+  await step('a shield is a blue line above the red health bar', async () => {
+    assert.equal(await page.isVisible('#shield'), false)
+    await get(() => { const w = __game.world; w.build.take({ type: 'utility', category: 'utility', id: 'shield', title: '', text: '' }); w.sinceHurt = 0; w.player.shield = 20 })
+    await page.waitForSelector('#shield'); assert.match(await page.innerText('#shieldtext'), /^\d+$/)
+    assert.ok(await get(() => document.querySelector('#shield').getBoundingClientRect().bottom <= document.querySelector('#life').getBoundingClientRect().top))
   })
   await step('Esc pauses the fight', async () => {
     await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu'); await shot('6-paused')
