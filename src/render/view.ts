@@ -519,7 +519,7 @@ export class View {
     if (showGun && alive) {
       const inv = dt > 0 ? 1 / dt : 0
       const reload = w.reloading > 0 && !w.stowed ? w.reloaded + 0.001 : 0
-      this.gun.kit = world.kit; this.gun.shells(!!world.reap)
+      this.gun.missing = w.size(world.tuning) - w.ammo; this.gun.kit = world.kit; this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, leftHand(world))
       this.gun.updateLauncher(dt, world.rifle.salvo.aiming || world.rifle.salvo.out)
