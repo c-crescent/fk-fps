@@ -74,6 +74,8 @@ export class SwordView {
       if ((cutting || w.lands <= 0) && u - tail > 0.01) { h.trail.visible = true; h.trail.position.set(x, y, 0); this.streak(h.trail, cut, tail, u, m) }
     })
   }
+  /** The blade in this hand, or null when there is none out. */
+  blade(i: number): THREE.Object3D | null { const b = this.hands[i]!.blade; return b.visible ? b : null }
   private dashed = false
   private readonly spot: Pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private readonly point = new THREE.Vector3()
 

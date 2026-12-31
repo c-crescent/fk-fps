@@ -75,7 +75,7 @@ export class World {
   deadFor = -1
   meleeCooldown = 0
   readonly build: Build
-  private readonly kit: KitId
+  readonly kit: KitId
   /** The numbers in force right now: the base values changed by the upgrades. */
   readonly tuning: Tuning
   /** Cards to choose from. The game stands still until choose() is called. */

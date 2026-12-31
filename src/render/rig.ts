@@ -42,6 +42,12 @@ export abstract class CrowdView {
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
 export const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0, tilt = 0): THREE.BufferGeometry =>
   new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z)
+/** Gives a whole geometry one colour, for materials with vertex colours. */
+export const painted = (g: THREE.BufferGeometry, color: number): THREE.BufferGeometry => {
+  const c = new THREE.Color(color), plain = g.index ? g.toNonIndexed() : g
+  plain.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: plain.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3))
+  return plain
+}
 /** Shared by every machine: how much they glow on their own, so dark limbs do not vanish in a dark room. */
 const glow = { glowBy: { value: 0 }, rimLight: { value: new THREE.Color(0) } }
 export function setGlow(by: number, rim: number, color: number): void { glow.glowBy.value = by; glow.rimLight.value.set(color).multiplyScalar(rim) }

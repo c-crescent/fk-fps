@@ -4,17 +4,13 @@ import { DRONE, FLAME, TURRET } from '../content/tinker'
 import { Flamethrower } from '../sim/flamethrower'
 import type { World } from '../sim/world'
 import { Batch } from './pool'
-import { box, flat, lerp } from './rig'
+import { leaveHand } from './hands'
+import { box, flat, lerp, painted } from './rig'
 
 export const TINKER_COLOR = 0x35d07f
 const PALE = 0xe8e9e7, STEEL = 0x3a3f44, BLACK = 0x202326, GOLD = 0xffc21a
 const FIRE = 0xff5a14, FROST = 0x7fe0ff, SHOCK = 0xffe94a, SHIELD = 0x4aa3ff
 const PUFFS = 300, SMALL = 64
-const painted = (g: THREE.BufferGeometry, color: number): THREE.BufferGeometry => {
-  const c = new THREE.Color(color), n = g.getAttribute('position').count, plain = g.index ? g.toNonIndexed() : g
-  plain.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: plain === g ? n : plain.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3))
-  return plain
-}
 const block = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, tilt = 0) => painted(box(w, h, d, x, y, z, tilt), color)
 const pipe = (r: number, l: number, x: number, y: number, z: number, color: number, wide = r) => painted(new THREE.CylinderGeometry(r, wide, l, 8).rotateX(Math.PI / 2).translate(x, y, z), color)
 
@@ -157,7 +153,7 @@ export class TinkerView {
     t.items.forEach((i, n) => {
       const b = this.turrets[n]!, built = i.state === 'build' ? Math.min(1, i.age / TURRET.build) : 1, up = i.state === 'build' || i.state === 'on'
       b.packed.visible = i.state === 'fly' || (i.state === 'build' && built < 0.35); b.foot.visible = up; b.head.visible = up && built > 0.35
-      if (b.packed.visible) { b.packed.position.set(lerp(i.px, i.x, alpha), lerp(i.py, i.y, alpha), lerp(i.pz, i.z, alpha)); if (i.state === 'fly') b.packed.rotation.set(i.age * 7, i.age * 5, 0); else { b.packed.position.set(i.foot.x + i.up.x * 0.3, i.foot.y + i.up.y * 0.3, i.foot.z + i.up.z * 0.3); b.packed.rotation.set(0, 0, 0) } }
+      if (b.packed.visible) { b.packed.position.set(lerp(i.px, i.x, alpha), lerp(i.py, i.y, alpha), lerp(i.pz, i.z, alpha)); if (i.state === 'fly') { const size = leaveHand(b.packed.position, i.age, cam); b.packed.visible = size > 0; b.packed.scale.setScalar(size || 1); b.packed.rotation.set(i.age * 7, i.age * 5, 0) } else { b.packed.position.set(i.foot.x + i.up.x * 0.3, i.foot.y + i.up.y * 0.3, i.foot.z + i.up.z * 0.3); b.packed.rotation.set(0, 0, 0); b.packed.scale.setScalar(1) } }
       b.ring.visible = i.state === 'on' && i.boost > 0
       this.health(b.bar, up, i.hp / i.most, i.foot.x + i.up.x, i.foot.y + Math.max(0.6, i.up.y) + 0.72, i.foot.z + i.up.z, cam)
       if (!up) return
@@ -236,7 +232,7 @@ export class TinkerHands {
     const paint = new THREE.MeshLambertMaterial({ vertexColors: true })
     this.gun.add(new THREE.Mesh(mergeGeometries([
       block(0.07, 0.09, 0.3, 0, 0, 0.02, PALE), pipe(0.022, 0.4, 0, 0.016, -0.3, STEEL), pipe(0.03, 0.14, 0, 0.016, -0.24, BLACK), pipe(0.04, 0.08, 0, 0.016, -0.51, BLACK, 0.026),
-      block(0.076, 0.026, 0.14, 0, 0.012, 0.03, TINKER_COLOR), pipe(0.009, 0.34, 0, -0.022, -0.3, 0x8a9096), block(0.046, 0.13, 0.058, 0, -0.095, 0.12, 0x2b2f33, -0.35), block(0.05, 0.075, 0.18, 0, -0.012, 0.25, STEEL),
+      block(0.076, 0.026, 0.14, 0, 0.012, 0.03, TINKER_COLOR), pipe(0.009, 0.34, 0, -0.022, -0.3, 0x8a9096), block(0.046, 0.13, 0.058, 0, -0.095, 0.12, 0x2b2f33, -0.35), block(0.05, 0.06, 0.03, 0, -0.004, 0.18, STEEL),
       pipe(0.05, 0.03, 0, -0.085, -0.17, BLACK), pipe(0.05, 0.03, 0, -0.085, 0.03, BLACK), block(0.03, 0.04, 0.06, 0, -0.045, -0.07, STEEL),
     ])!, paint))
     // The tank under the barrel shows how much is left

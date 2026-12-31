@@ -295,7 +295,7 @@ export class View {
         case 'stampede': this.shake = Math.min(1, this.shake + 0.3); break
         case 'knock': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 14, 8, 0.06, 0xc9a6ff); this.shake = Math.min(1, this.shake + 0.25); break
         case 'edge': this.muzzle.set(0, -0.1, -0.9).applyMatrix4(this.camera.matrixWorld); fx.burst(this.muzzle.x, this.muzzle.y, this.muzzle.z, 0, 0.2, 0, 18, 6, 0.03, 0xb04cff); break
-        case 'reap': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 30, 6, 0.07, 0xd0245c); this.shake = Math.min(1, this.shake + 0.2); break
+        case 'reap': this.gun.sign('clench'); fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 30, 6, 0.07, 0xd0245c); this.shake = Math.min(1, this.shake + 0.2); break
         case 'jet': fx.burst(e.x, e.y, e.z, 0, -1, 0, 7, 5, 0.07, 0xff8a2a); break
         case 'rail': {
           const k = 0.35 + 0.65 * world.rifle.power
@@ -333,6 +333,12 @@ export class View {
           this.shake = Math.min(1, this.shake + 0.3)
           break
         case 'melee': this.gun.strike(); break
+        case 'throw': this.gun.sign('throw', world.special.color); break
+        case 'turretThrow': this.gun.sign('throw', 'turret'); break
+        case 'shieldThrow': this.gun.sign('fling'); break
+        case 'order': this.gun.sign('point'); break
+        // It leaves the hand at its own side
+        case 'toss': this.gun.toss(this.muzzle.set(e.x, e.y, e.z).applyMatrix4(this.camera.matrixWorldInverse).x < 0); break
         case 'meleeHit': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 16, 6, 0.06, 0xffffff); this.shake = Math.min(1, this.shake + 0.45); break
         case 'block': this.shake = Math.min(1, this.shake + 0.35); break
         case 'revive': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 50, 9, 0.09, 0xffffff); this.shake = 1; break
@@ -394,7 +400,7 @@ export class View {
         case 'mend': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 12, 3.5, 0.06, TINKER_COLOR); break
         case 'boost': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 24, 6, 0.07, 0xffc21a); this.shake = Math.min(1, this.shake + 0.2); break
         case 'hammerHit': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 14, 6, 0.05, 0xffe0a0); this.shake = Math.min(1, this.shake + 0.35); break
-        case 'turretBuild': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 20, 4, 0.08, 0x8a8f94); break
+        case 'turretBuild': this.gun.spent(); fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 20, 4, 0.08, 0x8a8f94); break
         case 'turretUp': case 'droneUp': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 16, 4, 0.06, TINKER_COLOR); break
         // Shots of turrets and drones end at e; the way back from there leads to the muzzle
         case 'turretShot': {
@@ -410,7 +416,7 @@ export class View {
         case 'droneShot': this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value); fx.tracer(this.beamFrom, e.x, e.y, e.z, world.drones!.ground ? 0.045 : 0.022, 0x8dffc0, 11); fx.burst(e.x, e.y, e.z, -e.nx, -e.ny + 0.3, -e.nz, 3, 3, 0.04, 0x8dffc0); break
         case 'summonHurt': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 8, 4, 0.05, 0xffb35a); break
         // Taken down by you: it folds up without a bang
-        case 'turretDown': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, e.value ? 14 : 50, e.value ? 3 : 8, 0.1, e.value ? TINKER_COLOR : 0x34383c); if (!e.value) { this.shots.explode(e.x, e.y, e.z, 1.8); fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 30, 7, 0.09, TINKER_COLOR) } break
+        case 'turretDown': if (e.value) this.gun.sign('recall'); fx.burst(e.x, e.y, e.z, 0, 0.6, 0, e.value ? 14 : 50, e.value ? 3 : 8, 0.1, e.value ? TINKER_COLOR : 0x34383c); if (!e.value) { this.shots.explode(e.x, e.y, e.z, 1.8); fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 30, 7, 0.09, TINKER_COLOR) } break
         case 'droneDown': this.shots.explode(e.x, e.y, e.z, 0.9); fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 26, 6, 0.07, TINKER_COLOR); break
         case 'droneWave': this.shots.explode(e.x, e.y + 0.2, e.z, e.value, TINKER_COLOR); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.4, 0, 30, 8, 0.08, TINKER_COLOR); break
         case 'droneCharge': fx.burst(e.x, e.y - 0.6, e.z, -e.nx, 0.4, -e.nz, 14, 5, 0.08, 0x8a8f94); break
@@ -423,6 +429,7 @@ export class View {
         case 'bolt': fx.burst(e.x, e.y, e.z, 0, 0, 0, 5, 3, 0.05, 0xe3123a); break
         case 'boltWall': fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 9, 4, 0.05, 0xe3123a); break
         case 'explode': {
+          if (!world.special.items.some((g) => g.on && !g.mini)) this.gun.spent()
           this.shots.explode(e.x, e.y, e.z, e.value, world.special.color)
           fx.burst(e.x, e.y + 0.1, e.z, 0, 0.6, 0, 50, 9, 0.1, world.special.color); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 26, 6, 0.13, 0x4c5358)
           this.blast.position.set(e.x, e.y + 0.6, e.z); this.blast.intensity = 160
@@ -494,7 +501,7 @@ export class View {
       this.crowd.magnets.update(world.fight.magnets, t.magnetWindup, t.magnetRange, alpha)
       this.crowd.adders.update(world.fight.adders, t.adderGunWindup, t.adderBurst, t.strikeWindup, alpha, dt)
     }
-    this.shots.update(world, alpha, dt)
+    cam.updateMatrixWorld(); this.shots.update(world, alpha, dt, cam)
     this.marks.update(world, alpha, cam)
     this.zones.update(world.fight?.machines)
     this.traps.update(world.fight?.traps.items, t, alpha, dt)
@@ -503,7 +510,7 @@ export class View {
     this.status.update(world, alpha, dt)
     this.blinks.update(world, alpha, dt)
     this.arms.update(world, alpha, dt)
-    cam.updateMatrixWorld(); this.tinker.update(world, alpha, dt, cam)
+    this.tinker.update(world, alpha, dt, cam)
     this.shells.update(world.fight?.shells.items, alpha)
     this.effects.update(dt)
 
@@ -512,7 +519,7 @@ export class View {
     if (showGun && alive) {
       const inv = dt > 0 ? 1 / dt : 0
       const reload = w.reloading > 0 && !w.stowed ? w.reloaded + 0.001 : 0
-      this.gun.shells(!!world.reap)
+      this.gun.kit = world.kit; this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
       this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, leftHand(world))
       this.gun.updateLauncher(dt, world.rifle.salvo.aiming || world.rifle.salvo.out)
