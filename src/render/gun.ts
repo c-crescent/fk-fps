@@ -52,7 +52,7 @@ export class GunView {
   /** How far the second gun is raised, 0 to 1. */
   private both = 0; private wantBoth = false; private wantTwin = false; private revolver = false
   /** How far a reload by hand has moved and turned the gun, how far that reload is, and how far the cylinder is out. */
-  private readonly move: Six = [0, 0, 0, 0, 0, 0]; private loaded = 0; private open = 0
+  private readonly move: Six = [0, 0, 0, 0, 0, 0]; private loaded = 0; private twirl = 0; private readonly wrist = new THREE.Object3D(); private readonly pivot = new THREE.Vector3(); private open = 0
   private swayX = 0; private swayY = 0
   private strikeTime = 1
   /** Missile Volley's launcher at your left shoulder, folded away unless it is in use. */
@@ -224,10 +224,12 @@ export class GunView {
     this.both += ((this.wantBoth || this.wantTwin ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
     // With a hand free to reload, the gun stays up and turns its side to you; otherwise it dips out of sight
     const kind: Gun = this.revolver ? 'revolver' : this.wantShotgun ? 'shotgun' : left?.tank ? 'flame' : 'rifle'
-    const free = !this.wantBoth && !this.wantTwin && !left?.shield?.here && this.drawn < 0.05, load = free ? reload : 0, { move, knock, open, pump } = Grips.work(kind, load, this.loaded)
+    const free = !this.wantBoth && !this.wantTwin && !left?.shield?.here && this.drawn < 0.05, load = free ? reload : 0, { move, knock, open, pump, twirl } = Grips.work(kind, load, this.loaded)
     // Follows closely, so a reload that ends early does not cut
-    this.move.forEach((v, i) => { this.move[i] = v + (move[i + 1]! - v) * (1 - Math.exp(-40 * dt)) }); this.open += (open - this.open) * (1 - Math.exp(-45 * dt))
+    this.move.forEach((v, i) => { this.move[i] = v + (move[i + 1]! - v) * (1 - Math.exp(-55 * dt)) }); this.open += (open - this.open) * (1 - Math.exp(-45 * dt))
     this.right.kickV += 9 * knock; if (load > 0.1 && this.loaded <= 0.1) this.revolvers[0]!.turn += 4 * Math.PI
+    // A reload that ends in the middle of a twirl finishes it the shorter way
+    if (load > 0) this.twirl = twirl; else { const whole = Math.round(this.twirl / (2 * Math.PI)) * 2 * Math.PI; this.twirl = whole + (this.twirl - whole) * Math.exp(-25 * dt) }
     this.loaded = load; this.pump.position.z += pump
     for (const h of [this.right, this.left]) {
       const m = h === this.right ? 1 : -1, g = h.group, blow = m > 0 ? hit : 0
@@ -242,10 +244,13 @@ export class GunView {
       h.flash.position.set(0, this.revolver ? 0.02 : 0.008, this.long.visible ? -0.62 : this.revolver ? -0.41 : this.wantShotgun ? -0.64 : -0.55)
       h.flashTime -= dt; h.flash.visible = h.flashTime > 0
     }
+    const gun = this.right.group, { wrist } = this, twirling = Math.abs(Math.sin(this.twirl / 2)) > 0.02
+    wrist.position.copy(gun.position); wrist.quaternion.copy(gun.quaternion)
+    if (twirling) { gun.rotateX(this.twirl); gun.position.add(this.pivot.set(0, -0.06, -0.012).applyQuaternion(wrist.quaternion)).sub(this.pivot.set(0, -0.06, -0.012).applyQuaternion(gun.quaternion)) }
     this.leftHand(dt, left, this.swayX + bobX * -0.6, -this.swayY + bobY * 0.6 + fall)
     this.revolvers[0]!.drum.position.set(-0.066 * this.open, 0.012 - 0.012 * this.open, -0.04)
     const blades = this.drawn > 0.4 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
-    this.grips.update(dt, { gun: kind, right: this.right.group, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && this.drawn > 0.4 ? this.tinker.hammer : null,
+    this.grips.update(dt, { gun: kind, right: gun, wrist, twirling, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && this.drawn > 0.4 ? this.tinker.hammer : null,
       shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + fall)
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-(this.loaded > 0 ? 6 : 30) * dt))
   }

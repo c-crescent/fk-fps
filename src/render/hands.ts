@@ -11,6 +11,8 @@ const GRIP: Joints = [1.15, 1.5, 0.75], FIST: Joints = [1.5, 1.95, 1.3], OPEN: J
 const SHAPES = {
   /** Around a handle, and the same with a finger on the trigger. */
   grip: four(GRIP, [1.3, -1, -0.35]), trigger: four(GRIP, [1.3, -1, -0.35], [0.3, 0.75, 0.6]),
+  /** A gun turns around the index finger. */
+  spin: four([0.35, 0.5, 0.3], [0.7, -0.3, 0], [0.75, 1.1, 0.6]),
   /** Around something thicker: a barrel, or the other hand. */
   cup: four([0.8, 1.15, 0.65], [1, -0.75, -0.25]), ball: four(BALL, [1.1, -0.2, 0.2]),
   fist: four(FIST, [0.4, 0.35, 0.3]), open: four(OPEN, [0.45, -0.1, 0]), point: four(FIST, [0.4, 0.35, 0.3], [0.02, 0.05, 0.03]),

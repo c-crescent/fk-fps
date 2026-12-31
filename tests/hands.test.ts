@@ -32,8 +32,17 @@ describe('hands', () => {
     const { view, grips, go } = setUp('deadeye'), { left, right } = grips.hands, low = () => left.at.y / -left.at.z
     expect(right.at.y / -right.at.z).toBeGreaterThan(-0.6)
     expect(low()).toBeLessThan(-0.75); view.fire(DEFAULT_TUNING); go(0.3, 0, () => expect(low()).toBeLessThan(-0.75))
-    go(0.4, 0.68); expect(low()).toBeGreaterThan(-0.5)
+    for (let k = 0.01; k < 0.28; k += 0.014) { go(STEP, k); expect(low()).toBeLessThan(-0.75) }
+    go(0.4, 0.49); expect(low()).toBeGreaterThan(-0.5)
     go(0.6); expect(low()).toBeLessThan(-0.75)
+  })
+
+  it('twirls the revolver around the finger while the hand stays, and a reload cut short leaves it the right way round', () => {
+    const { grips, right, go } = setUp('deadeye'), muzzle = () => new THREE.Vector3(0, 0, -1).applyQuaternion(right.quaternion).z
+    let back = -1
+    for (let k = 0.01; k < 0.13; k += 0.014) { go(STEP, k); back = Math.max(back, muzzle()); expect(grips.hands.right.at.z).toBeLessThan(-0.4) }
+    expect(back).toBeGreaterThan(0.5)
+    go(1); expect(muzzle()).toBeLessThan(-0.99)
   })
 
   it('a second gun gets the left hand, on its own side', () => {
@@ -54,7 +63,7 @@ describe('hands', () => {
     }
   })
 
-  it.each([['vector', 0.585], ['deadeye', 0.8], ['reaver', 0.95]] as const)('%s reloads clear of the crosshair, feels the last part go in, and ends at rest', (kit, last) => {
+  it.each([['vector', 0.48], ['deadeye', 0.75], ['reaver', 0.87]] as const)('%s reloads clear of the crosshair, feels the last part go in, and ends at rest', (kit, last) => {
     const { view, right, go } = setUp(kit), rest = right.position.clone(), kick = () => (view as unknown as { right: { kickV: number } }).right.kickV, top = new THREE.Vector3()
     let felt = 0
     // Points along the top of the gun, up to its muzzle

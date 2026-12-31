@@ -10,6 +10,8 @@ export type Gesture = 'throw' | 'fling' | 'point' | 'recall' | 'clench'
 export interface Bench {
   gun: Gun
   right: THREE.Object3D
+  /** Where the right hand has it: the same, but without a twirl around the finger. */
+  wrist: THREE.Object3D; twirling: boolean
   /** The gun in the left hand, if there is one. */
   second: THREE.Object3D | null
   /** What else is out: one or two swords, the hammer, the shield. */
@@ -33,34 +35,37 @@ const SUPPORT: Record<Exclude<Gun, 'revolver'>, Hold> = { rifle: under(-0.002, -
 
 const away: Hold = hold(-1, [-0.16, -0.5, 0.12], [0.3, 0.6, -0.7], [1, 0, 0], 'grip')
 const magazine = hold(-1, [0, -0.15, -0.04], [0.1, -0.1, -1], [1, 0, 0], 'grip')
-/** When, in parts of a reload, the rifle throws its magazine out and the new one is pushed in. */
-const MAG_OUT = 0.14, MAG_IN = 0.585
-const below = (y: number): Hold => hold(-1, [-0.02, y, -0.01], [0.15, 0.05, -1], [1, -0.1, 0], 'grip')
+/** When, in parts of a reload, the rifle throws its magazine out and the new one is slammed in. */
+const MAG_OUT = 0.13, MAG_IN = 0.48, MAG_SHOWN = 0.24
+const slam = (x: number, y: number, z: number): Hold => hold(-1, [x, y, z], [0.15, 0.05, -1], [1, -0.1, 0], 'grip')
 const RIFLE: Key[] = [
-  { at: 0, hold: SUPPORT.rifle }, { at: 0.09, hold: SUPPORT.rifle }, { at: 0.25, hold: away }, { at: 0.34, hold: away },
-  // Up to the gun, a little back, and then in with a push
-  { at: 0.49, hold: below(-0.265) }, { at: 0.535, hold: below(-0.285) }, { at: MAG_IN, hold: magazine }, { at: 0.67, hold: magazine }, { at: 0.86, hold: SUPPORT.rifle },
+  { at: 0, hold: SUPPORT.rifle }, { at: 0.06, hold: SUPPORT.rifle }, { at: 0.17, hold: away }, { at: MAG_SHOWN, hold: away },
+  // Wide out to the side, a beat there, and then in with a slam
+  { at: 0.35, hold: slam(-0.13, -0.27, -0.02) }, { at: 0.42, hold: slam(-0.145, -0.295, -0.01) }, { at: MAG_IN, hold: magazine }, { at: 0.57, hold: magazine }, { at: 0.74, hold: SUPPORT.rifle },
 ]
 const loader = (z: number) => hold(-1, [-0.066, 0.006, z], [0.75, 0.3, -0.6], [0.3, 0, -1], 'ball')
-/** The cylinder swings out, drops its cases, gets new rounds and is flicked shut. */
-const OPENS = 0.1, CASES_OUT = 0.2, LOADER_IN = 0.63, SHUTS = 0.8
-const REVOLVER: Key[] = [{ at: 0, hold: away }, { at: 0.38, hold: away }, { at: 0.51, hold: loader(0.12) }, { at: 0.57, hold: loader(0.135) }, { at: LOADER_IN, hold: loader(0.055) }, { at: 0.68, hold: loader(0.055) }, { at: 0.79, hold: away }, { at: 1, hold: away }]
-const port = hold(-1, [-0.008, -0.075, -0.03], [0.6, 0.5, -0.6], [0.3, 1, -0.2], 'ball'), belt = hold(-1, [-0.17, -0.3, 0.06], [0.4, 0.4, -0.8], [0.5, 0.8, 0], 'ball')
-/** Three shells go in, one after the other, and then the pump is worked. */
-const SHELLS = [0.13, 0.34, 0.55], SHELL = 0.2, SHELL_IN = SHELL * 0.62
-const SHOTGUN: Key[] = [{ at: 0, hold: SUPPORT.shotgun }, ...SHELLS.flatMap((s) => [{ at: s, hold: belt }, { at: s + SHELL_IN, hold: port }, { at: s + SHELL * 0.8, hold: port }]), { at: 0.84, hold: SUPPORT.shotgun }]
+/** The revolver twirls once around the trigger finger and lands with its cylinder out. That drops its cases, gets new rounds from below and is whipped shut. */
+const TWIRL = [0.05, 0.2] as const, OPENS = 0.12, CASES_OUT = 0.22, LOADER_IN = 0.49, SHUTS = 0.75
+const REVOLVER: Key[] = [{ at: 0.39, hold: loader(0.13) }, { at: 0.43, hold: loader(0.145) }, { at: LOADER_IN, hold: loader(0.055) }, { at: 1, hold: loader(0.055) }]
+/** How much of the way from below the screen up to the revolver the left hand has come. */
+const loads = (k: number) => smooth(part(k, 0.29, 0.39)) * (1 - smooth(part(k, 0.57, 0.66)))
+const port = hold(-1, [-0.012, -0.072, -0.03], [0.6, 0.5, -0.6], [0.3, 1, -0.2], 'ball'), wait = hold(-1, [-0.05, -0.135, 0], [0.6, 0.5, -0.6], [0.3, 1, -0.2], 'ball'), belt = hold(-1, [-0.17, -0.34, 0.06], [0.4, 0.4, -0.8], [0.5, 0.8, 0], 'ball')
+/** The hand stays at the gun and thumbs four shells in, one after the other, and then the pump is worked. */
+const SHELLS = [0.17, 0.29, 0.41, 0.53], SHELL_IN = 0.085
+const SHOTGUN: Key[] = [{ at: 0, hold: SUPPORT.shotgun }, { at: 0.11, hold: belt }, ...SHELLS.flatMap((s) => [{ at: s, hold: wait }, { at: s + SHELL_IN, hold: port }]), { at: 0.64, hold: port }, { at: 0.75, hold: SUPPORT.shotgun }]
 
 type Handled = 'rifle' | 'revolver' | 'shotgun'
-/** What the gun itself does during a reload: metres and radians added to its place. A small move the other way comes before every big one, and it swings past its rest at the end. */
+/** What the gun itself does during a reload: metres and radians added to its place. A small move the other way, a quick one into a strong pose, which it holds while the hand works, and quickly back. */
 type Move = readonly [at: number, x: number, y: number, z: number, tip: number, yaw: number, roll: number]
 const MOVES: Record<Handled, readonly Move[]> = {
-  rifle: [[0, 0, 0, 0, 0, 0, 0], [0.07, 0, -0.014, 0.015, -0.07, 0, 0.12], [0.16, 0, 0.022, 0, 0.32, 0.12, -0.55], [0.3, 0, 0.008, 0, 0.18, 0.14, -0.42], [0.53, 0, 0, 0, 0.14, 0.14, -0.38], [0.6, 0, 0.018, 0, 0.24, 0.14, -0.42], [0.7, 0, 0.01, 0, 0.2, 0.1, -0.3], [0.85, 0, -0.012, -0.015, -0.07, 0, 0.07], [1, 0, 0, 0, 0, 0, 0]],
-  revolver: [[0, 0, 0, 0, 0, 0, 0], [0.06, 0, -0.012, 0.01, -0.1, 0, 0.18], [0.15, 0.02, 0.02, 0, 0.62, 0.1, -0.5], [0.34, 0.02, 0.03, 0.01, 0.74, 0.1, -0.42], [0.47, 0, 0, 0, 0.26, 0.16, -0.3], [0.66, 0, -0.004, 0, 0.24, 0.16, -0.3], [0.74, 0.01, -0.004, 0, 0.3, 0, 0.3], [0.81, 0.01, 0.012, 0, 0.3, 0.14, -0.55], [0.92, 0, -0.008, -0.01, -0.08, 0, 0.08], [1, 0, 0, 0, 0, 0, 0]],
-  shotgun: [[0, 0, 0, 0, 0, 0, 0], [0.06, 0, -0.012, 0.01, -0.06, 0, 0.1], [0.15, 0, 0.015, 0, 0.22, 0.14, -0.46], [0.74, 0, 0.008, 0, 0.18, 0.14, -0.42], [0.84, 0, -0.008, -0.01, 0, 0.02, -0.05], [0.9, 0, 0.018, 0.035, 0.24, 0, -0.06], [0.95, 0, -0.01, -0.025, -0.1, 0, 0.03], [1, 0, 0, 0, 0, 0, 0]],
+  // Thrown on its side, so the magazine flies out to the right; then up, with its underside to the left hand
+  rifle: [[0, 0, 0, 0, 0, 0, 0], [0.04, 0, -0.015, 0.015, -0.1, 0, -0.2], [0.13, 0.02, 0.045, 0.02, 0.12, 0.06, 1.25], [0.17, 0.02, 0.045, 0.02, 0.12, 0.06, 1.15], [0.28, 0.03, 0.06, 0.06, 0.72, 0.12, -0.62], [0.43, 0.03, 0.055, 0.06, 0.68, 0.12, -0.6], [0.5, 0.035, 0.09, 0.06, 0.82, 0.12, -0.66], [0.6, 0.03, 0.062, 0.05, 0.66, 0.1, -0.5], [0.78, 0, -0.016, -0.015, -0.09, 0, 0.1], [0.9, 0, 0.003, 0, 0.01, 0, -0.01], [1, 0, 0, 0, 0, 0, 0]],
+  revolver: [[0, 0, 0, 0, 0, 0, 0], [0.04, 0, -0.018, 0.01, -0.15, 0, 0.12], [0.13, 0.03, 0.09, 0.03, 0.7, 0, -0.1], [0.21, 0.03, 0.066, 0.05, 1.22, 0.05, -0.16], [0.44, 0.03, 0.06, 0.05, 1.18, 0.05, -0.14], [0.51, 0.03, 0.09, 0.05, 1.28, 0.04, -0.1], [0.59, 0.03, 0.066, 0.05, 1.2, 0.04, -0.1], [0.68, 0.02, 0.035, 0.03, 0.14, 0.22, -1.1], [0.76, 0.03, 0.055, 0.03, 1.02, 0, 0.12], [0.85, 0.03, 0.05, 0.03, 0.96, 0, 0.06], [0.94, 0, -0.012, -0.01, -0.1, 0, 0.03], [1, 0, 0, 0, 0, 0, 0]],
+  shotgun: [[0, 0, 0, 0, 0, 0, 0], [0.04, 0, -0.015, 0.01, -0.1, 0, 0.14], [0.14, 0.03, 0.06, 0.06, 0.55, 0.16, -0.7], [0.62, 0.03, 0.055, 0.06, 0.5, 0.16, -0.66], [0.75, 0.01, 0.01, 0.02, 0.1, 0.04, -0.1], [0.81, 0.02, 0.05, 0.05, 0.5, 0, -0.12], [0.87, 0, -0.016, -0.025, -0.12, 0, 0.05], [0.95, 0, 0.003, 0, 0.01, 0, 0], [1, 0, 0, 0, 0, 0, 0]],
 }
 /** Knocks the gun gets when something goes in or snaps shut, and how hard they are next to a shot. */
 const KNOCKS: Record<Handled, readonly (readonly [at: number, power: number])[]> = {
-  rifle: [[MAG_IN, 0.5]], revolver: [[OPENS + 0.05, 0.15], [LOADER_IN, 0.12], [SHUTS, 0.3]], shotgun: [...SHELLS.map((s) => [s + SHELL_IN, 0.28] as const), [0.95, 0.35]],
+  rifle: [[MAG_IN, 0.7]], revolver: [[LOADER_IN, 0.2], [SHUTS, 0.4]], shotgun: [...SHELLS.map((s) => [s + SHELL_IN, 0.3] as const), [0.87, 0.5]],
 }
 const passes = (at: number, before: number, now: number) => before < at && now >= at
 
@@ -141,12 +146,13 @@ export class Grips {
   toss(): void { this.tossed = 0 }
 
   /** What the parts of a gun do while the left hand reloads it, `k` of the way through; `before` is where that was a frame ago. */
-  static work(gun: Gun, k: number, before: number): { move: Move; knock: number; open: number; pump: number } {
-    if (gun === 'flame' || k <= 0) return { move: REST, knock: 0, open: 0, pump: 0 }
+  static work(gun: Gun, k: number, before: number): { move: Move; knock: number; open: number; pump: number; twirl: number } {
+    if (gun === 'flame' || k <= 0) return { move: REST, knock: 0, open: 0, pump: 0, twirl: 0 }
     const keys = MOVES[gun], i = Math.max(0, keys.findLastIndex((m) => m[0] <= k)), a = keys[i]!, b = keys[i + 1] ?? a, u = smooth(part(k, a[0], b[0] + 1e-6))
     return {
       move: a.map((v, n) => v + (b[n]! - v) * u) as unknown as Move, knock: KNOCKS[gun].reduce((sum, [at, power]) => sum + (passes(at, before, k) ? power : 0), 0),
-      open: gun === 'revolver' ? smooth(part(k, OPENS, OPENS + 0.05)) - smooth(part(k, SHUTS - 0.03, SHUTS)) : 0, pump: gun === 'shotgun' ? 0.1 * (smooth(part(k, 0.85, 0.9)) - smooth(part(k, 0.91, 0.95))) : 0,
+      open: gun === 'revolver' ? smooth(part(k, OPENS, OPENS + 0.05)) - smooth(part(k, SHUTS - 0.03, SHUTS)) : 0, pump: gun === 'shotgun' ? 0.1 * (smooth(part(k, 0.765, 0.81)) - smooth(part(k, 0.83, 0.87))) : 0,
+      twirl: gun === 'revolver' ? 2 * Math.PI * smooth(part(k, ...TWIRL)) : 0,
     }
   }
 
@@ -160,13 +166,13 @@ export class Grips {
     for (const f of this.falling) {
       if (!f.on) continue
       f.v.y -= 5 * dt; f.mesh.position.addScaledVector(f.v, dt); f.mesh.rotateX(f.spin.x * dt); f.mesh.rotateZ(f.spin.z * dt)
-      f.on = f.mesh.visible = f.mesh.position.y > 0.8 * f.mesh.position.z
+      f.on = f.mesh.visible = f.mesh.position.y > 0.8 * f.mesh.position.z && f.mesh.position.x < -1.5 * f.mesh.position.z
     }
   }
   /** The old magazine and the empty cases leave the gun. */
   private empty(b: Bench, before: number): void {
     const g = b.right, k = b.reload, v = this.v
-    if (b.gun === 'rifle' && passes(MAG_OUT, before, k)) this.drop(this.falling[0]!.mesh, g.position, g.quaternion, v.set(-0.25, -1.1, 0.1).applyQuaternion(g.quaternion))
+    if (b.gun === 'rifle' && passes(MAG_OUT, before, k)) this.drop(this.falling[0]!.mesh, g.position, g.quaternion, v.set(1.1, 0.85, 0.1))
     if (b.gun === 'revolver' && passes(CASES_OUT, before, k)) for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3, at = this.a.p.set(-0.058 + Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0.02).applyQuaternion(g.quaternion).add(g.position)
       this.drop(this.falling[1 + i]!.mesh, at, g.quaternion, v.set(Math.cos(a) * 0.12 - 0.1, Math.sin(a) * 0.1, 0.35 + 0.1 * (i % 3)).applyQuaternion(g.quaternion))
@@ -183,8 +189,9 @@ export class Grips {
     const busy = !!this.gesture, k = b.reload
 
     // Right hand
-    const sword = b.swords[0], held = sword ?? b.hammer ?? b.right
+    const sword = b.swords[0], held = sword ?? b.hammer ?? b.wrist
     let right = this.on(held, sword ? HILT[0] : b.hammer ? HAFT : TRIGGER[b.gun], this.a), rightKey = sword ? 'sword' : b.hammer ? 'hammer' : b.gun
+    if (b.twirling && held === b.wrist) right.shape = 'spin'
     if (this.tossed < GESTURES.fling.time) { right = this.mirror(along(GESTURES.fling.keys, this.tossed, this.a)); rightKey = 'toss' }
 
     // Left hand: a gesture first, then what it holds, then the reload, then a steadying hand on the gun
@@ -194,13 +201,14 @@ export class Grips {
     else if (b.second) { left = this.on(b.second, TRIGGER2[b.gun]!, left); key = 'second' }
     else if (b.swords[1]) { left = this.on(b.swords[1], HILT[1], left); key = 'sword' }
     // Nothing to do: never idle in view, always below the screen
-    else if (sword || b.hammer) { left.p.copy(POCKET.p); left.q.copy(POCKET.q); left.shape = POCKET.shape; key = 'pocket' }
+    else if (sword || b.hammer || (b.gun === 'revolver' && k <= 0)) { left.p.copy(POCKET.p); left.q.copy(POCKET.q); left.shape = POCKET.shape; key = 'pocket' }
     else if (k > 0) {
       along(b.gun === 'rifle' ? RIFLE : b.gun === 'revolver' ? REVOLVER : SHOTGUN, k, left)
-      if (b.gun === 'shotgun' && k > 0.8) left.p.z += b.pump
+      if (b.gun === 'shotgun' && k > 0.7) left.p.z += b.pump
       this.load(b.gun, k, left, busy); left = this.on(b.right, left, left); key = 'reload'
+      if (b.gun === 'revolver') { const u = 1 - loads(k); left.p.lerp(POCKET.p, u); left.q.slerp(POCKET.q, u); this.loader.position.add(this.v.copy(left.p).sub(b.right.position).applyQuaternion(this.back.copy(b.right.quaternion).invert())) }
     } else {
-      left = this.on(b.right, b.gun === 'revolver' ? away : SUPPORT[b.gun], left); key = b.gun
+      left = this.on(b.right, SUPPORT[b.gun as Exclude<Gun, 'revolver'>], left); key = b.gun
       if (b.gun === 'shotgun' && b.pump) left.p.addScaledVector(this.v.set(0, 0, 1).applyQuaternion(b.right.quaternion), b.pump)
     }
     if (k <= 0 || busy) this.load(b.gun, busy ? k : 0, null, busy)
@@ -212,16 +220,16 @@ export class Grips {
 
   /** Puts the magazine, the speed loader or a shell where the hand has it. While the hand is away for a throw they stay out of sight. */
   private load(gun: Gun, k: number, hand: Hold | null, busy: boolean): void {
-    this.magazine.visible = gun === 'rifle' && !(k > MAG_OUT && k < (busy ? MAG_IN : 0.3))
+    this.magazine.visible = gun === 'rifle' && !(k > MAG_OUT && k < (busy ? MAG_IN : MAG_SHOWN))
     this.magazine.position.set(0, 0, 0)
     this.loader.visible = this.shell.visible = false
     if (!hand) return
-    if (gun === 'rifle' && k > 0.3 && k < MAG_IN) this.magazine.position.copy(hand.p).sub(magazine.p)
-    if (gun === 'revolver' && k > 0.36 && k < 0.79) { this.loader.visible = true; this.loader.position.copy(hand.p); this.loader.position.z -= 0.015 }
-    if (gun === 'shotgun' && SHELLS.some((s) => k > s && k < s + SHELL * 0.7)) { this.shell.visible = true; this.shell.position.copy(hand.p); this.shell.position.y += 0.015; this.shell.position.z -= 0.02 }
+    if (gun === 'rifle' && k > MAG_SHOWN && k < MAG_IN) this.magazine.position.copy(hand.p).sub(magazine.p)
+    if (gun === 'revolver' && k > 0.27 && k < 0.66) { this.loader.visible = true; this.loader.position.set(0, 0, -0.015) }
+    if (gun === 'shotgun' && SHELLS.some((s) => k > s - 0.045 && k < s + SHELL_IN)) { this.shell.visible = true; this.shell.position.copy(hand.p); this.shell.position.y += 0.015; this.shell.position.z -= 0.02 }
   }
 
-  private readonly v = new THREE.Vector3()
+  private readonly v = new THREE.Vector3(); private readonly back = new THREE.Quaternion()
   /** A hold on a moving thing, in the camera's space. */
   private on(thing: THREE.Object3D, h: Hold, out: Hold): Hold {
     out.p.copy(h.p).multiply(thing.scale).applyQuaternion(thing.quaternion).add(thing.position); out.q.copy(h.q).premultiply(thing.quaternion); out.shape = h.shape
