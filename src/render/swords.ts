@@ -13,7 +13,7 @@ const OPEN: Cut = { ...DOWN, from: DOWN.to, to: DOWN.from }                     
 const WIDE: Cut = { x: 0.05, y: -0.24, roll: 0.3, from: -1.1, to: 1.2 }         // Dash Cut
 /** How far the hand is from the shoulder, how much the blade leans out of the plane, and where on the blade the trail runs. */
 const ARM = 0.5, LEAN = 0.42, LONG = 1.25, TIP = 0.77 * LONG, MID = 0.5 * LONG
-const STRIKE = 0.1, AFTER = 0.09, HOLD = 0.2, TRAIL = 0.1, SEGMENTS = 28, DASH = 0.26
+const STRIKE = 0.1, AFTER = 0.09, HOLD = 0.12, TRAIL = 0.1, SEGMENTS = 28, DASH = 0.26
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), step = new THREE.Quaternion()
 
 /** One or two swords in your hands. The simulation decides when a cut lands; at that moment the blade crosses the middle of the screen. */
@@ -44,21 +44,21 @@ export class SwordView {
     if (w.lands > 0 && !this.winding) this.turn = this.last > 1.3 ? 0 : this.turn + 1
     if (w.dashing) this.turn = 0
     this.winding = w.lands > 0; this.last = w.since
-    const cut = w.dashing || (this.dashed && w.since < DASH + HOLD) ? WIDE : this.turn % 2 === 0 ? DOWN : w.two ? OPEN : BACK
-    this.dashed = w.dashing || (this.dashed && w.since < DASH + HOLD && w.lands <= 0)
+    this.dashed = w.dashing || (this.dashed && w.lands <= 0)
+    const cut = this.dashed ? WIDE : this.turn % 2 === 0 ? DOWN : w.two ? OPEN : BACK
     const strike = Math.min(STRIKE, w.full * 0.55), now = w.lands > 0 ? -w.lands : w.since
     /** How far along the arc the blade is, `t` seconds after the cut landed. */
     const along = (t: number) => cut === WIDE ? Math.min(1, Math.max(0, t / DASH)) : t < -strike ? 0 : t < 0 ? 0.5 * (1 + t / strike) ** 2 : t < AFTER ? 1 - 0.5 * (1 - t / AFTER) ** 2 : 1
     const u = along(now), cutting = w.lands > 0 ? now > -strike : now < (cut === WIDE ? DASH : AFTER)
-    // Between two cuts the blade stays where the last one left it, ready for the way back
-    const wait = w.lands > 0 ? false : w.since < HOLD || (w.since < 0.95 && this.turn % 2 === 0 && cut !== WIDE)
+    // After a cut it follows through, then waits in sight on the side it ended on, ready for the way back
+    const follow = w.lands <= 0 && w.since < (cut === WIDE ? DASH : 0) + HOLD, ready = !follow && w.since < 0.95 && this.last < 9 && cut === DOWN
     this.hands.forEach((h, i) => {
       const m = i ? -1 : 1, { goal } = this
       h.blade.visible = i === 0 || w.two; h.trail.visible = false
       if (!h.blade.visible) return
-      if (cutting || w.lands > 0 || wait) this.pose(goal, cut, u, m, w.lands > 0 && !cutting ? 0.3 : 0)
-      else { goal.p.set(m * 0.27, -0.24, -0.45); goal.q.setFromEuler(new THREE.Euler(0.55, m * -0.2, m * -0.3)) }
-      const k = cutting ? 1 : 1 - Math.exp(-(w.lands > 0 ? 4 / Math.max(0.03, w.full - strike) : 11) * dt)
+      if (cutting || w.lands > 0 || follow) this.pose(goal, cut, u, m, w.lands > 0 && !cutting ? 0.3 : 0)
+      else { const side = ready ? -m * (w.two ? 0.35 : 1) : m; goal.p.set(side * 0.27, -0.24, -0.45); goal.q.setFromEuler(new THREE.Euler(0.55, side * -0.2, (ready && w.two ? m * 0.6 : side * -0.3))) }
+      const k = cutting ? 1 : 1 - Math.exp(-(w.lands > 0 ? 4 / Math.max(0.03, w.full - strike) : 16) * dt)
       h.at.p.lerp(goal.p, k); h.at.q.slerp(goal.q, k)
       h.blade.position.copy(h.at.p); h.blade.quaternion.copy(h.at.q)
       h.blade.position.x += x; h.blade.position.y += y - (1 - drawn) * 0.6; h.blade.position.z -= i ? 0 : blow * 0.2
