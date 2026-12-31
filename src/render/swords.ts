@@ -9,15 +9,17 @@ interface Cut {
   wrist: number; lean: number; trail: number
   /** Metres further out, and how much higher the tip starts than it cuts. */
   out: number; rise: number
+  /** A backhand: the hand is turned half way around the handle, so you see its back and no thumb. It turns back on the way out, by this much. */
+  back?: number
 }
 interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 
 /** Two swords. For the right hand; the left one mirrors them. */
 const DOWN: Cut = { x: 0.1, y: -0.2, roll: 0.72, from: -0.66, to: 0.8, wrist: 0, lean: 0.42, trail: 0.1, out: 0, rise: 0 }        // high right to low left
 const OPEN: Cut = { ...DOWN, from: DOWN.to, to: DOWN.from }                      // two swords: from crossed, back up and out
-/** One sword: from top right to bottom left, and back up the same way as a backhand, thumb down and the back of the hand first (the owner's words). */
+/** One sword: from top right to bottom left, and back up the same way as a backhand, with the hand turned 180 degrees: thumb down, and you only see its back (the owner's words). */
 const RIGHT: Cut = { x: 0.06, y: -0.2, roll: 0.72, from: -0.54, to: 0.6, wrist: 1.05, lean: 0.27, trail: 0.2, out: 0.14, rise: 0.1 }
-const LEFT: Cut = { ...RIGHT, y: -0.13, lean: 0.22, from: 0.4, to: RIGHT.from, rise: 0 }
+const LEFT: Cut = { ...RIGHT, y: -0.13, lean: 0.22, from: 0.4, to: RIGHT.from, rise: 0, back: 1.5 }
 const WIDE: Cut = { x: 0.05, y: -0.24, roll: 0.3, from: -1.1, to: 1.2, wrist: 0, lean: 0.42, trail: 0.16, out: 0, rise: 0 }         // Dash Cut
 /** How far the hand is from the shoulder, and where on the blade the trail runs. */
 const ARM = 0.5, LONG = 1.25, TIP = 0.77 * LONG, MID = 0.5 * LONG
@@ -93,6 +95,7 @@ export class SwordView {
     out.q.setFromAxisAngle(Z, m * c.roll).multiply(step.setFromAxisAngle(Y, m * (c.from + (c.to - c.from) * u)))
     out.p.set(0, 0, -ARM).applyQuaternion(out.q); out.p.x += m * c.x; out.p.y += c.y; out.p.z -= c.out
     out.q.multiply(step.setFromAxisAngle(Y, m * Math.sign(c.to - c.from) * c.wrist * (2 * u - 1))).multiply(step.setFromAxisAngle(X, c.lean + c.rise * Math.max(0, 1 - 2 * u) ** 1.5 + lift))
+    if (c.back) out.q.multiply(step.setFromAxisAngle(Z, m * (Math.PI + c.back * Math.max(0, 2 * u - 1))))
   }
   /** A crescent along the way of the tip: at its head as wide as the outer part of the blade, at its tail a point. */
   private streak(mesh: THREE.Mesh, c: Cut, tail: number, head: number, m: number): void {
