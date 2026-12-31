@@ -30,7 +30,7 @@ try {
   if (part === 'range') {
   await step('only Vector is open, and the testing tools are in the debug menu', async () => {
     const locked = () => page.locator('#kits button:disabled').count()
-    assert.equal(await locked(), 2); assert.equal(await page.innerText('#unlock-text'), 'Destroy the Kestrel to unlock Deadeye.')
+    assert.equal(await locked(), 2); assert.match(await page.innerText('[data-kit=deadeye]'), /Destroy the Kestrel once to unlock/); assert.match(await page.innerText('[data-kit=reaver]'), /Kestrel 2 times/)
     for (const id of ['range', 'open-tuning', 's-weapon', 's-room', 'bench-buttons']) assert.equal(await page.isVisible(`#${id}`), false)
     await page.click('#open-debug'); await shot('1b-debug'); assert.equal(await page.isVisible('#s-room'), true)
     await page.click('#unlock-next'); assert.equal(await locked(), 1); await page.click('#unlock-next'); assert.equal(await locked(), 0); await page.click('[data-kit=reaver]')
@@ -42,10 +42,9 @@ try {
   await step('dark by default; the look switches at once and is kept', async () => {
     const sky = () => get(() => __game.view.scene.background.getHexString()), theme = () => get(() => document.documentElement.dataset.theme)
     assert.equal(await theme(), 'dark'); const dark = await sky(); await page.click('#tab-settings')
-    await page.click('#themes [data-theme=light]'); assert.equal(await sky(), 'dfe5e6'); assert.equal(await page.isVisible('#s-style'), false); await page.waitForTimeout(200); await shot('1c-light')
+    await page.click('#themes [data-theme=light]'); assert.equal(await sky(), 'dfe5e6'); await page.waitForTimeout(200); await shot('1c-light')
     await page.reload(); await page.waitForSelector('#play:enabled', { timeout: 30000 }); assert.equal(await theme(), 'light'); assert.equal(await sky(), 'dfe5e6')
     await page.click('#tab-settings'); await page.click('#themes [data-theme=dark]'); assert.equal(await sky(), dark)
-    for (const style of ['night', 'wire', 'graphite']) { await page.selectOption('#s-style', style); await page.waitForTimeout(150) }
     assert.equal(await sky(), dark); await page.click('#tab-controls')
   })
   await step('play captures the mouse', async () => { await page.click('#range'); await wait(() => __game.mode === 'play') })
@@ -247,8 +246,8 @@ try {
   })
   await step('unlocks survive a reload; a run with a debug shortcut does not count, the second real Kestrel unlocks Reaver', async () => {
     const ready = () => page.waitForSelector('#play:enabled', { timeout: 30000 }), menu = async () => { await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu') }
-    const open = () => page.locator('#kits button:enabled').allInnerTexts()
-    await page.reload(); await ready(); assert.deepEqual(await open(), ['Vector', 'Deadeye']); assert.equal(await page.innerText('#unlock-text'), 'Destroy the Kestrel again to unlock Reaver.'); await shot('18-unlocked')
+    const open = () => page.locator('#kits button:enabled').evaluateAll((all) => all.map((b) => b.firstChild.textContent))
+    await page.reload(); await ready(); assert.deepEqual(await open(), ['Vector', 'Deadeye']); assert.match(await page.innerText('[data-kit=reaver]'), /Destroy the Kestrel again to unlock/); await shot('18-unlocked')
     const kill = async () => { await wait(() => __game.world.fight?.boss?.kind === 'kestrel'); await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 0.3) }
     await page.click('[data-kit=deadeye]'); await page.click('#open-debug'); await page.selectOption('#s-room', '10'); await page.click('#play'); await kill()
     assert.match(await page.innerText('#unlocked'), /does not count/); await menu(); assert.deepEqual(await open(), ['Vector', 'Deadeye']); assert.equal(await page.innerText('#play'), 'Fight')

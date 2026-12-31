@@ -7,7 +7,7 @@ For offline play, download `fk-fps-0.1.html` from the [0.1 release](https://gith
 
 This is version 0.1, the first release. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is in it and what is known to be unfinished.
 
-![A Scrapper winding up in room 1](docs/fight.png)
+![Machines closing in, in room 1](docs/fight.png)
 
 ## A run
 1. Pick a class. Vector is open from the start.
@@ -62,6 +62,7 @@ Every attack has a warning you can see and hear, and every attack can be dodged.
 Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Room 3 also has a pit: falling in costs 25 health.
 
 ## Settings
+- **Dark** or **Light** changes the rooms and the menus. Dark is the default.
 - **High (Windows)** and **Balanced (Mac)** set resolution, shadows and effects together. If the game stutters, lower the resolution first.
 - Mouse sensitivity uses the same scale as Counter-Strike.
 - **Debug** opens the testing tools: a target range, a live tuning panel (T), frame stats (F), a stress test, and ways to start with any class, upgrade or room. Runs that use "Try" or "Start in" do not count towards unlocks.
@@ -95,4 +96,4 @@ To make tuned values permanent, use **Copy values** in the tuning panel and upda
 | [HANDOFF.md](HANDOFF.md) | For developers: current state, decisions, and how to add to and release the game |
 
 ## Credits
-Models and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The Saira Condensed font is under the SIL Open Font License.
+Models and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The Big Shoulders font is under the SIL Open Font License.

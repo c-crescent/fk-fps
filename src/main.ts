@@ -7,7 +7,6 @@ import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
 import { load, loadKestrels, PRESETS, save, saveKestrels } from './platform/settings'
 import { isUnlocked, KITS, nextUnlock, UNLOCK_AT, type KitId } from './content/kits'
-import { STYLES, type StyleId } from './content/looks'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
@@ -28,10 +27,10 @@ async function start(): Promise<void> {
   const { settings, tuning } = load()
   const persist = () => save({ settings, tuning })
 
-  const showTheme = () => { Object.assign(document.documentElement.dataset, { theme: settings.theme, style: settings.style }) }
+  const showTheme = () => { document.documentElement.dataset.theme = settings.theme }
   showTheme()
   const hz = await detectRefresh()
-  await Promise.all([initPhysics(), document.fonts.load('700 200px "Saira Condensed"').catch(() => {})])
+  await Promise.all([initPhysics(), document.fonts.load('800 200px "Big Shoulders"').catch(() => {})])
 
   let view: View
   try { view = new View(canvas, settings) } catch (e) {
@@ -70,15 +69,14 @@ async function start(): Promise<void> {
   })
   const showKit = () => {
     if (!playable(settings.kit)) { settings.kit = 'vector'; persist() }
-    const kit = KITS[settings.kit], next = nextUnlock(kestrels)
+    const kit = KITS[settings.kit]
     for (const b of kitButtons) {
       const id = b.dataset.kit as KitId, open = playable(id)
       b.setAttribute('aria-pressed', String(id === settings.kit)); b.disabled = !open
       b.textContent = KITS[id].title
-      if (!open) b.appendChild(document.createElement('small')).textContent = 'Locked'
+      const more = UNLOCK_AT[id] - kestrels
+      b.appendChild(document.createElement('small')).textContent = open ? KITS[id].brief : `Destroy the Kestrel ${more > 1 ? `${more} times` : kestrels ? 'again' : 'once'} to unlock`
     }
-    $('unlock-text').hidden = !next
-    if (next) $('unlock-text').textContent = `Destroy the Kestrel${kestrels ? ' again' : ''} to unlock ${KITS[next].title}.`
     $('kit-text').textContent = kit.text; $('q-does').textContent = kit.special
     $('shift-does').textContent = settings.kit === 'vector' ? 'Dash, or your movement upgrade' : settings.kit === 'reaver' ? 'Blink, the way you are moving, or your movement upgrade' : 'Dodge roll, the way you are moving, or your movement upgrade'
     // Only this class's upgrades can be tried, so none leaks into another class
@@ -215,15 +213,12 @@ async function start(): Promise<void> {
     bindRange('s-vol', 'o-vol', 'volume', pct, () => sound.setVolume(settings.volume)),
     bindRange('s-res', 'o-res', 'resolution', pct, applyView),
   ]
-  const themeButtons = [...$('themes').querySelectorAll('button')], style = $<HTMLSelectElement>('s-style')
-  for (const id in STYLES) style.add(new Option(STYLES[id as StyleId], id))
+  const themeButtons = [...$('themes').querySelectorAll('button')]
   const showThemes = () => {
     for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.theme === settings.theme))
-    style.value = settings.style; $('style-row').hidden = settings.theme === 'light'
     showTheme(); applyView()
   }
   for (const b of themeButtons) b.addEventListener('click', () => { settings.theme = b.dataset.theme as 'dark' | 'light'; showThemes(); persist() })
-  style.addEventListener('change', () => { settings.style = style.value as StyleId; showThemes(); persist() })
   showThemes()
   const tabs = [...$('tabs').querySelectorAll('button')]
   const showTab = (name: string) => {

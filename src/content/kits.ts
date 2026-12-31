@@ -7,6 +7,8 @@ export type Tree = 'weapon' | 'special' | 'movement'
 
 export interface Kit {
   title: string
+  /** Weapon, movement and special, for the class list. */
+  brief: string
   /** One line for the menu. */
   text: string
   names: Record<Tree, string>
@@ -24,12 +26,12 @@ export interface Kit {
 const weapon: StatId[] = ['damage', 'weakPoint', 'fireRate', 'magazine', 'reload']
 export const KITS: Record<KitId, Kit> = {
   vector: {
-    title: 'Vector', text: 'Automatic rifle, dash, grenade.', names: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }, tries: { weapon: 'Try a rifle', special: 'Try a grenade' }, special: 'Grenade',
+    title: 'Vector', brief: 'Rifle, Dash, Grenade', text: 'Automatic rifle that keeps firing while you hold the button. A quick dash, and a grenade for groups.', names: { weapon: 'Rifle', special: 'Grenade', movement: 'Movement' }, tries: { weapon: 'Try a rifle', special: 'Try a grenade' }, special: 'Grenade',
     trees: TREES, numbers: {},
     improvements: { weapon, special: ['specialCooldown', 'blastDamage', 'blastRadius'], movement: ['movementCooldown', 'dashTime'] },
   },
   deadeye: {
-    title: 'Deadeye', text: 'Revolver: one hard, exact shot per click. Dodge roll, and a second revolver for a few seconds.',
+    title: 'Deadeye', brief: 'Revolver, Dodge Roll, Dual Wield', text: 'Revolver: one hard, exact shot per click. Dodge roll, and a second revolver for a few seconds.',
     names: { weapon: 'Revolver', special: 'Dual Wield', movement: 'Movement' }, tries: { weapon: 'Try a revolver', special: 'Try a dual wield' }, special: 'Second revolver: hold to fire both',
     trees: DEADEYE_TREES,
     improvements: { weapon, special: ['specialCooldown', 'dualTime'], movement: ['movementCooldown', 'dashTime'] },
@@ -40,7 +42,7 @@ export const KITS: Record<KitId, Kit> = {
     },
   },
   reaver: {
-    title: 'Reaver', text: 'Shotgun: ten pellets, deadly up close. Blink through machines, and Reap to heal from the damage you do.',
+    title: 'Reaver', brief: 'Shotgun, Blink, Reap', text: 'Shotgun: ten pellets, deadly up close. Blink through machines, and Reap to heal from the damage you do.',
     names: { weapon: 'Shotgun', special: 'Reap', movement: 'Blink' }, tries: { weapon: 'Try a shotgun', special: 'Try Reap' }, special: 'Reap: take less damage and heal from what you deal',
     trees: REAVER_TREES,
     improvements: { weapon, special: ['specialCooldown', 'reapTime'], movement: ['movementCooldown', 'blinkDistance'] },

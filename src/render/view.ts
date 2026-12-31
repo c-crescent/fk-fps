@@ -31,7 +31,7 @@ import { STOMPER_COLOR, StomperView } from './stompers'
 import { TrapView } from './traps'
 import { ZoneView } from './zones'
 import { KINDS, ROLES } from '../content/machines'
-import { lookOf, type Look } from '../content/looks'
+import { DARK, LIGHT, type Look } from '../content/looks'
 import { flat, setGlow } from './rig'
 
 const ACCENT = 0xff4a1c
@@ -102,7 +102,7 @@ export class View {
 
   private look?: Look
   private showLook(): void {
-    const l = lookOf(this.settings.theme, this.settings.style)
+    const l = this.settings.theme === 'light' ? LIGHT : DARK
     if (l === this.look) return
     this.look = l; this.room = -1
     ;(this.scene.background as THREE.Color).set(l.sky)
@@ -114,7 +114,7 @@ export class View {
   }
 
   private room = -1
-  private built: (THREE.Mesh | THREE.LineSegments)[] = []
+  private built: THREE.Mesh[] = []
   private grid?: THREE.Texture
   private showRoom(room: number): void {
     if (room === this.room) return
@@ -123,7 +123,6 @@ export class View {
     this.built[1]?.userData.text.dispose()
     const look = this.look!, plan = ROOMS[room]!
     this.built = [this.buildRoom(plan, look), this.buildSign(plan, plan.name ?? String(room + 1), look)]
-    if (look.edges) this.built.push(this.buildEdges(plan, look.edges))
     if (look.lamps) this.built.push(this.buildLamps(plan, look.lamps))
     this.scene.add(...this.built)
     this.effects.clearMarks()
@@ -160,19 +159,6 @@ export class View {
     return mesh
   }
 
-  /** Lines along the edges of cover, ramps and platforms, so that heights stay readable in the dark. */
-  private buildEdges(room: Room, { color, opacity }: NonNullable<Look['edges']>): THREE.LineSegments {
-    const at: number[] = []
-    for (const b of room.boxes) {
-      if (b.only === 'solid' || b.size[1] < 0.15 || b.at[1] < 0 || b.at[1] > 8.5) continue
-      const g = new THREE.EdgesGeometry(new THREE.BoxGeometry(...b.size))
-      if (b.tiltX) g.rotateX(b.tiltX)
-      at.push(...g.translate(...b.at).getAttribute('position').array)
-    }
-    const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), new THREE.LineBasicMaterial({ color, transparent: true, opacity }))
-    lines.matrixAutoUpdate = false
-    return lines
-  }
   private buildLamps(room: Room, color: number): THREE.Mesh {
     const beams = room.boxes.filter((b) => b.at[1] > 8.5 && b.size[1] < 0.6)
     const lamps = beams.flatMap((b) => [-1, 0, 1].map((s) => new THREE.BoxGeometry(5, 0.06, 0.22).translate(s * b.size[0] * 0.3, b.at[1] - 0.28, b.at[2])))
@@ -199,8 +185,7 @@ export class View {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256
     const g = cv.getContext('2d')!
     g.fillStyle = sign.back; g.fillRect(0, 0, 1024, 256)
-    if (sign.border) { g.strokeStyle = sign.border; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 248) }
-    g.fillStyle = sign.text; g.font = '700 200px "Saira Condensed", sans-serif'; g.textBaseline = 'middle'
+    g.fillStyle = sign.text; g.font = '800 200px "Big Shoulders", sans-serif'; g.textBaseline = 'middle'
     if (room.name) { g.textAlign = 'center'; g.fillText(label, 512, 138) } else { g.fillText('fk-fps', 40, 138); g.textAlign = 'right'; g.fillText(label, 984, 138) }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
     const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshBasicMaterial({ map: t }))
