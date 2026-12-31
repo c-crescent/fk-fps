@@ -325,7 +325,7 @@ async function start(): Promise<void> {
         // Several can leave in one frame: three of them are loud enough
         case 'shot': if (world.reap) { if (++shots === 1) sound.shot(0.8 * quiet, 'shotgun') } else if (++shots <= 3) sound.shot((world.dual ? 0.7 : 0.55) * quiet, world.dual ? 'revolver' : undefined); break
         case 'hitWall': if (++walls <= 3) sound.play('wall', 0.5 * near * quiet, pan); break
-        case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', 0.5 * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
+        case 'hitTarget': sound.play(e.weak ? 'weak' : 'hit', (e.weak ? 0.5 : 0.45) * quiet); if (mode === 'play') hud.hit(e.weak ? 'weak' : 'hit'); break
         case 'kill': sound.play(ROLES[KINDS[e.value]!] === 'heavy' ? 'bigKill' : 'kill', (0.45 + near * 0.5) * quiet, pan * 0.6); if (mode === 'play') hud.hit('kill'); break
         case 'dry': case 'reload': case 'reloaded': case 'dash': sound.play(e.type, 0.6 * quiet); break
         case 'jump': case 'airjump': sound.play('jump', 0.5 * quiet, 0, 0.15); break

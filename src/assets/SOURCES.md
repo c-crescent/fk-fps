@@ -1,0 +1,1 @@
+- `hit.wav`: "Pop Can Opening" by Alexsani, https://freesound.org/s/240218/, CC0. The fizz after the lid cracks, reversed.

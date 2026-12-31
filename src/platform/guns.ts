@@ -68,7 +68,7 @@ export type GunSoundId = string
 export const isGunSound = (id: unknown): id is GunSoundId => GUN_SOUNDS.some((g) => g.id === id)
 
 /** Samples of a 16-bit mono WAV with a plain 44-byte header, as cut for this game. */
-function pcm(url: string): Float32Array {
+export function pcm(url: string): Float32Array<ArrayBuffer> {
   const raw = atob(url.slice(url.indexOf(',') + 1)), out = new Float32Array((raw.length - 44) >> 1)
   for (let i = 0; i < out.length; i++) {
     const v = raw.charCodeAt(44 + i * 2) | (raw.charCodeAt(45 + i * 2) << 8)
