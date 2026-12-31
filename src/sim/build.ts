@@ -1,6 +1,6 @@
 import type { Tuning } from '../content/tuning'
-import { KITS, kitNumbers, type Kit, type Tree } from '../content/kits'
-import { LEAST, SHORTEST, statOf, TRADED, UTILITIES, type Category, type StatId, type TreeNode, type UtilityId } from '../content/upgrades'
+import { KITS, kitNumbers, type Kit, type KitId, type Tree } from '../content/kits'
+import { isStat, isUtility, LEAST, SHORTEST, statOf, TRADED, UTILITIES, type Category, type StatId, type TreeNode, type UtilityId } from '../content/upgrades'
 import type { Rng } from './rng'
 
 export type Card = { category: Category; title: string } & (
@@ -21,6 +21,15 @@ export function statText(id: StatId, change: number, kit?: Kit): string {
   return `${change > 0 ? '+' : '−'}${id === 'health' ? Math.round(size * 100) : percent(size)} ${label}`
 }
 
+/** A build as plain data, with everything that decides which cards come next. */
+export interface BuildState {
+  picks: number; owned: UtilityId[]; sums: [StatId, number][]
+  paths: Record<Tree, string[]>; seen: Record<Tree, string[]>
+  missed: Record<Category, number>; lastUtility: UtilityId | null; rng: number
+}
+const TREE_IDS: Tree[] = ['weapon', 'special', 'movement']
+const copy = (t: Record<Tree, string[]>): Record<Tree, string[]> => ({ weapon: [...t.weapon], special: [...t.special], movement: [...t.movement] })
+
 /** Everything picked during one run, which cards come next, and what it all does to the numbers. */
 export class Build {
   readonly owned = new Set<UtilityId>()
@@ -37,6 +46,28 @@ export class Build {
   private readonly own = {} as Tuning
 
   constructor(private rng: Rng, readonly kit: Kit = KITS.vector) {}
+
+  state(): BuildState {
+    return { picks: this.picks, owned: [...this.owned], sums: [...this.sums], paths: copy(this.paths), seen: copy(this.seen), missed: { ...this.missed }, lastUtility: this.lastUtility, rng: this.rng.state }
+  }
+  /** Turns a fresh build into a saved one. */
+  restore(s: BuildState): void {
+    this.picks = s.picks; this.lastUtility = s.lastUtility; this.rng.state = s.rng
+    for (const id of s.owned) this.owned.add(id)
+    for (const [id, sum] of s.sums) this.sums.set(id, sum)
+    Object.assign(this.paths, copy(s.paths)); Object.assign(this.seen, copy(s.seen)); Object.assign(this.missed, s.missed)
+  }
+  /** Whether a saved build is whole and everything in it still exists for this class. Throws or returns false if not. */
+  static fits(s: BuildState, kit: KitId): boolean {
+    return [s.picks, s.rng, ...ALL.map((c) => s.missed[c])].every(Number.isFinite)
+      && s.owned.every(isUtility) && (s.lastUtility === null || isUtility(s.lastUtility))
+      && s.sums.every(([id, sum]) => isStat(id) && Number.isFinite(sum))
+      && TREE_IDS.every((tree) => {
+        let next = KITS[kit].trees[tree]
+        for (const id of s.paths[tree]) { const n = next.find((x) => x.id === id); if (!n) return false; next = n.next ?? [] }
+        return s.seen[tree].every((id) => next.some((n) => n.id === id))
+      })
+  }
 
   has(id: UtilityId): boolean { return this.owned.has(id) }
   path(tree: Tree): readonly string[] { return this.paths[tree] }

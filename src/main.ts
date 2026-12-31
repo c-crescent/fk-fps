@@ -1,18 +1,19 @@
 import { GUN_SOUNDS } from './platform/guns'
 import { KINDS, ROLES } from './content/machines'
-import { isBoss, LAST_WAVE, ROOMS, waveNumber, startAt } from './content/rooms'
+import { cycleOf, isBoss, LAST_WAVE, roomOf, ROOMS, waveNumber, startAt } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
 import { readLayout, say } from './platform/keys'
-import { load, loadUnlocks, PRESETS, save, saveUnlocks } from './platform/settings'
+import { dropRun, load, loadRun, loadUnlocks, PRESETS, save, saveRun, saveUnlocks } from './platform/settings'
 import { drawUnlock, KITS, lockedKits, STARTER, type KitId } from './content/kits'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
 import { DT, initPhysics } from './sim/physics'
 import { Flamethrower } from './sim/flamethrower'
+import type { RunState } from './sim/run'
 import { World } from './sim/world'
 import { Cards } from './ui/cards'
 import { $ } from './ui/dom'
@@ -93,7 +94,7 @@ async function start(): Promise<void> {
   }
   showKit()
 
-  /** Whether this run's Kestrel counts: not when a debug shortcut helped it along. */
+  /** Whether this run counts: not when a debug shortcut helped it along. Only runs that count unlock classes and are saved. */
   let counts = false
   const setUnlocks = (list: KitId[]) => { unlocked = list; saveUnlocks(list); showKit() }
   const unlockOne = () => { const got = drawUnlock(unlocked); if (got) setUnlocks([...unlocked, got]); return got }
@@ -109,6 +110,32 @@ async function start(): Promise<void> {
     const got = unlockOne()
     note.hidden = !got; note.className = ''
     if (got) note.textContent = `${KITS[got].title} unlocked! Pick it in the menu.`
+  }
+
+  // Saved run
+  let kept: RunState | null = null
+  /** Saves the run in progress, or deletes its save once it is over. */
+  const keepRun = () => {
+    if (!counts) return
+    const run = world.saved()
+    if (run) saveRun(run); else if (kept) dropRun(world.runId)
+    kept = world.checkpoint
+  }
+  const over = () => world.deadFor >= 0 || world.wonFor >= 0
+  const showSaved = () => {
+    const live = !fresh && counts && !over(), run = loadRun(), other = run && !(live && run.id === world.runId) ? run : null
+    $('saved').hidden = !other
+    if (other) {
+      // The game you are in comes first
+      const paused = !fresh && !over()
+      if (paused) $('restart').after($('saved')); else $('play').before($('saved'))
+      $('resume').classList.toggle('big', !paused); $('resume').textContent = paused ? 'Back to saved run' : 'Continue saved run'
+      const next = other.wave + 1, room = roomOf(next), cycle = cycleOf(next)
+      $('saved-text').textContent = [KITS[other.kit].title, cycle ? `cycle ${cycle + 1}` : '', ROOMS[room]!.name ? `the ${ROOMS[room]!.name}` : `room ${room + 1}, wave ${waveNumber(next)}`, `${Math.ceil(other.hp)} health`].filter(Boolean).join(', ')
+        + (!paused ? '. A new run replaces it once you clear a wave.' : live ? '. The run you are playing replaces it once you clear a wave.' : '.')
+    }
+    $('keeping').hidden = !live
+    $('keeping').textContent = !world.checkpoint ? 'This run is saved once you clear its first wave.' : world.offer ? 'This run is saved. You can close the page.' : 'This run is saved. If you close the page, you start this wave again, but lost health stays lost.'
   }
   const showDebug = () => {
     $('debug').hidden = !settings.debug; $('open-debug').setAttribute('aria-expanded', String(settings.debug))
@@ -138,23 +165,32 @@ async function start(): Promise<void> {
     $('hud').hidden = m !== 'play' && m !== 'tuning'
     document.body.classList.toggle('in-menu', m === 'menu'); document.body.classList.toggle('in-tuning', m === 'tuning'); document.body.classList.toggle('benching', m === 'bench')
     if (m === 'menu') {
-      $('play').textContent = fresh || world.deadFor >= 0 || world.wonFor >= 0 ? 'Fight' : 'Continue'; showRestart()
+      showSaved(); $('play').textContent = !fresh && !over() ? 'Continue' : $('saved').hidden ? 'Fight' : 'New run'; showRestart()
+      $('play').classList.toggle('big', !!$('saved').hidden || (!fresh && !over()))
       showOwned(fresh ? null : world, inWords)
       $('range').textContent = !fresh && !world.fight ? 'Start a fight' : 'Target range'
     }
   }
 
   const begin = (fight: boolean) => {
-    fresh = false; wasFire = true
+    fresh = false; wasFire = true; kept = null
     counts = fight && !startRoom() && TREE_IDS.every((tree) => !chosen(tree).length)
     newWorld({ seed: Date.now(), kit: settings.kit, fight, upgrades: fight, weapon: chosen('weapon'), movement: chosen('movement'), special: chosen('special'), ...(fight && startRoom() ? startAt(startRoom()) : {}) }); input.yaw = input.pitch = 0
   }
-  /** start: 'fight' or 'range' begins a new game; without it, carries on with the current one. */
-  const play = async (start?: 'fight' | 'range') => {
+  /** Carries on with a saved run, as its class. */
+  const resume = (run: RunState) => {
+    fresh = false; wasFire = counts = fightNext = true; kept = run
+    if (playable(run.kit)) { settings.kit = run.kit; persist(); showKit() }
+    newWorld({ seed: Date.now(), fight: true, upgrades: true, run }); input.yaw = input.pitch = 0
+  }
+  /** start: 'fight' or 'range' begins a new game, 'saved' the saved run; without it, carries on with the current one. */
+  const play = async (start?: 'fight' | 'range' | 'saved') => {
     sound.start()
-    if (start) fightNext = start === 'fight'
+    if (start) fightNext = start !== 'range'
     if (await input.lock()) {
-      if (fresh || start || world.deadFor >= 0 || world.wonFor >= 0) begin(fightNext)
+      const run = start === 'saved' ? loadRun() : null
+      if (run) resume(run)
+      else if (fresh || start || world.deadFor >= 0 || world.wonFor >= 0) begin(fightNext)
       $('i-raw').textContent = input.raw ? 'Raw, no acceleration' : 'Uses your system’s mouse acceleration'
     } else {
       setMode('menu')
@@ -164,8 +200,11 @@ async function start(): Promise<void> {
   }
   input.onLockChange = (locked) => {
     if (locked) { status.textContent = 'Paused'; status.className = ''; setMode('play') }
-    else if (mode === 'play') setMode('menu')
+    else if (mode === 'play') { keepRun(); setMode('menu') }
   }
+  // The browser may close the page without another word
+  addEventListener('pagehide', keepRun)
+  $('resume').addEventListener('click', () => void play('saved'))
   $('play').addEventListener('click', () => void play(fresh ? 'fight' : undefined))
   $('restart').addEventListener('click', () => void play('fight'))
   $('range').addEventListener('click', () => void play(!fresh && !world.fight ? 'fight' : 'range'))
@@ -196,6 +235,7 @@ async function start(): Promise<void> {
   }
   const startBench = (minutes: number) => {
     sound.start()
+    keepRun(); counts = false
     newWorld({ seed: 7, bots: 30, endlessAmmo: true })
     bench = { log: new FrameLog(Math.ceil(minutes * 60 * hz * 1.1)), until: minutes * 60, minutes, elapsed: -1.5, tick: 0 }
     Object.assign(cmd, IDLE)
@@ -203,7 +243,7 @@ async function start(): Promise<void> {
   }
   for (const b of $('bench-buttons').querySelectorAll('button')) b.addEventListener('click', () => startBench(Number(b.dataset.min)))
   $('bench-stop').addEventListener('click', () => endBench('Stopped early'))
-  document.addEventListener('visibilitychange', () => { skip = 2; if (document.hidden) endBench('The window was hidden, so the browser paused it') })
+  document.addEventListener('visibilitychange', () => { skip = 2; if (document.hidden) { keepRun(); endBench('The window was hidden, so the browser paused it') } })
 
   // Settings
   const bindRange = (id: string, out: string, key: 'sensitivity' | 'fov' | 'volume' | 'resolution' | 'reticle', text: (v: number) => string, apply = () => {}) => {
@@ -457,6 +497,7 @@ async function start(): Promise<void> {
       }
     }
     if (moving) { view.react(world, world.tuning); hear(); world.events.clear() }
+    if (world.checkpoint !== kept) keepRun()
     if (again) begin(true)
 
     const inMenuScene = mode === 'menu' && fresh

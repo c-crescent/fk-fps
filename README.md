@@ -17,6 +17,8 @@ This is version 0.2. The game is still changing, and many of its numbers are fir
 
 If you die, you start again without your upgrades. Each Kestrel you destroy unlocks a random class. Unlocked classes stay open; your browser remembers them.
 
+Your run is saved after every wave, so you can close the page and choose "Continue saved run" later. You start the wave you were in again, with the health you left with at most. There is one saved run; a new run replaces it once you clear its first wave.
+
 ![Three upgrade cards after a wave](docs/cards.png)
 
 ## Controls

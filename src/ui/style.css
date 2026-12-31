@@ -95,7 +95,8 @@ body:not(.debug):not(.benching) #perf, body.in-menu #perf, body.in-tuning #perf 
 .card .up, .card .down { font-size: 24px; font-weight: 700; } .card .up { color: var(--good); } .card .down { color: var(--hot-ink); }
 #cards .card kbd { margin-top: auto; align-self: flex-start; background: var(--ink); color: var(--on-ink); font-size: 20px; }
 .card.on { border-color: var(--hot); transform: translateY(-10px); }
-#dead { max-width: min(640px, calc(100vw - 40px)); } #owned { color: var(--soft); }
+#dead { max-width: min(640px, calc(100vw - 40px)); } #owned, #saved-text, #keeping { color: var(--soft); }
+#saved { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 #hud.range #perks { display: none; }
 body.choosing #banner, body.choosing #perf { visibility: hidden; }
 select { font: inherit; font-weight: 700; color: var(--ink); background: var(--field); border: 2px solid var(--ink); min-height: 38px; padding: 2px 8px; } #debug label { align-items: center; }

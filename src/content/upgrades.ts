@@ -35,6 +35,7 @@ export const STATS = {
 } satisfies Record<string, Stat>
 export type StatId = keyof typeof STATS
 export const statOf = (id: StatId): Stat => STATS[id]
+export const isStat = (id: string): id is StatId => Object.hasOwn(STATS, id)
 /** No stat falls below this much of its base, and no cooldown shrinks further than this. */
 export const LEAST = -0.4, SHORTEST = 0.6
 
@@ -53,6 +54,7 @@ export const UTILITIES = {
   block: { title: 'Block', text: 'Melee sends shots back and stops mortar blasts. Recharges in 4 seconds after a block.' },
 } as const
 export type UtilityId = keyof typeof UTILITIES
+export const isUtility = (id: string): id is UtilityId => Object.hasOwn(UTILITIES, id)
 export const UTILITY = {
   finisherAt: 0.3, finisherHeal: 3, reviveTime: 3, momentumPerPoint: 0.3, overhealth: 15, overhealthTime: 4,
   shield: 25, shieldDelay: 5, shieldRate: 12, reloadFrom: 0.45, reloadTo: 0.68, blockTime: 0.3, blockCooldown: 4, blockReach: 2.8,

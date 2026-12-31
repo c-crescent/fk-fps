@@ -1,6 +1,7 @@
 import { isKit, type KitId } from '../content/kits'
 import { isGunSound } from './guns'
 import { defaultKeys, readKeys, type Keys } from './keys'
+import { readRun, type RunState } from '../sim/run'
 import { DEFAULT_TUNING, TUNING_GROUPS, type Tuning } from '../content/tuning'
 
 export interface Settings {
@@ -84,4 +85,17 @@ export function loadUnlocks(): KitId[] {
 }
 export function saveUnlocks(list: readonly KitId[]): void {
   try { localStorage.setItem(UNLOCKS_KEY, JSON.stringify(list)) } catch { /* unlocks then last until the page closes */ }
+}
+
+// The run in progress. One at a time; the number goes up when old saves can no longer be read
+const RUN_KEY = 'gray-room:run:v1'
+export function loadRun(): RunState | null {
+  try { return readRun(JSON.parse(localStorage.getItem(RUN_KEY) ?? 'null')) } catch { return null }
+}
+export function saveRun(run: RunState): void {
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(run)) } catch { /* the run then lasts until the page closes */ }
+}
+/** Deletes the saved run, if it is this one. */
+export function dropRun(id: number): void {
+  try { if (loadRun()?.id === id) localStorage.removeItem(RUN_KEY) } catch { /* nothing was saved either */ }
 }
