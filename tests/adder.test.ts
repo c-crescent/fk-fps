@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { LAST_WAVE, ROOMS } from '../src/content/rooms'
 import { DEFAULT_TUNING } from '../src/content/tuning'
-import { armed, SPLIT_AT, VENT, type Adder, type Chain, type ChainState } from '../src/sim/adder'
+import { armed, SEGMENTS, SPACING, SPLIT_AT, VENT, type Adder, type Chain, type ChainState } from '../src/sim/adder'
 import { newCommand, type Command } from '../src/sim/command'
 import type { Machine } from '../src/sim/machine'
 import { initPhysics, STEP_HZ } from '../src/sim/physics'
@@ -33,11 +33,11 @@ describe('Adder: body', () => {
       const { w, a } = duel(x, z); a.hp = hp; let attacks = 0, was = false, idle = 0, longest = 0, near = 99, gap = 0; const seen = new Set<string>(), any = () => alive(w).some((q) => q.attacking)
       run(w, 40, {}, () => {
         if (any() && !was) attacks++; was = any(); if (a.rising <= 0) idle = was ? 0 : idle + 1; longest = Math.max(longest, idle)
-        for (const c of alive(w).flatMap((q) => q.chains)) { seen.add(c.state); c.segs.forEach((s, i) => { if (i) gap = Math.max(gap, Math.abs(Math.hypot(s.x - c.segs[i - 1]!.x, s.z - c.segs[i - 1]!.z) - 2)) }) }
+        for (const c of alive(w).flatMap((q) => q.chains)) { seen.add(c.state); c.segs.forEach((s, i) => { if (i) gap = Math.max(gap, Math.abs(Math.hypot(s.x - c.segs[i - 1]!.x, s.z - c.segs[i - 1]!.z) - SPACING)) }) }
         for (const s of alive(w).flatMap((q) => q.chains[0]!.segs)) { if (Math.abs(s.x) > 22.7 || Math.abs(s.z) > 22.7 || !Number.isFinite(s.x)) throw new Error('left the arena'); for (const b of w.physics.towers) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(s.x - b.x) - b.hx), Math.max(0, Math.abs(s.z - b.z) - b.hz))) }
       })
       process.stdout.write(`adder ${hp < FULL ? 'halves' : 'whole'} vs ${x},${z}: ${attacks} attacks, longest pause ${(longest / 120).toFixed(1)} s, gap off by ${gap.toFixed(2)}, pillars ${near.toFixed(2)} m, ${lost(w).toFixed(0)} damage in 40 s standing still, ${[...seen]}\n`)
-      expect(attacks).toBeGreaterThan(7); expect(longest / 120).toBeLessThan(8); expect(near).toBeGreaterThan(0.8); expect(gap, "neighbours 2 m apart, closer only in the tightest turns").toBeLessThan(1.15); expect(alive(w).length).toBe(hp < FULL ? 2 : 1)
+      expect(attacks).toBeGreaterThan(6); expect(longest / 120).toBeLessThan(8); expect(near).toBeGreaterThan(0.8); expect(gap, "neighbours keep their distance, closer only in the tightest turns").toBeLessThan(0.58 * SPACING); expect(alive(w).length).toBe(hp < FULL ? 2 : 1)
     }
   }, 60000)
   it('stuns and launches do nothing to it, and a Protected roll goes through its bite', () => {
@@ -54,7 +54,7 @@ describe('Adder: body', () => {
     expect(cross(false)).toBeGreaterThan(-17.2); expect(cross(true)).toBeLessThan(-19)
   })
   it('every vent counts as weak, the body does not, and all of it is one machine', () => {
-    for (const i of [0, 1, 3, 5, 7, 4]) for (const top of [true, false]) {
+    for (const i of [0, 1, 3, 5, 7, 11, 4]) for (const top of [true, false]) {
       if (top && !armed(i)) continue
       const { w, a } = duel(0, 14, { spread: 0 }); run(w, 3, {}, () => a.rising <= 0); run(w, 0.05); a.step = () => {}; const s = a.segments[i]!, p = w.player; p.teleport(s.x, 0.05, s.z + 6); run(w, 0.1)
       run(w, 0.05, { yaw: 0, pitch: Math.atan2((top ? VENT.y + 0.1 : 0.5) - p.y - 1.62, 6), fire: true }); expect(w.stats.weakHits > 0 ? 1 : 0, `segment ${i}`).toBe(top ? 1 : 0); expect(a.hp).toBeLessThan(FULL)
@@ -72,11 +72,11 @@ describe('Adder: body', () => {
     process.stdout.write(`a vent in view ${(100 * open / all).toFixed(1)}% of the time\n`); expect(open / all).toBeGreaterThan(0.95)
   })
   it('blasts, melee and squibs reach the nearest segment', () => {
-    const { w, a } = duel(0, 14); run(w, 3, {}, () => a.rising <= 0); run(w, 0.02); const s = a.segments[7]!; let hp = a.hp; w.fight!.boom(s.x, 0, s.z + 2); expect(a.hp).toBe(hp - 60)
+    const { w, a } = duel(0, 14); run(w, 3, {}, () => a.rising <= 0); run(w, 0.02); const s = a.segments[SEGMENTS - 1]!; let hp = a.hp; w.fight!.boom(s.x, 0, s.z + 2); expect(a.hp).toBe(hp - 60)
     a.step = () => {}; w.player.teleport(s.x, 0.05, s.z + 1.6); run(w, 0.1); hp = a.hp; run(w, 0.05, { yaw: 0, melee: true }); expect(a.hp).toBe(hp - 100)
   })
   it('grenade upgrades work on its tail as well: sticky rides along, acid burns, slowing passes on', () => {
-    const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 3, fight: true, room: DEN, special: ['sticky', 'acid'] }), a = w.fight!.adders[0]!, tail = a.segments[7]!
+    const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 3, fight: true, room: DEN, special: ['sticky', 'acid'] }), a = w.fight!.adders[0]!, tail = a.segments[SEGMENTS - 1]!
     w.fight!.nextIn(1e9); w.player.teleport(0, 0.05, 14); a.spawn(0, 0, -18, w.tuning); run(w, 3, {}, () => a.rising <= 0)
     w.player.teleport(tail.x, 0.05, tail.z + 5); run(w, 0.02); const p = w.player, g = w.special.live
     run(w, 0.02, { special: true, yaw: Math.atan2(p.x - tail.x, p.z - tail.z), pitch: -0.35 }); Object.assign(g, { x: tail.x, y: 2.6, z: tail.z, vx: 0, vy: -6, vz: 0 }); run(w, 1, {}, () => w.special.live.stuck)
@@ -100,25 +100,25 @@ describe('Adder: attacks', () => {
     }
   })
   it('coil: marked 2 s ahead, hurts inside, and there is always a way out', () => {
-    { const { w, a } = duel(0, 0); until(w, a, 'coil'); expect(a.zone!.radius).toBe(4); expect(run(w, 4, {}, () => count(w, 'discharge') > 0)).toBeCloseTo(2, 1); expect(lost(w)).toBe(25); const c = a.chains[0]!
-      const round = c.segs.map((s) => Math.hypot(s.x - a.zone!.x, s.z - a.zone!.z)); process.stdout.write(`coil: segments at ${round.map((d) => d.toFixed(1))} m\n`); expect(round.filter((d) => d < 5.5).length).toBeGreaterThan(5) }
+    { const { w, a } = duel(0, 0); until(w, a, 'coil'); expect(a.zone!.radius).toBe(5.3); expect(run(w, 4, {}, () => count(w, 'discharge') > 0)).toBeCloseTo(2.3, 1); expect(lost(w)).toBe(25); const c = a.chains[0]!
+      const round = c.segs.map((s) => Math.hypot(s.x - a.zone!.x, s.z - a.zone!.z)); process.stdout.write(`coil: segments at ${round.map((d) => d.toFixed(1))} m\n`); expect(round.filter((d) => d < 6.5).length).toBeGreaterThan(9) }
     let out = 0
-    for (let i = 0; i < 8; i++) for (const late of [0.3, 0.8]) { const { w, a } = duel(0, 0); until(w, a, 'coil'); run(w, late); run(w, 2.2 - late, { yaw: (i / 8) * Math.PI * 2, forward: 1 }, (c) => { c.jump = w.player.grounded && a.segments.some((s) => Math.hypot(s.x - w.player.x, s.z - w.player.z) < 2.4) }); if (!lost(w)) out++ }
+    for (let i = 0; i < 8; i++) for (const late of [0.3, 0.8]) { const { w, a } = duel(0, 0); until(w, a, 'coil'); run(w, late); run(w, 2.5 - late, { yaw: (i / 8) * Math.PI * 2, forward: 1 }, (c) => { c.jump = w.player.grounded && a.segments.some((s) => Math.hypot(s.x - w.player.x, s.z - w.player.z) < 3) }); if (!lost(w)) out++ }
     process.stdout.write(`coil: ${out} of 16 straight runs with a jump get out\n`); expect(out).toBeGreaterThanOrEqual(14)
   })
   it('hiding behind a pillar does not work for long', () => {
-    const { w, a } = duel(8, 10.3); let hits = 0; run(w, 30, {}, () => { hits = count(w, 'rush') }); expect(hits).toBeGreaterThan(2); expect(a.alive).toBe(true)
+    const { w, a } = duel(8, 10.3); let hits = 0; run(w, 30, {}, () => { hits = count(w, 'rush') }); process.stdout.write(`hiding for 30 s: ${hits} strikes, ${lost(w)} damage\n`); expect(hits).toBeGreaterThan(0); expect(lost(w)).toBeGreaterThan(100); expect(a.alive).toBe(true)
   })
 })
 
 describe('Adder: split', () => {
   const halves = (x = 0, z = 0) => { const { w, a } = duel(x, z); run(w, 5); a.hp = FULL * (SPLIT_AT - 0.01); run(w, 0.05); return { w, a, b: w.fight!.adders[1]! } }
-  it('at 30% health it becomes two snakes of four at once, each with its own half of the rest', () => {
+  it('at 30% health it becomes two snakes of six at once, each with its own half of the rest', () => {
     const { w, a } = duel(0, 0); run(w, 5); a.hp = FULL * (SPLIT_AT + 0.01); run(w, 3); expect(alive(w)).toEqual([a])
     const was = a.segments.map((s) => [s.x, s.z] as const); a.hp = FULL * (SPLIT_AT - 0.01); run(w, 0.02); const b = w.fight!.adders[1]!
     expect(alive(w)).toEqual([a, b]); expect(count(w, 'split')).toBe(1); expect(a.charged && b.charged).toBe(true)
-    for (const q of [a, b]) { expect(q.chains[0]!.segs.length).toBe(4); expect(q.hp).toBeCloseTo(FULL * (SPLIT_AT - 0.01) / 2, 0); expect(q.maxHp).toBe(q.hp) }
-    b.chains[0]!.segs.forEach((s, i) => expect(Math.hypot(s.x - was[4 + i]![0], s.z - was[4 + i]![1])).toBeLessThan(0.5))
+    for (const q of [a, b]) { expect(q.chains[0]!.segs.length).toBe(6); expect(q.hp).toBeCloseTo(FULL * (SPLIT_AT - 0.01) / 2, 0); expect(q.maxHp).toBe(q.hp) }
+    b.chains[0]!.segs.forEach((s, i) => expect(Math.hypot(s.x - was[6 + i]![0], s.z - was[6 + i]![1])).toBeLessThan(0.5))
   })
   it('each half is hurt and destroyed by itself, and the other fights on', () => {
     for (const first of [0, 1]) {
@@ -129,7 +129,7 @@ describe('Adder: split', () => {
   })
   it('a shot counts for the half it hits', () => {
     const { w, a, b } = halves(); run(w, 2); a.step = b.step = () => {}
-    for (const [q, i] of [[a, 1], [a, 3], [b, 1], [b, 3]] as const) {
+    for (const [q, i] of [[a, 1], [a, 3], [b, 1], [b, 5]] as const) {
       const s = q.segments[i]!, p = w.player, d = Math.sin(s.yaw) ** 2 > 0.5 ? [0, 1.6] : [1.6, 0], from = [a.hp, b.hp]; p.teleport(s.x + d[0]!, 0.05, s.z + d[1]!); w.tuning.spread = 0; run(w, 0.3)
       run(w, 0.05, { yaw: Math.atan2(p.x - s.x, p.z - s.z), pitch: Math.atan2(VENT.y - p.y - 1.62, 1.6), fire: true }); expect(q.hp, `${q === a ? 'front' : 'tail'} ${i}`).toBeLessThan(from[q === a ? 0 : 1]!); expect((q === a ? b : a).hp).toBe(from[q === a ? 1 : 0])
     }

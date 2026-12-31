@@ -5,23 +5,26 @@ import { GROUP, type Physics } from './physics'
 import { PLAYER, type Obstacle, type Player } from './player'
 import type { Rng } from './rng'
 
-/** A head and seven segments. Every second one carries a vent on top, its weak point, and a gun on each side. */
-export const SEGMENTS = 8, SPACING = 2
-export const SEG = { halfWidth: 0.7, height: 1.1, halfLength: 0.92 }
-export const VENT = { y: 1.3, radius: 0.36 }
+/** A head and eleven segments. Every second one carries a vent on top, its weak point, and a gun on each side. */
+export const SEGMENTS = 12, SPACING = 2.8, GUNS = SEGMENTS / 2
+/** Long and broad, but never higher: an ordinary jump at running speed has to clear it. */
+export const SEG = { halfWidth: 0.95, height: 1.15, halfLength: 1.28 }
+/** The head is a good deal bigger, and too high to jump over. */
+export const SKULL = { halfWidth: 1.15, height: 1.75, halfLength: 1.5 }
+export const VENT = { y: 1.4, radius: 0.44 }
 export const armed = (index: number): boolean => index % 2 === 1
-const SHAPE: Shape = { radius: 0.75, height: 1.6, headY: VENT.y, headRadius: VENT.radius, headForward: 0.001, halfWidth: SEG.halfWidth, halfLength: SEG.halfLength }
-const MUZZLE = { side: 0.95, up: 0.7 }
+const SHAPE: Shape = { radius: 1, height: 1.6, headY: VENT.y, headRadius: VENT.radius, headForward: 0.001, halfWidth: SEG.halfWidth, halfLength: SEG.halfLength }
+const MUZZLE = { side: 1.25, up: 0.75 }
 /** How far the head's middle stays from walls and pillars. */
-const MARGIN = 1.35
+const MARGIN = 1.7
 const TURN = 2.4, TURN_AIMING = 2.6
 /** The heading of a strike is fixed for this long before it starts. */
 export const LOCK = 0.3
 /** How far the head can turn away from its neck, so the body never folds back over itself. */
 const NECK = 1.55
 /** Half the width of a strike's lane, with the player's own size on top. */
-export const LANE = 0.9
-const BACK = 7, RISE = 1.4, SPLIT_TIME = 1.3, CURLED = 1, SETTLE = 0.45, PINCER_GAP = 0.7, PATIENCE = 1.5, HIDING = 1.5
+export const LANE = 1.2
+const BACK = 9.5, RISE = 1.6, DEEP = 2.8, SPLIT_TIME = 1.3, CURLED = 1, SETTLE = 0.45, PINCER_GAP = 0.7, PATIENCE = 1.5, HIDING = 1.5
 /** Below this share of its health it splits in two. */
 export const SPLIT_AT = 0.3
 type Attack = 'guns' | 'strike' | 'coil' | 'pincer'
@@ -83,14 +86,15 @@ export class Adder extends Machine {
     super(physics, rng, index, SHAPE)
     const box = new RAPIER.Cuboid(SEG.halfWidth, SEG.height / 2 - 0.05, SEG.halfLength)
     this.torso.setShape(box); this.torso.setTranslationWrtParent({ x: 0, y: SEG.height / 2 - SHAPE.height / 2, z: 0 })
-    const adder = this, shape = { height: SEG.height, radius: SEG.halfWidth, halfWidth: SEG.halfWidth, halfLength: SEG.halfLength }
+    const adder = this
     for (let i = 0; i < SEGMENTS; i++) {
+      const size = i ? SEG : SKULL, shape = { ...size, radius: size.halfWidth }
       // The machine's own body is the first segment with a vent; the others get one each
       let body = this.body
       if (i !== 1) {
         body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
         const part = (c: RAPIER.Collider, y: number, weak: boolean) => { c.setTranslationWrtParent({ x: 0, y: y - SHAPE.height / 2, z: 0 }); c.setEnabled(false); this.parts.push({ collider: c, weak }); this.owners.push(i) }
-        part(physics.addBox(body, SEG.halfWidth, SEG.height / 2 - 0.05, SEG.halfLength, GROUP.heavy), SEG.height / 2, false)
+        part(physics.addBox(body, size.halfWidth, size.height / 2 - 0.05, size.halfLength, GROUP.heavy), size.height / 2, false)
         if (armed(i)) part(physics.addBall(body, VENT.radius, 0, GROUP.heavy), VENT.y, true)
       }
       const seg: Segment = { index: i, body, shape, x: 0, y: -50, z: 0, yaw: 0, px: 0, py: -50, pz: 0, pyaw: 0,
@@ -134,7 +138,7 @@ export class Adder extends Machine {
     const half = ((SEGMENTS - 1) * SPACING) / 2, trail: number[] = []
     for (let d = -half - 1; d <= half; d += 0.25) trail.push(this.x + d, this.z, Math.PI / 2)
     this.chains = [this.chain(this.segments.slice(), trail)]
-    this.y = -2.2
+    this.y = -DEEP
     this.lay(); for (const s of this.segments) { s.px = s.x; s.py = s.y; s.pz = s.z; s.pyaw = s.yaw; this.settleBody(s, true) }
     this.px = this.x; this.py = this.y; this.pz = this.z
   }
@@ -145,7 +149,7 @@ export class Adder extends Machine {
     const { t, player: p, events } = ctx, at = this.fooled ? ctx.ghost : p
     this.tickTimers(dt)
     for (const s of this.segments) { s.px = s.x; s.py = s.y; s.pz = s.z; s.pyaw = s.yaw }
-    if (this.rising > 0) { this.rising = Math.max(0, this.rising - dt); this.y = -2.2 * (this.rising / RISE) ** 2; this.lay(); return }
+    if (this.rising > 0) { this.rising = Math.max(0, this.rising - dt); this.y = -DEEP * (this.rising / RISE) ** 2; this.lay(); return }
     if (this.splitting > 0) { this.splitting -= dt; this.lay(); return }
     if (this.shouldThink(ctx.tick)) this.blind = this.chains.some((c) => this.sees(c.segs[0]!, p)) ? 0 : this.blind + 10 / 120
 
@@ -184,7 +188,7 @@ export class Adder extends Machine {
       c.shots = 0; this.enter(c, 'guns'); events.push('spin', this.x, 1, this.z)
     } else if (next === 'coil') {
       const c = this.chains[0]!, h = c.segs[0]!
-      if (Math.hypot(h.x - this.centre.x, h.z - this.centre.z) > 13) return
+      if (Math.hypot(h.x - this.centre.x, h.z - this.centre.z) > 15) return
       // Round the way it is already heading
       c.side = Math.sin(h.yaw - Math.atan2(h.x - this.centre.x, h.z - this.centre.z)) >= 0 ? 1 : -1
       this.mark(this.centre.x, 0, this.centre.z, t.coilRadius); this.enter(c, 'coil'); events.push('coil', this.centre.x, 0.5, this.centre.z, 0, 0, 0, t.coilTime / this.tempo)
@@ -221,7 +225,7 @@ export class Adder extends Machine {
   private neck(c: Chain): number { return Math.atan2(c.segs[0]!.x - c.segs[1]!.x, c.segs[0]!.z - c.segs[1]!.z) }
   private inReach(c: Chain, at: Aim, t: Tuning): boolean {
     const h = c.segs[0]!, d = this.dist(c, at), to = Math.atan2(at.x - h.x, at.z - h.z)
-    return d > 3 && d < t.strikeRange && Math.abs(wrap(to - this.neck(c))) < NECK - 0.1 && Math.abs(wrap(to - h.yaw)) < 1.3
+    return d > 4 && d < t.strikeRange && Math.abs(wrap(to - this.neck(c))) < NECK - 0.1 && Math.abs(wrap(to - h.yaw)) < 1.3
   }
   /** Where a coil around the player fits between walls and pillars; false when they would stand outside or near the edge. */
   private place(at: Aim, radius: number): boolean {
@@ -240,8 +244,8 @@ export class Adder extends Machine {
     switch (c.state) {
       case 'crawl': {
         // Circles you at a distance; comes straight for you when it cannot see you
-        const lunging = this.rest <= 0.5 && dist > 6 && this.coming(this.turnNo) !== 'guns'
-        const want = this.blind > 0.3 || dist > 13 || lunging ? toPlayer : toPlayer + c.side * (dist < 8 ? 1.9 : 1.2)
+        const lunging = this.rest <= 0.5 && dist > 7 && this.coming(this.turnNo) !== 'guns'
+        const want = this.blind > 0.3 || dist > 14 || lunging ? toPlayer : toPlayer + c.side * (dist < 9 ? 1.9 : 1.2)
         const slow = this.slowFor > 0 ? this.slowTo : 1
         this.steer(c, this.roomy(h, this.clear(h, want + Math.sin(this.time * 2.6 + h.index) * 0.35, c)), TURN * dt)
         const { x, z } = h, step = t.adderSpeed * slow * dt
@@ -252,7 +256,7 @@ export class Adder extends Machine {
         break
       }
       case 'guns': {
-        const guns = c.segs.filter((s) => armed(s.index)).reverse(), all = Math.round((t.adderShots * guns.length) / 4), length = (t.adderBurst * guns.length) / 4
+        const guns = c.segs.filter((s) => armed(s.index)).reverse(), all = Math.round((t.adderShots * guns.length) / GUNS), length = (t.adderBurst * guns.length) / GUNS
         while (c.shots < all && c.time >= t.adderGunWindup + (c.shots / all) * length) this.shoot(guns[Math.floor((c.shots++ / all) * guns.length)]!, ctx, at)
         if (c.time >= t.adderGunWindup + length) this.enter(c, 'crawl')
         break
@@ -326,14 +330,14 @@ export class Adder extends Machine {
   }
   /** The heading closest to the wished one with room ahead. */
   private clear(h: Segment, want: number, c: Chain): number {
-    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3]) if (this.free(h, want + off * c.side, 5) >= 4.9) return want + off * c.side
+    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3]) if (this.free(h, want + off * c.side, 6) >= 5.9) return want + off * c.side
     return Math.atan2(-h.x, -h.z)
   }
   /** How far the head can go in a direction before a wall or pillar. */
   private free(h: Segment, yaw: number, most: number): number {
     const s = Math.sin(yaw), c = Math.cos(yaw)
     let d = most + MARGIN
-    for (const o of [0, -0.8, 0.8]) d = Math.min(d, this.physics.wallDistance(h.x + c * o, 0.6, h.z - s * o, s, 0, c, d))
+    for (const o of [0, -1.05, 1.05]) d = Math.min(d, this.physics.wallDistance(h.x + c * o, 0.6, h.z - s * o, s, 0, c, d))
     return Math.max(0, Math.min(most, d - MARGIN))
   }
 
@@ -351,7 +355,7 @@ export class Adder extends Machine {
     for (let i = 1; i <= many; i++) trail.push(lx + ((x - lx) / d) * STEP * i, lz + ((z - lz) / d) * STEP * i, h.yaw)
     h.x = x; h.z = z
     this.stride += step
-    const most = ((c.segs.length + 1) * SPACING / STEP + 8) * 3
+    const most = Math.ceil(((c.segs.length + 1) * SPACING) / STEP + 8) * 3
     if (trail.length > most * 2) trail.splice(0, trail.length - most)
   }
 
@@ -403,7 +407,7 @@ export class Adder extends Machine {
   /** The striking head hits once and knocks you aside, never along the lane. */
   private bite(c: Chain, ctx: FightContext): void {
     const { player: p, t } = ctx, h = c.segs[0]!, s = Math.sin(h.yaw), k = Math.cos(h.yaw), dx = p.x - h.x, dz = p.z - h.z, side = dx * k - dz * s, along = dx * s + dz * k
-    if (c.hit || p.y > 1.3 || Math.abs(side) > LANE + PLAYER.radius - 0.1 || along > 1.5 || along < -1) return
+    if (c.hit || p.y > 1.3 || Math.abs(side) > LANE + PLAYER.radius - 0.1 || along > 2 || along < -1.5) return
     c.hit = true
     // Rolled right through it
     if (p.moves.safe) return
