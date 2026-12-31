@@ -65,7 +65,7 @@ export class SwordView {
       h.blade.visible = i === 0 || w.two; h.trail.visible = false
       if (!h.blade.visible) return
       if (cutting || w.lands > 0 || follow) this.pose(goal, cut, u, m, w.lands > 0 && !cutting && w.two ? 0.3 : 0)
-      else { const side = ready ? -m * (w.two ? 0.35 : 1) : m; goal.p.set(side * 0.27, -0.24, -0.45); goal.q.setFromEuler(new THREE.Euler(0.55, side * -0.2, (ready && w.two ? m * 0.6 : side * -0.3))) }
+      else { const side = ready ? -m * (w.two ? 0.35 : 1) : m; goal.p.set(side * 0.27, -0.2, -0.47); goal.q.setFromEuler(new THREE.Euler(0.55, side * -0.2, (ready && w.two ? m * 0.6 : side * -0.3))) }
       const k = cutting ? 1 : 1 - Math.exp(-(w.lands > 0 ? 4 / Math.max(0.03, w.full - strike) : 16) * dt)
       h.at.p.lerp(goal.p, k); h.at.q.slerp(goal.q, k)
       h.blade.position.copy(h.at.p); h.blade.quaternion.copy(h.at.q)

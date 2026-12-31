@@ -137,6 +137,15 @@ describe('hands', () => {
     expect(grips.hands.left.at.x).toBeCloseTo(-grips.hands.right.at.x, 2)
   })
 
+  it('swords are held the right way round: the thumb is next to the guard, not the pommel', () => {
+    const { view, grips, take, go } = setUp('reaver'), { swords } = view as unknown as { swords: { blade(i: number): THREE.Object3D } }
+    take({ tossed: false, sword: { out: true, two: true, lands: 0, full: 0.3, since: 9, dashing: false } }); go(1)
+    ;(['right', 'left'] as const).forEach((side, i) => {
+      const { turn } = grips.hands[side] as unknown as { turn: THREE.Quaternion }, thumb = new THREE.Vector3(0, 1, 0).applyQuaternion(turn)
+      expect(thumb.dot(new THREE.Vector3(0, 0, -1).applyQuaternion(swords.blade(i).quaternion))).toBeGreaterThan(0.7)
+    })
+  })
+
   it('an empty left hand is never in view: with one sword, or with the hammer', () => {
     const blow = { out: true, lands: 0, full: 0.3, since: 9 }
     for (const [kit, held] of [['reaver', { tossed: false, sword: { ...blow, two: false, dashing: false } }], ['tinker', { tossed: false, tank: { fuel: 1, frost: false }, hammer: blow }]] as [KitId, LeftHand][]) {
