@@ -20,7 +20,7 @@ export class Hud {
   private readonly specialBox = $('special'); private readonly specialFill = this.specialBox.querySelector('b')!; private special = -1; private releasable = false
   private readonly altBox = $('alt'); private readonly altFill = this.altBox.querySelector('b')!; private alt = -1; private altShown: string | null = null
   private readonly el = { kills: $('kills'), accuracy: $('accuracy'), weak: $('weak'), rounds: $('rounds'), mag: $('magsize'), ammo: $('ammo') }
-  private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), room: $('room'), wave: $('wave'), fade: $('fade'), deadTitle: $('dead-title'), left: $('left'), dead: $('dead'), deadText: $('dead-text'), goOn: $('go-on') }
+  private readonly box = { hud: $('hud'), health: $('health'), hp: $('hp'), bar: $('hpbar'), vignette: $('vignette'), banner: $('banner'), room: $('room'), wave: $('wave'), fade: $('fade'), deadTitle: $('dead-title'), left: $('left'), dead: $('dead'), deadText: $('dead-text'), deadStats: $('dead-stats'), deadBuild: $('dead-build'), goOn: $('go-on') }
   private readonly scopeBox = $('scope'); private readonly chargeBar = this.scopeBox.querySelector('div')!; private scope = 0; private charge = -1
   private readonly bossBox = $('boss'); private readonly bossName = this.bossBox.querySelector('span')!; private readonly bossFills = [...this.bossBox.querySelectorAll('b')]; private boss = -2; private boss2 = -2
   private readonly arrows = Array.from({ length: 10 }, () => ({ el: $('threats').appendChild(document.createElement('i')), x: 0, z: 0, life: 0 }))
@@ -90,7 +90,17 @@ export class Hud {
       b.dead.hidden = !over
       b.goOn.hidden = !world.canGoOn
       b.deadTitle.textContent = won ? 'Run complete' : 'Destroyed'
-      if (over && f) b.deadText.textContent = `${won ? `Cycle ${cycleOf(f.wave) + 1} complete: all 3 rooms cleared and the ${ROOMS[world.room]!.name} destroyed` : world.room >= BOSS_ROOM ? `Beaten by the ${ROOMS[world.room]!.name}` : `Room ${world.room + 1}, wave ${waveNumber(f.wave)}`}. ${world.stats.kills} destroyed, ${world.stats.melee} by hand, in ${Math.floor(f.seconds / 60)}:${String(Math.floor(f.seconds % 60)).padStart(2, '0')}.${world.build.picks ? ` Your build: ${world.build.summary().join(', ')}.` : ''}`
+      if (over && f) {
+        const { stats: n, build } = world, boss = ROOMS[world.room]!.name
+        b.deadText.textContent = won ? `Cycle ${cycleOf(f.wave) + 1} complete, ${boss} destroyed` : boss ? `Beaten by the ${boss}` : `Room ${world.room + 1}, wave ${waveNumber(f.wave)}`
+        const stats: [string, string][] = [['Time', `${Math.floor(f.seconds / 60)}:${String(Math.floor(f.seconds % 60)).padStart(2, '0')}`], ['Destroyed', String(n.kills)], ['By hand', String(n.melee)], ['Accuracy', n.shots ? `${Math.round((100 * n.hits) / n.shots)}%` : '–']]
+        b.deadStats.replaceChildren(...stats.map(([k, v]) => {
+          const box = document.createElement('div'); box.append(document.createElement('dt'), document.createElement('dd'))
+          box.firstElementChild!.textContent = k; box.lastElementChild!.textContent = v
+          return box
+        }))
+        b.deadBuild.textContent = build.picks ? `Your build: ${build.summary().join(', ')}` : ''
+      }
     }
     if (!f) return
     this.updatePerks(world)
@@ -107,7 +117,7 @@ export class Hud {
     const hp = Math.ceil(p.hp)
     if (hp !== this.hp) {
       this.hp = hp
-      this.text(b.hp, String(hp)); b.bar.style.transform = `scaleX(${Math.min(1, p.hp / t.health)})`
+      this.text(b.hp, String(hp)); b.bar.style.setProperty('--full', String(Math.min(1, p.hp / t.health)))
       b.health.classList.toggle('low', p.hp <= t.health * 0.3)
     }
     this.healTime -= dt; b.health.classList.toggle('up', this.healTime > 0)
@@ -171,7 +181,7 @@ export class Hud {
     const dash = Math.round(left * 60) / 60
     if (dash !== this.dash) { this.dash = dash; this.dashFill.style.transform = `scaleX(${dash})` }
     const slot = world.dual ?? world.reap ?? world.special
-    this.text(this.specialName, r?.fansOnQ ? 'Q: Fanning' : slot.label)
+    this.text(this.specialName, r?.fansOnQ ? 'Fanning' : slot.label)
     const special = Math.round(slot.ready(t) * 60) / 60
     const releasable = !!world.reap?.releasable
     if (special !== this.special || releasable !== this.releasable) { this.releasable = releasable; this.special = special; this.specialFill.style.transform = `scaleX(${special})`; this.specialBox.classList.toggle('waiting', special < 1 && !world.dual?.active && !world.reap?.active && !releasable) }

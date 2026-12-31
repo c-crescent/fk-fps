@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2 (in progress)
+- **Dark by default.** The rooms, menus and in-game display are dark; Settings > Look switches between Dark and Light, and the browser remembers it. Machines get a soft outline in the dark so that their limbs stay visible.
+- Three dark styles to choose from while the style is being decided: Graphite, Night yard and Wireframe.
+- The menu's right side has two tabs, Controls and Settings, so neither runs off a small screen.
+- Skills show the key they are on. Kills and accuracy moved from the fight to the end screen, which now lists time, kills, melee kills and accuracy.
+
 ## 0.1 (31 December 2026)
 The first release: a full run from the first wave to a boss, and a second cycle after it. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
 

@@ -7,6 +7,7 @@ import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
 import { load, loadKestrels, PRESETS, save, saveKestrels } from './platform/settings'
 import { isUnlocked, KITS, nextUnlock, UNLOCK_AT, type KitId } from './content/kits'
+import { STYLES, type StyleId } from './content/looks'
 import { View } from './render/view'
 import { autopilot } from './sim/autopilot'
 import { newCommand } from './sim/command'
@@ -27,6 +28,8 @@ async function start(): Promise<void> {
   const { settings, tuning } = load()
   const persist = () => save({ settings, tuning })
 
+  const showTheme = () => { Object.assign(document.documentElement.dataset, { theme: settings.theme, style: settings.style }) }
+  showTheme()
   const hz = await detectRefresh()
   await Promise.all([initPhysics(), document.fonts.load('700 200px "Saira Condensed"').catch(() => {})])
 
@@ -212,6 +215,22 @@ async function start(): Promise<void> {
     bindRange('s-vol', 'o-vol', 'volume', pct, () => sound.setVolume(settings.volume)),
     bindRange('s-res', 'o-res', 'resolution', pct, applyView),
   ]
+  const themeButtons = [...$('themes').querySelectorAll('button')], style = $<HTMLSelectElement>('s-style')
+  for (const id in STYLES) style.add(new Option(STYLES[id as StyleId], id))
+  const showThemes = () => {
+    for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.theme === settings.theme))
+    style.value = settings.style; $('style-row').hidden = settings.theme === 'light'
+    showTheme(); applyView()
+  }
+  for (const b of themeButtons) b.addEventListener('click', () => { settings.theme = b.dataset.theme as 'dark' | 'light'; showThemes(); persist() })
+  style.addEventListener('change', () => { settings.style = style.value as StyleId; showThemes(); persist() })
+  showThemes()
+  const tabs = [...$('tabs').querySelectorAll('button')]
+  const showTab = (name: string) => {
+    for (const t of tabs) { const on = t.getAttribute('aria-controls') === name; t.setAttribute('aria-selected', String(on)); $(t.getAttribute('aria-controls')!).hidden = !on }
+  }
+  for (const t of tabs) t.addEventListener('click', () => showTab(t.getAttribute('aria-controls')!))
+  showTab('controls')
   const shadow = $<HTMLInputElement>('s-shadow'), fx = $<HTMLInputElement>('s-fx')
   const hold = $<HTMLInputElement>('s-hold')
   hold.checked = settings.holdAim
@@ -236,6 +255,7 @@ async function start(): Promise<void> {
   showSettings()
 
   const integrated = /Intel|UHD|Iris|Radeon\(TM\) (Graphics|\d+M)|SwiftShader|Basic Render/i.test(view.gpu) && !/Arc|RTX|GTX/i.test(view.gpu)
+  if (integrated) $<HTMLDetailsElement>('system-box').open = true
   $('i-hz').textContent = `${hz} Hz`
   $('i-gpu').textContent = view.gpu + (integrated ? '. This looks like the slower built-in graphics: set your browser to High performance in Windows graphics settings.' : '')
   canvas.addEventListener('webglcontextlost', (e) => {
