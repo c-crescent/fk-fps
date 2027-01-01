@@ -3,9 +3,9 @@
 A roguelike first-person shooter in the browser. You fight through rooms of machines by reading their attacks and answering with movement. Every kill heals you, and after every wave you choose an upgrade.
 
 **[Play it here](https://c-crescent.github.io/fk-fps/)** on a desktop computer with a mouse and keyboard. There is nothing to install.
-For offline play, download `fk-fps-0.2.html` from the [0.2 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.2.0) and open it in your browser.
+For offline play, download `fk-fps-0.3.html` from the [0.3 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.3.0) and open it in your browser.
 
-This is version 0.2. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
+This is version 0.3. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
 
 ![Machines closing in, in room 1](docs/fight.png)
 
@@ -106,4 +106,4 @@ To make tuned values permanent, use **Copy values** in the tuning panel and upda
 | [HANDOFF.md](HANDOFF.md) | For developers: current state, decisions, and how to add to and release the game |
 
 ## Credits
-Models, the music and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The weak-point hit sound was supplied by the owner and its license is not confirmed, see [SOURCES.md](src/assets/SOURCES.md). The reload sounds are cut from Pixabay recordings, see [SOURCES.md](src/assets/reloads/SOURCES.md). The Big Shoulders font is under the SIL Open Font License.
+Models, the music and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The normal hit sound is CC0 too, and the weak-point hit sound was supplied by the owner, who cleared it for release; see [SOURCES.md](src/assets/SOURCES.md). The reload sounds are cut from Pixabay recordings, see [SOURCES.md](src/assets/reloads/SOURCES.md). The Big Shoulders font is under the SIL Open Font License.

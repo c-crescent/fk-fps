@@ -1,6 +1,7 @@
 # Changelog
 
-## 0.3 (not released yet)
+## 0.3 (1 January 2027)
+Music, hands you can see, saved runs, pictures on every upgrade card, and keys you can change. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
 
 ### What is new
 - **Music.** An industrial track that is calm while you pick a card, builds up as a wave's machines fall, and has its own part for bosses, which grows when the Kestrel supercharges or the Adder splits. Settings > Music sets its volume.
@@ -18,6 +19,17 @@
 - **Fanning has random recoil instead of a cone:** the bullets leave in a quick burst, each exactly where the crosshair is, and each kicks your aim in a random direction. Tight Cone makes the kicks much smaller.
 - **The Railgun's shot gets wider the more charge it has:** at full charge it also hits machines up to half a metre beside the crosshair's line. Streaks around the beam show how wide it hits.
 - **A bigger cylinder no longer delays the Golden Bullet:** it is always one of the first 6 shots, or the first 5 with Silver Bullet.
+
+### Known limits
+- Many numbers are first guesses, and full runs have not been balanced by playing yet. The newest are the Railgun's width and the size of Fanning's kicks.
+- In simulated fights, Reaver's Double is by far its strongest shotgun upgrade against the Kestrel, and Deadeye's Free Reload clears waves about 20% faster than the other roll upgrades.
+- Reaver's sword cannot reach the Kestrel, so that fight is mostly for the shotgun.
+- The frame rate goals, 144 fps on an RTX 4070 laptop and 60 fps on an M2 MacBook Air, have not been confirmed for this version.
+- The run ends after the Adder. There is no cycle 3 yet.
+- Only classes unlock; every upgrade is available from the start.
+- There is one saved run, kept in your browser.
+- The page is about 10 MB, twice the size of 0.2, mostly because of the music.
+- Desktop only, with mouse and keyboard. There is no desktop app yet.
 
 ## 0.2 (31 December 2026)
 A new look, a fourth class, and a clearer view of your skills and shields in a fight. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.

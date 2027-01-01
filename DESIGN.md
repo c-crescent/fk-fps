@@ -1,6 +1,6 @@
 # Design
 
-This describes the game as of version 0.2, and where it goes next. Rules are settled; numbers are not, and will keep changing with play. The current ones are always in `src/content`.
+This describes the game as of version 0.3, and where it goes next. Rules are settled; numbers are not, and will keep changing with play. The current ones are always in `src/content`.
 
 **You fight through rooms of machines by reading their attacks and answering with movement.**
 The feeling to aim for is flow. The part that must be excellent is the enemies.
@@ -133,6 +133,6 @@ Picking a card after waves 3 and 6 takes you to the next room. Build, health and
 | 4. Content | All 3 rooms finished, all kits, more upgrades, boss | A full run works start to finish |
 | 5. Polish and ship | Art, sound, music, menus, saves, desktop package | Stable on Windows, Mac and Linux |
 
-Version 0.2 (31 December 2026) has everything in stages 1 to 4, and cycle 2, a fourth kit and the Night yard look on top. Whether each stage's "move on when" holds is for playing to tell: full runs with every class and the frame rate on both target computers are not confirmed yet. Stage 5 is still open, apart from the look, the menu and saved unlocks.
+Version 0.3 (1 January 2027) has everything in stages 1 to 4, and cycle 2, a fourth kit and the Night yard look on top. Whether each stage's "move on when" holds is for playing to tell: full runs with every class and the frame rate on both target computers are not confirmed yet. Of stage 5, the look, the menu, music, saved runs and saved unlocks are built; the desktop package is not.
 
 Frame rate targets: 144 fps on a laptop RTX 4070-class GPU, 60 fps on an M2 MacBook Air.
