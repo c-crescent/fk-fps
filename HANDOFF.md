@@ -24,7 +24,7 @@ Version 0.3 passes all 676 tests and the five browser checks.
 **Not yet confirmed by a person:** whether full runs with each class are fair and make you want another, how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-Changes from the owner's playtests of 0.3. Balance is on hold until the owner brings it up. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (the desktop package; saved runs and music are built).
+Changes from the owner's playtests of 0.3. Balance is on hold until the owner brings it up. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (saved runs, music and the Windows app are built).
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
@@ -82,7 +82,17 @@ A class's own numbers replace Vector's in `kitNumbers` (`src/content/kits.ts`), 
 ## How to release a version
 1. Add the version to the top of `CHANGELOG.md`, set it in `package.json` (`npm version --no-git-tag-version`), and update the download link in `README.md`.
 2. Run both test suites, push to `main`, and wait for the deployment.
-3. Make a GitHub release with a tag such as `v0.3.0` on that commit, with the changelog entry as its notes and `dist/index.html` attached as `fk-fps-0.3.html`. The page works offline.
+3. Nothing else: do not make the release by hand. `.github/workflows/desktop.yml` sees a version in `package.json` that has no release, builds and checks everything, and publishes it with the changelog entry as its notes. It attaches the offline page, the Windows installer and `update.json`. If a release with that tag already exists, it does nothing, and installed apps do not get that version.
+
+## The Windows app
+`desktop` is a small Electron app that plays the same single HTML file. The owner wants it for Windows only; on a Mac the game stays in the browser.
+- **Updates.** At the start and every hour it reads `update.json` from the latest release, fetches that version's HTML file (about 10 MB), checks it against the SHA-256 in there, and offers "Restart to play" in the menu. Otherwise the new version plays from the next start. Only releases reach the app, not every push to `main`.
+- **A bad version.** If a fetched game starts twice without reaching its menu, the app goes back to the game it was installed with and waits for a newer one.
+- **The app itself** (Electron, `main.cjs`, `preload.cjs`) does not update. When a game needs something new from it, raise `SHELL` in `updates.cjs`: older apps then show "Download the new app" instead of fetching that game. Do the same to hand out an Electron security update.
+- **Saves** live under the address `game://fk-fps/`, which must never change. They are apart from the browser's.
+- **No certificate,** so Windows SmartScreen may warn about the installer. The updates do not trigger that.
+- **Trying it:** `npm run build`, then in `desktop`: `npm ci`, `npm run pack`, `npm run check`. The check runs the packaged app through a whole set of updates. In a container: `npm run pack -- --linux` and `xvfb-run npm run check`.
+- The game's side is `src/ui/desktop.ts`; in a browser it does nothing.
 
 ## Working on it
 - `npm test`, then `npm run build` and `npm run test:browser`. The browser check tests the built page, so build first. Run the two suites one after the other: together they overload a 4-core machine and time out.

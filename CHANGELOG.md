@@ -1,5 +1,9 @@
 # Changelog
 
+## Next version
+### What is new
+- **A Windows app.** It gets new versions by itself and keeps your progress. Runs and unlocks from the browser do not carry over.
+
 ## 0.3 (1 January 2027)
 Music, hands you can see, saved runs, pictures on every upgrade card, and keys you can change. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
 

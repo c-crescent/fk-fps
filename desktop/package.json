@@ -1,0 +1,17 @@
+{
+  "name": "fk-fps-desktop",
+  "private": true,
+  "version": "0.0.0",
+  "description": "fk-fps as a desktop app",
+  "author": "c-crescent",
+  "homepage": "https://github.com/c-crescent/fk-fps",
+  "main": "main.cjs",
+  "scripts": {
+    "pack": "node prepare.mjs && electron-builder --config builder.config.cjs --publish never",
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  }
+}

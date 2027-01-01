@@ -19,6 +19,7 @@ import { Flamethrower } from './sim/flamethrower'
 import type { RunState } from './sim/run'
 import { World } from './sim/world'
 import { Cards } from './ui/cards'
+import { showDesktop } from './ui/desktop'
 import { $ } from './ui/dom'
 import { Hud } from './ui/hud'
 import { buildKeySettings } from './ui/key-settings'
@@ -556,6 +557,7 @@ async function start(): Promise<void> {
   status.textContent = 'Ready'
   for (const b of document.querySelectorAll('button:disabled')) (b as HTMLButtonElement).disabled = false
   showDebug()
+  showDesktop()
   requestAnimationFrame(frame)
 }
 const IDLE = newCommand()
