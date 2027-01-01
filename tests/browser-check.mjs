@@ -24,6 +24,8 @@ await page.addInitScript(() => { window.__test = true })
 const shot = (n) => page.screenshot({ path: `test-output/${part}-${n}.png` })
 const get = (f) => page.evaluate(f)
 const step = async (name, fn) => { await fn(); console.log(`ok  ${part}: ${name}`) }
+/** The music has reached this moment of its song. */
+const heard = (moment) => wait((m) => __game.sound.song?.moment === m, moment)
 const wait = (f, arg = null) => page.waitForFunction(f, arg, { timeout: 20000 })
 try {
   // Opened straight from disk: proves it works offline with no server
@@ -190,6 +192,12 @@ try {
     await page.click('#play'); await wait(() => __game.mode === 'play' && !!__game.world.fight)
     await wait(() => __game.world.fight.wave === 1 && __game.world.fight.aliveCount >= 3); await shot('2-wave')
   })
+  await step('the music plays, and is quieter while paused', async () => {
+    const level = () => get(() => __game.sound.song.room.gain.value)
+    await heard('wave'); await wait(() => { const s = __game.sound.song; window.__tap ??= (() => { const a = s.ctx.createAnalyser(); s.volume.connect(a); return a })(); const d = new Float32Array(2048); __tap.getFloatTimeDomainData(d); return d.some((x) => Math.abs(x) > 0.02) })
+    assert.ok(await level() > 0.9); await get(() => document.exitPointerLock()); await wait(() => __game.mode === 'menu' && __game.sound.song.room.gain.value < 0.45); await heard('wave')
+    await page.click('#play'); await wait(() => __game.mode === 'play' && __game.sound.song.room.gain.value > 0.9)
+  })
   await step('scrappers arrive, wind up and hurt', async () => {
     await wait(() => __game.world.fight.scrappers.some((s) => s.state === 'windup'))
     await get(() => { const { world: w, input } = __game, s = w.fight.scrappers.find((x) => x.attacking) ?? w.fight.scrappers[0]; input.yaw = Math.atan2(w.player.x - s.x, w.player.z - s.z); input.pitch = -0.25 })
@@ -246,7 +254,7 @@ try {
     })
     const wave = await get(() => __game.world.fight.wave); await wait(() => __game.world.fight.aliveCount > 0); assert.equal(await get(() => __game.world.fight.wave), wave + 1)
     await picked(async () => {
-      const yaw = await get(() => __game.input.yaw); await page.mouse.move(300, 300); await page.mouse.move(700, 300); await page.waitForSelector('.card.on'); await shot('10-card-chosen')
+      const yaw = await get(() => __game.input.yaw); await page.mouse.move(300, 300); await page.mouse.move(700, 300); await page.waitForSelector('.card.on'); await heard('pick'); await shot('10-card-chosen')
       assert.equal(await get(() => __game.input.yaw), yaw); await page.mouse.down(); await page.mouse.up()
     })
   })
@@ -294,13 +302,13 @@ try {
     await jump(3); await wait(() => !!__game.world.offer && __game.world.fight.wave === 3); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
     await wait(() => __game.world.room === 1 && !__game.world.offer); await page.waitForTimeout(700); await shot('11-room-2'); assert.equal(await page.innerText('#room'), '2'); assert.equal(await page.innerText('#wave'), '4')
     await get(() => __game.world.enter(2)); await jump(9); await wait(() => !!__game.world.offer && __game.world.fight.wave === 9); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
-    await wait(() => __game.world.room === 3); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.state === 'guns'); await shot('11-boss'); assert.equal(await page.isVisible('#boss'), true); assert.equal(await page.isVisible('#wavebox'), false)
-    await get(() => { const k = __game.world.fight.boss; k.hp = k.maxHp * 0.25 }); await wait(() => __game.world.fight.boss.state === 'beam'); assert.equal(await get(() => document.querySelector('#boss').className), 'charged')
-    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); assert.equal(await page.isVisible('#boss'), false); await get(() => { __game.tuning.health = 100 }); await shot('12-won'); assert.equal(await page.innerText('#dead-title'), 'Run complete'); assert.match(await page.innerText('#unlocked'), /^(Deadeye|Reaver|Tinker) unlocked! Pick it in the menu\.$/)
+    await wait(() => __game.world.room === 3); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.state === 'guns'); await shot('11-boss'); await heard('boss'); assert.equal(await page.isVisible('#boss'), true); assert.equal(await page.isVisible('#wavebox'), false)
+    await get(() => { const k = __game.world.fight.boss; k.hp = k.maxHp * 0.25 }); await wait(() => __game.world.fight.boss.state === 'beam'); assert.equal(await get(() => document.querySelector('#boss').className), 'charged'); await heard('last')
+    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); assert.equal(await page.isVisible('#boss'), false); await get(() => { __game.tuning.health = 100 }); await shot('12-won'); await heard('pick'); assert.equal(await page.innerText('#dead-title'), 'Run complete'); assert.match(await page.innerText('#unlocked'), /^(Deadeye|Reaver|Tinker) unlocked! Pick it in the menu\.$/)
     const picks = await get(() => __game.world.build.picks); await page.keyboard.press('KeyE'); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.fight.wave === 11 && __game.world.fight.aliveCount > 0); assert.equal(await get(() => __game.world.build.picks), picks); assert.equal(await page.innerText('#wave'), '10'); await shot('13-cycle-2')
     await get(() => __game.world.enter(2)); await jump(19); await wait(() => !!__game.world.offer && __game.world.fight.wave === 19); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
-    await wait(() => __game.world.room === 4); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.kind === 'adder' && __game.world.fight.boss.attacking); await shot('14-adder'); assert.equal(await page.innerText('#boss span'), 'Adder')
-    await get(() => { const a = __game.world.fight.boss; a.hp = a.maxHp * 0.25 }); await wait(() => __game.world.fight.bosses.length === 2); await page.waitForTimeout(300); await shot('15-split'); assert.equal(await page.locator('#boss .bars > div:visible').count(), 2)
+    await wait(() => __game.world.room === 4); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.kind === 'adder' && __game.world.fight.boss.attacking); await shot('14-adder'); await heard('boss'); assert.equal(await page.innerText('#boss span'), 'Adder')
+    await get(() => { const a = __game.world.fight.boss; a.hp = a.maxHp * 0.25 }); await wait(() => __game.world.fight.bosses.length === 2); await page.waitForTimeout(300); await shot('15-split'); await heard('last'); assert.equal(await page.locator('#boss .bars > div:visible').count(), 2)
     await get(() => { const w = __game.world, p = w.player; w.fight.traps.plant(p.x, p.z, w.tuning, w.events) }); await wait(() => __game.world.player.stunFor > 0); await shot('16-stunned')
     await get(() => { __game.world.fight.bosses[0].damage(1e9) }); await page.waitForTimeout(400); await shot('17-half'); assert.equal(await get(() => __game.world.wonFor), -1); assert.match(await get(() => document.querySelectorAll('#boss b')[0].style.transform), /scaleX\(0\)/)
     await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); await get(() => { __game.tuning.health = 100 }); assert.equal(await page.innerText('#dead-title'), 'Run complete')
@@ -345,6 +353,10 @@ try {
     await page.reload(); await ready(); assert.equal(await page.inputValue('#s-fov'), '120')
     await get(() => { const s = JSON.parse(localStorage.getItem('gray-room:v1')); delete s.settings.fov; delete s.settings.keys; s.tuning.fov = 85; localStorage.setItem('gray-room:v1', JSON.stringify(s)) })
     await page.reload(); await ready(); assert.equal(await page.inputValue('#s-fov'), '85')
+  })
+  await step('the music has its own volume, and it is kept', async () => {
+    await page.click('#tab-settings'); await page.locator('#s-music').fill('0.2'); assert.equal(await page.innerText('#o-music'), '20%'); await page.reload(); await ready()
+    assert.equal(await page.inputValue('#s-music'), '0.2'); await page.click('#tab-settings'); await shot('30-music'); await page.locator('#s-music').fill('0'); assert.equal(await page.innerText('#o-music'), 'Off'); await page.click('#tab-controls')
   })
   await step('keys change, swap, cancel and are kept', async () => {
     await page.click('#change-keys'); await page.waitForTimeout(200); await shot('2-keys')

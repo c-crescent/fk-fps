@@ -3,6 +3,7 @@
 ## 0.3 (not released yet)
 
 ### What is new
+- **Music.** An industrial track that is calm while you pick a card, builds up as a wave's machines fall, and has its own part for bosses, which grows when the Kestrel supercharges or the Adder splits. Settings > Music sets its volume.
 - **You can see your hands.** Two gloved hands and forearms hold your weapons (one is enough for the revolver), with gloves in each class's own colours. The rifle throws its empty magazine out sideways and gets a new one slammed in, the revolver twirls around the finger, drops its cases and shuts on the way back down, and the shotgun takes one shell for each round that is missing and a pump. With a shield, you drop the empty shotgun and pull up a new one. A hand with nothing to hold stays out of view. The hands throw the grenade, the turret, the shield and an empty shotgun, and point the drone at its target. Grenades and turrets now visibly leave your hand; how they fly has not changed. The long guns lost their stocks, so that the right hand can be seen.
 - **Every weapon has its own reload sounds,** cut from recordings and played in step with what the hands do: one shell sound for each shell.
 - **A new sound for weak-point hits:** a short, hard knock in place of the two high beeps.

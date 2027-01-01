@@ -1,6 +1,7 @@
 import hit from '../assets/hit.wav?inline'
 import weakHit from '../assets/weak-hit.wav?inline'
 import { GUN_SOUNDS, pcm, RATE, render, REVOLVER, SHOTGUN } from './guns'
+import { Music, type Moment } from './music'
 import { RELOAD_CLIPS } from './reloads'
 
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
@@ -104,6 +105,8 @@ export class Sound {
   private master?: GainNode
   private readonly buffers = new Map<SoundName, AudioBuffer>()
   private volume = 0.6
+  private musicVolume = 0.5
+  private song?: Music
   private gunId = 'heavy'
   private readonly guns = new Map<string, AudioBuffer[]>()
   private take = 0
@@ -127,6 +130,7 @@ export class Sound {
           const data = pcm(url), buffer = ctx.createBuffer(1, data.length, RATE)
           buffer.copyToChannel(data, 0); this.buffers.set(name, buffer)
         }
+        this.song = new Music(ctx, this.master, this.musicVolume)
       }
       if (!this.clips.size) for (const [name, url] of RELOAD_CLIPS) {
         const data = pcm(url), buffer = this.ctx.createBuffer(1, data.length, RATE)
@@ -153,6 +157,10 @@ export class Sound {
     for (let i = 0; i < 6 && all.length; i++) this.emit(all[i % all.length]!, 0.55, 0, 0.04, now + 0.05 + i * 0.1)
   }
   setVolume(v: number): void { this.volume = v; if (this.master) this.master.gain.value = v }
+
+  setMusicVolume(v: number): void { this.musicVolume = v; this.song?.setVolume(v) }
+  /** Call every frame, see Music.update. */
+  music(moment: Moment | null, level: number): void { this.song?.update(moment, level) }
 
   /** pan: -1 left to 1 right. */
   play(name: SoundName, gain = 1, pan = 0, wobble = 0.06): void {

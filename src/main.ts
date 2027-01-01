@@ -3,6 +3,7 @@ import { KINDS, ROLES } from './content/machines'
 import { cycleOf, isBoss, LAST_WAVE, roomOf, ROOMS, waveNumber, startAt } from './content/rooms'
 import './ui/style.css'
 import { Sound } from './platform/audio'
+import { Director } from './platform/music'
 import { READY, ReloadTrack } from './platform/reloads'
 import { Input, type CardInput } from './platform/input'
 import { detectRefresh, FrameLog } from './platform/perf'
@@ -27,6 +28,8 @@ import { showReport } from './ui/report'
 import { buildTuningPanel } from './ui/tuning-panel'
 
 type Mode = 'menu' | 'play' | 'tuning' | 'bench'
+/** How loud the music stays while the game is paused. */
+const PAUSED_MUSIC = 0.4
 const MAX_STEPS = 12   // after a long stall, slow down briefly rather than freeze trying to catch up
 
 async function start(): Promise<void> {
@@ -47,7 +50,7 @@ async function start(): Promise<void> {
     return
   }
   const input = new Input(canvas, settings), sound = new Sound(), hud = new Hud(settings)
-  sound.setVolume(settings.volume); sound.setGun(settings.rifleSound)
+  sound.setVolume(settings.volume); sound.setMusicVolume(settings.music); sound.setGun(settings.rifleSound)
   const recent = new FrameLog(480), overlay = new PerfOverlay(recent, hz)
   const cmd = newCommand()
 
@@ -55,6 +58,7 @@ async function start(): Promise<void> {
   let world = new World(tuning, { seed: 1 }), fresh = true
   view.attach(world)
   let bench: { log: FrameLog; until: number; minutes: number; elapsed: number; tick: number } | null = null
+  const director = new Director()
   let acc = 0, last = 0, skip = 2, orbit = 0.4
 
   // Starts the next fight or range session with a chosen upgrade, so testing one does not depend on luck
@@ -246,10 +250,10 @@ async function start(): Promise<void> {
   }
   for (const b of $('bench-buttons').querySelectorAll('button')) b.addEventListener('click', () => startBench(Number(b.dataset.min)))
   $('bench-stop').addEventListener('click', () => endBench('Stopped early'))
-  document.addEventListener('visibilitychange', () => { skip = 2; if (document.hidden) { keepRun(); endBench('The window was hidden, so the browser paused it') } })
+  document.addEventListener('visibilitychange', () => { skip = 2; if (document.hidden) { sound.music(null, 0); keepRun(); endBench('The window was hidden, so the browser paused it') } })
 
   // Settings
-  const bindRange = (id: string, out: string, key: 'sensitivity' | 'fov' | 'volume' | 'resolution' | 'reticle', text: (v: number) => string, apply = () => {}) => {
+  const bindRange = (id: string, out: string, key: 'sensitivity' | 'fov' | 'volume' | 'music' | 'resolution' | 'reticle', text: (v: number) => string, apply = () => {}) => {
     const el = $<HTMLInputElement>(id)
     const show = () => { el.value = String(settings[key]); $(out).textContent = text(settings[key]) }
     el.addEventListener('input', () => { settings[key] = Number(el.value); show(); apply(); persist(); showPreset() })
@@ -263,6 +267,7 @@ async function start(): Promise<void> {
     bindRange('s-fov', 'o-fov', 'fov', (v) => `${v}°`),
     bindRange('s-sens', 'o-sens', 'sensitivity', (v) => v.toFixed(2)),
     bindRange('s-vol', 'o-vol', 'volume', pct, () => sound.setVolume(settings.volume)),
+    bindRange('s-music', 'o-music', 'music', (v) => v ? pct(v) : 'Off', () => sound.setMusicVolume(settings.music)),
     bindRange('s-res', 'o-res', 'resolution', pct, applyView),
   ]
   const themeButtons = [...$('themes').querySelectorAll('button')]
@@ -521,6 +526,7 @@ async function start(): Promise<void> {
     if (moving) { view.react(world, world.tuning); hear(); world.events.clear() }
     if (world.checkpoint !== kept) keepRun()
     if (again) begin(true)
+    sound.music(fresh || mode === 'bench' ? null : director.at(world), mode === 'play' ? 1 : PAUSED_MUSIC)
 
     const inMenuScene = mode === 'menu' && fresh
     if (inMenuScene) orbit += dt * 0.06
