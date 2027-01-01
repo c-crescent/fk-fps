@@ -83,6 +83,12 @@ export class SwordView {
       h.at.p.lerp(goal.p, k); h.at.q.slerp(goal.q, k)
       h.blade.position.copy(h.at.p); h.blade.quaternion.copy(h.at.q)
       h.blade.position.x += x; h.blade.position.y += y - (1 - drawn) * 0.6; h.blade.position.z -= i ? 0 : blow * 0.2
+      // Coming up from the hip, the blade swings out to its side before it settles
+      if (drawn < 1) {
+        const e = 1 - drawn
+        h.blade.position.x += e * 0.16 * m; h.blade.position.z -= e * 0.08
+        h.blade.quaternion.multiply(step.setFromAxisAngle(Z, -m * e * 0.55)).multiply(step.setFromAxisAngle(X, e * 0.3))
+      }
       const tail = along(now - cut.trail)
       if ((cutting || w.lands <= 0) && u - tail > 0.01) { h.trail.visible = true; h.trail.position.set(x, y, 0); this.streak(h.trail, cut, tail, u, m) }
     })

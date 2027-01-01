@@ -256,7 +256,8 @@ export class TinkerHands {
     // 0 at rest, below 0 raised, 1 struck
     const at = h.lands > 0 ? (k < 0.6 ? -Math.sin((k / 0.6) * Math.PI / 2) : lerp(-1, 1, ((k - 0.6) / 0.4) ** 2)) : h.since < 0.08 ? 1 : Math.max(0, 1 - (h.since - 0.08) / 0.22) ** 2
     const up = Math.max(0, -at), down = Math.max(0, at)
-    this.hammer.position.set(0.27 - down * 0.17 + x, -0.27 + up * 0.13 - down * 0.02 + y - (1 - drawn) * 0.6, -0.48 - down * 0.14 - blow * 0.15)
-    this.hammer.setRotationFromEuler(this.turn.set(-0.45 + up * 0.95 - down * 1.15, 0.1, -0.12 + down * 0.35))
+    const e = 1 - drawn
+    this.hammer.position.set(0.27 - down * 0.17 + x + e * 0.18, -0.27 + up * 0.13 - down * 0.02 + y - e * 0.6, -0.48 - down * 0.14 - blow * 0.15 - e * 0.06)
+    this.hammer.setRotationFromEuler(this.turn.set(-0.45 + up * 0.95 - down * 1.15 - e * 0.45, 0.1, -0.12 + down * 0.35 - e * 0.5))
   }
 }

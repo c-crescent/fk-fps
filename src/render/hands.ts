@@ -88,18 +88,27 @@ const WRIST = new THREE.Vector3(0.036, 0, 0.056), Z = new THREE.Vector3(0, 0, 1)
 /** How fast a hand lets go of one thing and reaches the next, per second. */
 const REACH = 15
 
+const IDENTITY = new THREE.Quaternion()
+const GRIPPY: ReadonlySet<Shape> = new Set(['grip', 'trigger', 'squeeze', 'ball'])
 class HandModel {
   readonly mesh: THREE.SkinnedMesh
   private readonly root = new THREE.Bone(); private readonly arm = new THREE.Bone()
   private readonly joints: THREE.Bone[] = []; private readonly bent: number[] = Array(15).fill(0.5)
+  private readonly delay: number[] = Array(15).fill(0)
   private key = ''
   readonly at = new THREE.Vector3(); readonly turn = new THREE.Quaternion()
-  /** What is left of the way from the last hold to this one. */
-  private readonly offP = new THREE.Vector3(); private readonly offQ = new THREE.Quaternion()
+  /** Where the transition to the current hold started, and how far along it is. */
+  private readonly fromP = new THREE.Vector3(); private readonly fromQ = new THREE.Quaternion()
+  private blend = 1; private arc = 0
+  private shapeKey = ''; private lastShape = ''
+  private grab = 0
+  private time = 0
+  private readonly elbowHome = new THREE.Vector3(); private readonly elbowNow = new THREE.Vector3()
   private readonly v = new THREE.Vector3(); private readonly q = new THREE.Quaternion()
 
   /** `m`: 1 for the right hand, -1 for the left, which is the right one mirrored. */
-  constructor(geometry: THREE.BufferGeometry, private m: number, private elbow: Triple) {
+  constructor(geometry: THREE.BufferGeometry, private m: number, elbow: Triple) {
+    this.elbowHome.set(...elbow)
     const bones = [this.root, this.arm]
     this.arm.position.copy(WRIST); this.root.add(this.arm)
     for (const f of FINGERS) {
@@ -119,18 +128,46 @@ class HandModel {
 
   /** `key` names what is held. While it stays the same the hand is fixed to it; when it changes the hand moves over. */
   update(dt: number, key: string, to: Hold, speed: number): void {
+    this.time += dt
     if (key !== this.key) {
-      if (this.key) { this.offP.copy(this.at).sub(to.p); this.offQ.copy(to.q).invert().premultiply(this.turn) }
+      if (this.key) {
+        // An arc from the old hold to the new: outward on the hand's own side and a little up, never a straight slide
+        this.fromP.copy(this.at).sub(to.p); this.fromQ.copy(to.q).invert().premultiply(this.turn)
+        this.blend = 0; this.arc = Math.min(0.085, this.fromP.length() * 0.35 + 0.012)
+      } else { this.fromP.set(0, 0, 0); this.fromQ.identity(); this.blend = 1; this.arc = 0 }
       this.key = key
     }
-    const left = Math.exp(-speed * dt)
-    this.offP.multiplyScalar(left); this.offQ.slerp(this.q.identity(), 1 - left)
-    this.at.copy(to.p).add(this.offP); this.turn.copy(this.offQ).multiply(to.q)
+    this.blend = Math.min(1, this.blend + dt * speed * 0.45)
+    const ease = 1 - (1 - this.blend) ** 2, remain = 1 - ease
+    this.at.copy(to.p).addScaledVector(this.fromP, remain)
+    const arc = Math.sin(Math.PI * this.blend) * this.arc
+    this.at.x += arc * 0.7 * this.m; this.at.y += arc * 0.35
+    this.q.copy(this.fromQ).slerp(IDENTITY, ease)
+    this.turn.copy(this.q).multiply(to.q)
     this.root.position.copy(this.at); this.root.quaternion.copy(this.turn)
-    const bend = 1 - Math.exp(-22 * dt), shape = SHAPES[to.shape]
-    this.joints.forEach((b, i) => { this.bent[i]! += (shape[Math.floor(i / 3)]![i % 3]! - this.bent[i]!) * bend; b.rotation.y = this.bent[i]! })
-    // The forearm always comes from the elbow, which is out of sight. In the hand's own, unmirrored space
-    const e = this.v.set(...this.elbow).sub(this.at).applyQuaternion(this.q.copy(this.turn).invert()); e.x *= this.m
+
+    // A grab opens the hand first, then closes it finger by finger
+    if (to.shape !== this.lastShape) {
+      if (this.key && !GRIPPY.has(this.lastShape as Shape) && GRIPPY.has(to.shape)) this.grab = 0.055
+      this.lastShape = to.shape
+    }
+    this.grab = Math.max(0, this.grab - dt)
+    const shapeName: Shape = this.grab > 0 ? 'open' : to.shape
+    if (shapeName !== this.shapeKey) {
+      if (this.shapeKey) for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) this.delay[f * 3 + j] = (f === 4 ? 0.014 : f * 0.015) + j * 0.007
+      this.shapeKey = shapeName
+    }
+    const bend = 1 - Math.exp(-24 * dt), shape = SHAPES[shapeName]
+    this.joints.forEach((b, i) => {
+      if (this.delay[i]! > 0) this.delay[i]! -= dt
+      else { const tgt = shape[Math.floor(i / 3)]?.[i % 3] ?? 0; this.bent[i]! += (tgt - this.bent[i]!) * bend }
+      b.rotation.y = this.bent[i]!
+    })
+    // The forearm always comes from the elbow, which breathes and shifts a little out of sight
+    this.elbowNow.copy(this.elbowHome)
+    this.elbowNow.x += Math.sin(this.time * 0.8 + (this.m > 0 ? 0 : 1.7)) * 0.012
+    this.elbowNow.y += Math.sin(this.time * 1.1 + (this.m > 0 ? 0.5 : 2.2)) * 0.01
+    const e = this.v.copy(this.elbowNow).sub(this.at).applyQuaternion(this.q.copy(this.turn).invert()); e.x *= this.m
     this.arm.quaternion.setFromUnitVectors(Z, e.sub(WRIST).normalize())
   }
 }

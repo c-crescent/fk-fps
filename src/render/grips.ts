@@ -26,6 +26,8 @@ export interface Bench {
   away: boolean
   /** The trigger is held on the gun(s). */
   trigger: boolean; triggerSecond: boolean
+  /** Extra lag of the left hand behind the gun, from steps and recoil. */
+  lagX: number; lagY: number
 }
 interface Key { at: number; hold: Hold }
 
@@ -223,7 +225,7 @@ export class Grips {
     let left = this.b, key: string
     if (this.gesture) { along(GESTURES[this.gesture].keys, this.since, left); left.p.x += x; left.p.y += y; key = `${this.gesture} ${this.turn}` }
     else if (b.shield) { left = this.on(b.shield, STRAP, left); key = 'shield' }
-    else if (b.second) { left = this.on(b.second, TRIGGER2[b.gun]!, left); key = 'second'; if (b.triggerSecond) left.shape = 'squeeze' }
+    else if (b.second) { left = this.on(b.second, TRIGGER2[b.gun]!, left); left.p.x += b.lagX * 0.6; left.p.y += b.lagY * 0.6; key = 'second'; if (b.triggerSecond) left.shape = 'squeeze' }
     else if (b.swords[1]) { left = this.on(b.swords[1], HILT[1], left); key = 'sword' }
     // Nothing to do: never idle in view, always below the screen
     else if (sword || b.hammer || b.away || (b.gun === 'revolver' && k <= 0)) { left.p.copy(POCKET.p); left.q.copy(POCKET.q); left.shape = POCKET.shape; key = 'pocket' }
@@ -233,7 +235,7 @@ export class Grips {
       this.load(b.gun, k, left, busy, b.rounds); left = this.on(b.right, left, left); key = 'reload'
       if (b.gun === 'revolver') { const u = 1 - loads(k); left.p.lerp(POCKET.p, u); left.q.slerp(POCKET.q, u); this.loader.position.add(this.v.copy(left.p).sub(b.right.position).applyQuaternion(this.back.copy(b.right.quaternion).invert())) }
     } else {
-      left = this.on(b.right, SUPPORT[b.gun as Exclude<Gun, 'revolver'>], left); key = b.gun
+      left = this.on(b.right, SUPPORT[b.gun as Exclude<Gun, 'revolver'>], left); left.p.x += b.lagX; left.p.y += b.lagY; key = b.gun
       if (b.gun === 'shotgun' && b.pump) left.p.addScaledVector(this.v.set(0, 0, 1).applyQuaternion(b.right.quaternion), b.pump)
     }
     if (k <= 0 || busy) this.load(b.gun, busy ? k : 0, null, busy)

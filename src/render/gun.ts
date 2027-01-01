@@ -12,7 +12,7 @@ import { Spring } from './rig'
 interface Hand { group: THREE.Group; flash: THREE.Mesh; kick: number; kickV: number; flashTime: number; dip: number }
 /** What the Tinker holds, or what the Reaver holds besides the first shotgun: a shield, one or two swords instead of it, or a second shotgun. */
 export interface LeftHand {
-  shield?: { up: boolean; here: boolean; health: number }
+  shield?: { up: boolean; here: boolean; health: number; gone?: number; flying?: boolean }
   /** `lands`: seconds until the cut lands, out of `full`, or 0. `since`: seconds since it landed. */
   sword?: { out: boolean; two: boolean; lands: number; full: number; since: number; dashing: boolean }
   /** The second shotgun's reload, like the first one's. */
@@ -81,8 +81,16 @@ export class GunView {
   private readonly shield = new THREE.Group(); private readonly shieldFace: THREE.MeshBasicMaterial; private raised = 0; private jolt = 0
   private readonly swords: SwordView
   private readonly tinker = new TinkerHands()
-  /** How far the swords have replaced the shotgun, 0 to 1, and a melee strike with the hilt. */
-  private drawn = 0; private blow = 0
+  /** How far the swords/hammer have replaced the gun, 0 to 1 (eased from drawT over 0.25 s, the sim's draw time), and a melee strike with the hilt. */
+  private drawn = 0; private drawT = 0; private blow = 0
+  /** Shield lifecycle timers (seconds or 0..1 remaining): thrown departure, reform, catch; break shards and cracks. */
+  private shieldThrowT = 0; private shieldReform = 0; private shieldCatch = 0
+  private shieldPrevHere = false; private shieldPrevFlying = false; private shieldBroken = false
+  private readonly shards: { mesh: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; age: number; on: boolean }[] = []
+  private readonly cracks: THREE.MeshBasicMaterial
+  /** The left twin shotgun thrown away by Throwaway, tumbling out of view. */
+  private readonly twinGhost: THREE.Group; private readonly twinGhostV = new THREE.Vector3(); private readonly twinGhostSpin = new THREE.Vector3(); private twinGhostAge = 9
+  private readonly shieldAt = new THREE.Vector3()
   /** The Sniper's longer barrel and scope. */
   private readonly long: THREE.Mesh
   /** How far the guns are raised to the eyes, 0 to 1. */
@@ -100,6 +108,7 @@ export class GunView {
   private swayX = 0; private swayY = 0
   private readonly swayXS = new Spring(); private readonly swayYS = new Spring()
   private readonly landS = new Spring()
+  private readonly lagXS = new Spring(); private readonly lagYS = new Spring()
   private strikeTime = 1
   /** Missile Volley's launcher at your left shoulder, folded away unless it is in use. */
   private readonly launcher = new THREE.Group()
@@ -183,11 +192,23 @@ export class GunView {
     ])!, paint), this.pump = new THREE.Mesh(part(0.07, 0.058, 0.15, 0, -0.022, -0.32, 0x9a1f4c), paint))
     this.grips.carry(this.shotgun); this.shotgun.visible = false; this.right.group.add(this.shotgun)
     this.twin = this.shotgun.clone(); this.twin.visible = false; this.left.group.add(this.twin)
+    this.twinGhost = this.twin.clone(); this.twinGhost.visible = false; this.root.add(this.twinGhost)
     this.left.group.visible = false
     // Purple like everything of the Reaver's, and clear enough to see an attack coming behind it
     this.shieldFace = new THREE.MeshBasicMaterial({ color: 0x9a5cff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.017, 8, 40), new THREE.MeshLambertMaterial({ color: 0xe8e9e7 })), boss = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 6, 24), new THREE.MeshLambertMaterial({ color: 0x7a3cff }))
     this.shield.add(new THREE.Mesh(new THREE.CircleGeometry(0.295, 40), this.shieldFace), rim, boss); this.shield.visible = false; this.root.add(this.shield)
+    // Cracks and shards for the shield's damage states and break
+    this.cracks = new THREE.MeshBasicMaterial({ color: 0x2c1350, transparent: true, opacity: 0, depthWrite: false })
+    for (const [x, y, z, w, h, a] of [[-0.07, 0.02, 0.012, 0.012, 0.24, 0.5], [0.08, -0.04, 0.012, 0.012, 0.2, -0.7], [0.01, 0.1, 0.012, 0.012, 0.17, 1.3]] as const) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.cracks); m.position.set(x, y, z); m.rotation.z = a; this.shield.add(m)
+    }
+    const shardGeo = new THREE.BufferGeometry()
+    shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.045, 0.035, 0, 0.055, 0.02, 0, 0, -0.055, 0], 3))
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(shardGeo, new THREE.MeshBasicMaterial({ color: i % 3 ? 0x9a5cff : 0xe8e9e7, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }))
+      m.visible = false; this.root.add(m); this.shards.push({ mesh: m, v: new THREE.Vector3(), spin: new THREE.Vector3(), age: 0, on: false })
+    }
     const steelBlade = new THREE.Mesh(mergeGeometries([
       part(0.036, 0.036, 0.17, 0, 0, 0.02, 0x2b2f33), part(0.15, 0.03, 0.03, 0, 0, -0.08, 0x9a1f4c), part(0.044, 0.044, 0.03, 0, 0, 0.12, 0x9a1f4c),
       part(0.05, 0.012, 0.62, 0, 0, -0.4, 0xe8e9e7), part(0.012, 0.018, 0.6, 0, 0, -0.39, 0x9a5cff), part(0.028, 0.011, 0.07, 0, 0, -0.74, 0xe8e9e7),
@@ -252,20 +273,62 @@ export class GunView {
   private leftHand(dt: number, a: LeftHand | null, x: number, y: number): void {
     const ease = (k: number) => 1 - Math.exp(-k * dt)
     this.jolt *= Math.exp(-14 * dt)
-    const s = a?.shield
-    this.shield.visible = !!s?.here; this.twin.visible = !!a?.twin
+    const s = a?.shield, here = !!s?.here, flying = !!s?.flying
+    this.twin.visible = !!a?.twin
+    // Shield transitions: thrown from the hand, broken into shards, re-formed, or caught on its way back
+    this.shieldThrowT = Math.max(0, this.shieldThrowT - dt)
+    this.shieldReform = Math.max(0, this.shieldReform - dt / 0.36)
+    this.shieldCatch = Math.max(0, this.shieldCatch - dt / 0.3)
     if (s) {
+      if (here && !this.shieldPrevHere) {
+        if (this.shieldBroken) { this.shieldReform = 1; this.shieldBroken = false }
+        else if (this.shieldPrevFlying) this.shieldCatch = 1
+      }
+      if (flying && !this.shieldPrevFlying) { this.shieldThrowT = 0.16; this.shieldAt.copy(this.shield.position) }
+      if (!here && !flying && this.shieldPrevHere && (s.gone ?? 0) > 0) {
+        this.shieldBroken = true
+        // Break the shield where it was held: purple and steel shards out toward the camera and down
+        const at = this.shieldAt.copy(this.shield.position)
+        for (const sh of this.shards) {
+          if (sh.on) continue
+          sh.mesh.position.copy(at); sh.mesh.quaternion.copy(this.shield.quaternion)
+          sh.v.set((Math.random() - 0.5) * 1.6, (Math.random() - 0.2) * 1.3, 0.4 + Math.random() * 1.4)
+          sh.spin.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14)
+          sh.age = 0; sh.on = sh.mesh.visible = true
+          break
+        }
+      }
+      this.shieldPrevHere = here; this.shieldPrevFlying = flying
+    } else { this.shieldPrevHere = false; this.shieldPrevFlying = false; this.shieldBroken = false }
+    const showThrown = flying && this.shieldThrowT > 0
+    this.shield.visible = !!s && (here || showThrown)
+    if (s && here) {
       this.raised += ((s.up ? 1 : 0) - this.raised) * ease(26)
-      const r = this.raised
-      this.shield.position.set(-0.36 + 0.2 * r + x, -0.36 + 0.24 * r + y, -0.62 + this.jolt * 0.08)
-      this.shield.rotation.set(-0.3 * (1 - r), 0.9 - 0.75 * r, 0)
-      this.shieldFace.opacity = 0.08 + 0.16 * s.health + 0.25 * this.jolt
+      // While catching, the shield comes in from ahead at chest height and drops to rest as the hand catches it
+      const r = Math.max(this.raised, this.shieldCatch * 0.85)
+      const reform = this.shieldReform, catchK = this.shieldCatch
+      this.shield.position.set(-0.36 + 0.2 * r + x - catchK * 0.12 + reform * 0.04, -0.36 + 0.24 * r + y + this.jolt * 0.035, -0.62 + this.jolt * 0.08 - catchK * 0.5)
+      this.shield.rotation.set(-0.3 * (1 - r) + this.jolt * 0.16, 0.9 - 0.75 * r + catchK * 1.1, this.jolt * 0.1 + (1 - this.shieldReform) * 0.2 * reform)
+      const sc = 1 + 0.16 * reform + 0.04 * Math.sin(Math.PI * (1 - reform)) - 0.12 * catchK
+      this.shield.scale.setScalar(sc)
+      this.shieldFace.opacity = 0.08 + 0.16 * s.health + 0.25 * this.jolt + 0.5 * reform + 0.25 * catchK
+      this.cracks.opacity = s.health < 0.7 ? Math.min(0.85, (0.7 - s.health) * 1.7) : 0
+    } else if (s && showThrown) {
+      // A quick departing disc from the hand while the world disc takes over
+      const k = 1 - this.shieldThrowT / 0.16
+      this.shield.scale.setScalar(1 - 0.12 * k)
+      this.shield.position.set(-0.16 + k * 0.05 + x, -0.12 - k * 0.12 + y, -0.62 - k * 0.75)
+      this.shield.rotation.set(-0.12 * k, 0.15 + k * 4.2, 0)
+      this.shieldFace.opacity = 0.3 * (1 - k)
+      this.cracks.opacity = 0
     }
     const tank = a?.tank
     if (this.tinker.gun.visible !== !!tank) { this.tinker.gun.visible = !!tank; this.rifle.visible = !tank && !this.revolver && !this.wantShotgun }
     if (tank) this.tinker.show(tank.fuel, tank.frost, this.clock, this.triggerR && this.tinker.gun.visible)
-    this.tinker.swing(a?.hammer, this.drawn, this.blow, x, y)
-    this.swords.update(dt, a?.sword, this.drawn, this.blow, x, y)
+    // Extras rise out of the gun's lowered half of the swap
+    const itemShow = Math.max(0, Math.min(1, (this.drawn - 0.35) / 0.65))
+    this.tinker.swing(a?.hammer, itemShow, this.blow, x, y)
+    this.swords.update(dt, a?.sword, itemShow, this.blow, x, y)
   }
 
   launcherFire(): void { this.launcherKick = 1 }
@@ -282,7 +345,15 @@ export class GunView {
   /** What the hand is throwing has already arrived. */
   spent(): void { this.grips.spent() }
   /** One of two shotguns is thrown away. */
-  toss(left: boolean): void { if (left) this.grips.sign('fling'); else this.grips.toss() }
+  toss(left: boolean): void {
+    if (left) {
+      this.grips.sign('fling')
+      // The left twin shotgun leaves the hand, tumbling away
+      this.twinGhost.position.copy(this.left.group.position); this.twinGhost.quaternion.copy(this.left.group.quaternion)
+      this.twinGhostV.set(-0.5, 1.5, -2.4); this.twinGhostSpin.set(5, 1.5, 7); this.twinGhostAge = 0
+      this.twinGhost.visible = true
+    } else this.grips.toss()
+  }
 
   /** reload: 0 when idle, otherwise progress 0..1. bob is the walk cycle; swing is how fast the view turns. */
   update(dt: number, bobX: number, bobY: number, swingX: number, swingY: number, reload: number, fall: number, left: LeftHand | null = null, trigger = false, triggerSecond = false, motion: ViewMotion = NO_MOTION): void {
@@ -298,6 +369,8 @@ export class GunView {
     this.swayY = this.swayYS.step(clamp(swingY * 0.006), dt, 170, 17)
     // Landing dips the weapon, springs back and overshoots a little
     const land = this.landS.step(fall, dt, 165, 15)
+    // The left hand follows steps and shots a little behind the gun
+    const lagX = this.lagXS.step(bobX * 0.5, dt, 70, 9), lagY = this.lagYS.step(bobY * 0.5, dt, 70, 9)
     this.wantTwin = !!left?.twin
     if (reload <= 0 || reload < this.reloaded) { this.dropAt = -1; this.reloaded = 0 }
     if (this.reloaded <= 0) this.rounds = this.missing
@@ -315,7 +388,11 @@ export class GunView {
     this.strikeTime += dt; this.pumped += dt
     this.pump.position.z = 0.1 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (this.pumped - 0.12) / 0.26)) * Math.PI))
     const st = this.strikeTime, hit = st < 0.06 ? st / 0.06 : Math.max(0, 1 - (st - 0.06) / 0.26) ** 2
-    this.blow = hit; this.drawn += ((left?.sword?.out || left?.hammer?.out ? 1 : 0) - this.drawn) * (1 - Math.exp(-18 * dt))
+    this.blow = hit
+    // Draw or stow over the sim's 0.25 s, eased; the gun leaves first, the item comes up after it
+    const wantDrawn = left?.sword?.out || left?.hammer?.out ? 1 : 0, drawStep = dt / 0.25, d0 = wantDrawn - this.drawT
+    this.drawT += Math.sign(d0) * Math.min(Math.abs(d0), drawStep); this.drawT = Math.max(0, Math.min(1, this.drawT))
+    this.drawn = this.drawT * this.drawT * (3 - 2 * this.drawT)
     this.both += ((this.wantBoth || this.wantTwin ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
     // With a hand free to reload, the gun stays up and turns its side to you; otherwise it dips out of sight
     const kind: Gun = this.revolver ? 'revolver' : this.wantShotgun ? 'shotgun' : left?.tank ? 'flame' : 'rifle'
@@ -350,12 +427,13 @@ export class GunView {
     this.loaded = load; this.pump.position.z += pump
     for (const h of [this.right, this.left]) {
       const m = h === this.right ? 1 : -1, g = h.group, blow = m > 0 ? hit : 0
-      if (m < 0 && !(g.visible = (this.revolver || this.wantTwin) && this.both > 0.02)) continue
-      if (m > 0) g.visible = this.drawn < 0.95
+      if (m < 0 && !(g.visible = (this.revolver || this.wantTwin) && this.both > 0.02 && !(left?.tossed && h.dip > 0.5))) continue
+      if (m > 0) g.visible = this.drawn < 0.58
       const a = this.aim, still = 1 - 0.7 * a, tip = m > 0 && free ? h.dip : 0, [dx, dy, dz, rx, ry, rz] = m > 0 ? this.move : STILL
-      g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still * FEEL[kind].sway + bobX * 0.6 * m * still * FEEL[kind].bob, (this.revolver ? -0.165 : -0.143) + 0.055 * a - this.swayY + bobY * 0.6 * still * FEEL[kind].bob - (h.dip - tip) * 0.16 + land - (m < 0 ? (1 - this.both) * 0.4 : this.drawn * 0.5), (this.revolver ? -0.58 : -0.66) + h.kick * 0.16)
+      const stow = m > 0 ? Math.min(1, this.drawn / 0.55) : 0, stowE = stow * stow * (3 - 2 * stow)
+      g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still * FEEL[kind].sway + bobX * 0.6 * m * still * FEEL[kind].bob - stowE * 0.1, (this.revolver ? -0.165 : -0.143) + 0.055 * a - this.swayY + bobY * 0.6 * still * FEEL[kind].bob - (h.dip - tip) * 0.16 + land - (m < 0 ? (1 - this.both) * 0.4 : stowE * 0.36), (this.revolver ? -0.58 : -0.66) + h.kick * 0.16 + stowE * 0.04)
       // A revolver flips up more than it pushes back
-      g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip - tip) * 0.55 + rx + land * 1.3, m * 0.035 + this.swayX * 1.5 * FEEL[kind].sway + ry, m * Math.min(1, h.dip - tip) * 0.5 - this.swayX * 2 * FEEL[kind].sway + rz)
+      g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip - tip) * 0.55 + rx + land * 1.3 - stowE * 0.5, m * 0.035 + this.swayX * 1.5 * FEEL[kind].sway + ry - stowE * 0.35, m * Math.min(1, h.dip - tip) * 0.5 - this.swayX * 2 * FEEL[kind].sway + rz + stowE * 0.55)
       g.position.x += dx - blow * 0.2; g.position.y += dy; g.position.z += dz; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
       if (m > 0) { g.position.y -= this.down * 0.58; g.rotation.x -= this.down * 0.5; g.rotation.z -= this.down * 0.35 }
       g.rotation.y += blow * 1.15; g.rotation.z += blow * 0.5
@@ -381,14 +459,29 @@ export class GunView {
       c.mesh.rotateX(c.spin.x * dt); c.mesh.rotateY(c.spin.y * dt); c.mesh.rotateZ(c.spin.z * dt)
       if (c.age > 0.7 || c.mesh.position.y < -0.55) c.on = c.mesh.visible = false
     }
+    // Shield shards fly apart and shrink; the tossed twin tumbles away
+    for (const sh of this.shards) {
+      if (!sh.on) continue
+      sh.age += dt; sh.v.y -= 4.5 * dt
+      sh.mesh.position.addScaledVector(sh.v, dt); sh.mesh.rotateX(sh.spin.x * dt); sh.mesh.rotateY(sh.spin.y * dt); sh.mesh.rotateZ(sh.spin.z * dt)
+      const k = 1 - sh.age / 0.6
+      if (k <= 0) { sh.on = sh.mesh.visible = false } else sh.mesh.scale.setScalar(0.6 + 0.5 * k)
+    }
+    this.twinGhostAge += dt
+    if (this.twinGhost.visible) {
+      this.twinGhostV.y -= 6 * dt; this.twinGhost.position.addScaledVector(this.twinGhostV, dt)
+      this.twinGhost.rotateX(this.twinGhostSpin.x * dt); this.twinGhost.rotateY(this.twinGhostSpin.y * dt); this.twinGhost.rotateZ(this.twinGhostSpin.z * dt)
+      if (this.twinGhostAge > 0.65) this.twinGhost.visible = false
+    }
     const gun = this.right.group, { wrist } = this, twirling = Math.abs(Math.sin(this.twirl / 2)) > 0.02
     wrist.position.copy(gun.position); wrist.quaternion.copy(gun.quaternion)
     if (twirling) { gun.rotateX(this.twirl); gun.position.add(this.pivot.set(0, -0.06, -0.012).applyQuaternion(wrist.quaternion)).sub(this.pivot.set(0, -0.06, -0.012).applyQuaternion(gun.quaternion)) }
     this.leftHand(dt, left, this.swayX + bobX * -0.6, -this.swayY + bobY * 0.6 + land)
     this.revolvers[0]!.drum.position.set(-0.066 * this.open, 0.012 - 0.012 * this.open, -0.04)
-    const blades = this.drawn > 0.4 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
-    this.grips.update(dt, { gun: kind, right: gun, wrist, twirling, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && this.drawn > 0.4 ? this.tinker.hammer : null,
-      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load, rounds: this.rounds, away, trigger: this.triggerR, triggerSecond: this.triggerL }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + land)
+    const itemShow = Math.max(0, Math.min(1, (this.drawn - 0.35) / 0.65))
+    const blades = itemShow > 0.02 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
+    this.grips.update(dt, { gun: kind, right: gun, wrist, twirling, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && itemShow > 0.05 ? this.tinker.hammer : null,
+      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load, rounds: this.rounds, away, trigger: this.triggerR, triggerSecond: this.triggerL, lagX, lagY }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + land)
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-(this.loaded > 0 ? 6 : 30) * dt))
   }
 }
