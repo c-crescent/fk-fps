@@ -151,7 +151,7 @@ export class Fight {
     this.ctx = { tick: 0, t, nav: maps.nav, tallNav: maps.tallNav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, summons: this.summons, events, hurt,
       fire: (x, y, z, at, damage, speed) => this.bolts.fire(x, y, z, at, t, events, damage, speed),
       boom: (x, y, z) => this.boom(x, y, z),
-      slash: (x, y, z, yaw) => this.cuts.fire(x, y, z, yaw),
+      slash: (x, y, z, dx, dy, dz) => this.cuts.fire(x, y, z, dx, dy, dz),
       plant: (x, z) => this.traps.plant(x, z, t, events),
       bomb: (x, y, z, at) => this.shells.drop(x, y, z, at, t),
       stomp: (x, y, z, range) => this.shocks.fire(x, y, z, range),

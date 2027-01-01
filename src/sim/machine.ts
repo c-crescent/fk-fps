@@ -9,10 +9,12 @@ import { PLAYER, type Player } from './player'
 import type { Rng } from './rng'
 import type { Summon, Summons } from './summons'
 
-const GRAVITY = 27
+export const GRAVITY = 27
 export const THINK_EVERY = 10
 
-export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number; halfWidth?: number; halfLength?: number }
+export interface Shape { radius: number; height: number; headY: number; headRadius: number; headForward?: number; halfWidth?: number; halfLength?: number; heavy?: boolean }
+/** Too big to be knocked about. Slim ones say so themselves. */
+export const isHeavy = (m: { shape: Shape }): boolean => m.shape.radius > 0.7 || !!m.shape.heavy
 
 /** Something to aim at: the player, or the ghost of where they were. */
 export interface Aim { x: number; y: number; z: number; vx: number; vz: number }
@@ -45,8 +47,8 @@ export interface FightContext {
   fire(x: number, y: number, z: number, at: Aim, damage?: number, speed?: number): void
   /** A Squib's blast, which hurts other machines. */
   boom(x: number, y: number, z: number): void
-  /** Sends a blade of light along the floor. */
-  slash(x: number, y: number, z: number, yaw: number): void
+  /** Sends a wave of light flying in a direction of length 1. */
+  slash(x: number, y: number, z: number, dx: number, dy: number, dz: number): void
   /** Leaves a shock trap on the floor. */
   plant: (x: number, z: number) => void
   /** Drops a cluster bomb. */
@@ -129,7 +131,7 @@ export abstract class Machine {
   private readonly moved = { x: 0, y: 0, z: 0 }
 
   constructor(protected physics: Physics, protected rng: Rng, readonly index: number, readonly shape: Shape) {
-    const heavy = shape.radius > 0.7, group = heavy ? GROUP.heavy : GROUP.enemy
+    const group = isHeavy(this) ? GROUP.heavy : GROUP.enemy
     const made = physics.addCapsule(shape.radius, shape.height, group)
     this.body = made.body; this.torso = made.collider
     this.head = physics.addBall(made.body, shape.headRadius, shape.headY - shape.height / 2, group, shape.headForward ?? 0)

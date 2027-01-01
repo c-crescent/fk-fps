@@ -384,7 +384,10 @@ export class View {
           break
         case 'bladeDash': fx.burst(e.x, e.y - 1, e.z, -e.nx, 0.3, -e.nz, 34, 8, 0.1, 0x8a8f94); this.shake = Math.min(1, this.shake + 0.25); break
         case 'bladeCut': this.crowd?.swordmasters.cut(); fx.burst(e.x + e.nx * 2.5, e.y, e.z + e.nz * 2.5, e.nx, 0.2, e.nz, 14, 7, 0.05, 0xffd0c0); break
-        case 'bladeWave': fx.burst(e.x, e.y, e.z, e.nx, 0.3, e.nz, 20, 7, 0.06, 0xff5a6a); break
+        case 'bladeWave': fx.burst(e.x, e.y, e.z, e.nx, e.ny + 0.3, e.nz, 26, 9, 0.06, 0xff5a6a); this.shake = Math.min(1, this.shake + 0.2); break
+        case 'veil': fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 50, 5, 0.06, 0x9fe4ff); break
+        // From one place to the other
+        case 'phase': fx.burst(e.x, e.y, e.z, 0, 0.2, 0, 24, 5, 0.05, 0x9fe4ff); fx.burst(e.nx, e.ny, e.nz, 0, 0.2, 0, 44, 6, 0.06, 0x9fe4ff); break
         case 'secondSword': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 60, 9, 0.08, 0xffd0c0); this.shake = Math.min(1, this.shake + 0.4); break
         case 'beam': this.shake = Math.min(1, this.shake + 0.35); break
         case 'rush': fx.burst(e.x, e.y - 0.6, e.z, 0, 0.6, 0, 22, 5, 0.1, 0x8a8f94); break
@@ -534,7 +537,7 @@ export class View {
       this.crowd.scorchers.update(world.fight.scorchers, t.scorcherWindup, t.scorcherBurn, t.scorcherReach, alpha, this.camera.position)
       this.crowd.snipers.update(world.fight.snipers, t.sniperAim, alpha)
       this.crowd.shrikes.update(world.fight.shrikes, t.shrikeWindup, alpha)
-      this.crowd.swordmasters.update(world.fight.swordmasters, world.fight.cuts.items, t.slashReach, t.spinRadius, alpha, dt)
+      this.crowd.swordmasters.update(world.fight.swordmasters, world.fight.cuts.items, t.swipeReach, t.spinRadius, alpha, dt, this.camera.position)
     }
     cam.updateMatrixWorld(); this.shots.update(world, alpha, dt, cam)
     this.marks.update(world, alpha, cam)

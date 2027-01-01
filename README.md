@@ -3,11 +3,11 @@
 A roguelike first-person shooter in the browser. You fight through rooms of machines by reading their attacks and answering with movement. Every kill heals you, and after every wave you choose an upgrade.
 
 **[Play it here](https://c-crescent.github.io/fk-fps/)** on a desktop computer with a mouse and keyboard. There is nothing to install.
-For offline play, download `fk-fps-0.4.html` from the [0.4 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.4.0) and open it in your browser.
+For offline play, download `fk-fps-0.4.1.html` from the [0.4.1 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.4.1) and open it in your browser.
 
 **Windows app:** download the installer, `fk-fps-windows.exe`, from the [latest release](https://github.com/c-crescent/fk-fps/releases/latest). The app gets new versions of the game by itself and keeps your progress. It has no certificate, so Windows may warn you the first time: choose "More info", then "Run anyway". Progress from the browser does not carry over.
 
-This is version 0.4. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
+This is version 0.4.1. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
 
 ![Machines closing in, in room 1](docs/fight.png)
 
@@ -68,7 +68,7 @@ Every attack has a warning you can see and hear, and every attack can be dodged.
 | Scorcher | 19 | Walks up slowly and sweeps a wide flame after you | Back out of its reach, or run round behind it | Fuel tank on its back |
 | Sniper | 22 | From far away, a line creeps after you, blinks, and the shot hits at once | Keep running one way, or get behind something | Head |
 | Shrike | 25 | A drone bird that circles overhead, marks a spot and dives at it | Leave the circle; shoot it while it is stuck in the floor | Head |
-| **Swordmaster** | Boss after wave 27 | Dashes through you, slashes three times, spins after you and sends slashes along the floor. Draws a second sword at 30% health | Sidestep dashes, back away from slashes, run from the spin, jump over the flying slashes | Head |
+| **Swordmaster** | Boss after wave 27 | A slim machine with a sword. Swipes up close, sends big waves straight at you, spins slowly after you, and dashes until it is in range, even up into the air. Threshold leaves only its outline and lets it teleport. Draws a second sword at 30% health | Sidestep the waves or take cover, walk away from the spin, back off from swipes, look for the outline | Head |
 
 ## Hazards
 Everything in the room that hurts you is marked in yellow, and it hurts the machines too. The boss arenas have none.

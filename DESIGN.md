@@ -117,18 +117,20 @@ A mechanical snake, a head and eleven segments, about 31 m long. Its body is a m
 - It has no version as a normal enemy yet.
 
 ### Swordmaster (cycle 3)
-A tall duellist with a wide hat and one long sword, later two. It drops in from the roof and is never far from you. Numbers are in the Swordmaster group of the tuning panel.
+A slim machine built around a sword, later two: bare spine, narrow chest, sprung legs, a glowing sensor for a head, and a straight blade that grows out of its wrist. It drops in from the roof and is never far from you. The moves are the owner's list. Numbers are in the Swordmaster group of the tuning panel.
 
 | Attack | Warning | Answer |
 |---|---|---|
-| **Dash**: 26 damage along a lane | Crouches for 0.75 s over the marked lane; the heading locks for the last 0.22 s | Step sideways out of the lane |
-| **Slashes**: three cuts of 16 damage, 4.8 m in front of it | Raises the sword for 0.6 s, then 0.45 s between cuts, each with its fan on the floor | Back away, or get behind it |
-| **Spin**: 12 damage every 0.4 s within 3.6 m, for 2.6 s | Spreads its arms for 0.8 s in a circle on the floor | Run: it follows slower than you. It is dizzy for 0.9 s afterwards |
-| **Flying slash**: 16 damage, a wide blade along the floor | Raises the sword over a marked lane | Jump over it, or step sideways |
+| **Swipe**, its normal attack: 14 damage, 4 m in front of it | Raises the sword for 0.5 s over a fan on the floor | Back away, or get behind it |
+| **Wave slash**: 20 damage, a blade of light 5.6 m wide and 2 m high, aimed straight at you, in the air too | Raises the sword for 0.7 s, with its path marked in the air and on the floor; the aim locks for the last 0.3 s | Step sideways, or get behind a pillar. It is too high to jump over |
+| **Dash**: whenever you are more than 10 m away or high above it. 26 damage to whoever is in the way, but it stops 3.5 m short of where you were | Crouches for 0.4 s over the marked lane; only 0.16 s between the dashes of a chain | Stay out of the lane. It has no cooldown, so running away is no answer |
+| **Cyclone**: 12 damage every 0.4 s within 3.6 m, for 2.6 s | Spreads its arms for 0.8 s in a circle on the floor | Walk away: it drifts after you at 4 m/s. It is dizzy for 0.9 s afterwards |
+| **Threshold**: for 9 s, not counting its attacks, only its outline shows, and it teleports to another side of you about every 2.6 s | A burst of light where it comes out, a sound and an arrow from there, and at least 0.3 s before it does anything | Look for the outline. A wave or the cyclone shows it for a moment; dashes and swipes do not |
 
-- Order: dash, slashes, flying slash, dash, spin. It walks up to you for slashes and steps back for flying ones.
-- **Second sword** at 30% health: three dashes and three flying slashes in a row, shorter rests and a faster spin.
-- Weak point: its head, from every side. Stuns and launches do nothing to it.
+- Order: wave, cyclone, Threshold, wave, wave, cyclone, wave, with swipes in between whenever you are close. Dashes come on top whenever you are out of range.
+- In the air it hangs for a moment after a dash, and can attack from there.
+- **Second sword** at 30% health: Threshold stays on for good, three waves in a row, two swipes, shorter rests, a faster cyclone.
+- Weak point: its head, from every side, also during Threshold. Stuns and launches do nothing to it.
 - 18000 health. Helpers as before, and Snipers and Shrikes come too.
 - Arena: 42 x 48 m, flat, two rows of four slim pillars that stop blades.
 

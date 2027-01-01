@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 (1 January 2027)
+The Swordmaster, rebuilt. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser; the Windows app updates itself.
+
+### What is new
+- **A new look:** a slim machine whose sword grows out of its arm.
+- **Wave slash:** a big wave aimed straight at you, in the air too, instead of slashes along the floor. Step aside or take cover.
+- **Dash:** out of range, it dashes again and again until it has reached you, even up into the air.
+- **Cyclone:** it drifts after you slowly while it spins.
+- **Threshold:** it turns invisible except for its outline and teleports around you. Waves and the cyclone show it for a moment. With its second sword, at 30% health, Threshold never ends.
+- **Swipes** are its normal attack whenever you are close.
+
 ## 0.4 (1 January 2027)
 A third cycle with a new boss, hazards you can turn on the machines, and a Windows app. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser, or install `fk-fps-windows.exe` from this release.
 
