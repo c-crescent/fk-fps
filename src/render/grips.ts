@@ -28,6 +28,8 @@ export interface Bench {
   trigger: boolean; triggerSecond: boolean
   /** Extra lag of the left hand behind the gun, from steps and recoil. */
   lagX: number; lagY: number
+  /** The shoulder launcher while it is out, for the left hand to brace. */
+  launcher: THREE.Object3D | null
 }
 interface Key { at: number; hold: Hold }
 
@@ -42,6 +44,8 @@ const under = (y: number, z: number): Hold => hold(-1, [0, y, z], [0.8, 0.35, -0
 const SUPPORT: Record<Exclude<Gun, 'revolver'>, Hold> = { rifle: under(-0.002, -0.28), shotgun: under(-0.024, -0.32), flame: under(0.004, -0.33) }
 
 const away: Hold = hold(-1, [-0.16, -0.5, 0.12], [0.3, 0.6, -0.7], [1, 0, 0], 'grip')
+/** Under and to the left of the launcher tube. */
+const LAUNCHER = hold(-1, [-0.02, -0.13, 0.06], [0.15, 0.35, -0.9], [0.2, 0.9, 0], 'cup')
 const magazine = hold(-1, [0, -0.15, -0.04], [0.1, -0.1, -1], [1, 0, 0], 'grip')
 /** When, in parts of a reload, the rifle throws its magazine out and the new one is slammed in. */
 const MAG_OUT = 0.13, MAG_IN = 0.48, MAG_SHOWN = 0.24
@@ -90,8 +94,12 @@ const POCKET = hold(-1, [-0.27, -0.5, -0.42], [-0.1, 1, 0], [0.4, 0.3, -1], 'bal
 const GESTURES: Record<Gesture, { keys: Key[]; time: number; speed: number }> = {
   // Down out of sight, and back up with what it throws
   throw: { time: 0.56, speed: 24, keys: [
-    { at: 0, hold: POCKET }, { at: DRAWN, hold: POCKET }, { at: 0.2, hold: hold(-1, [-0.23, -0.08, -0.45], [-0.1, 1, 0.4], [0.2, 0.4, -1], 'ball') },
-    { at: RELEASE, hold: hold(-1, [-0.19, -0.08, -0.66], [0, 0.8, -0.6], [0.2, -0.6, -1], 'ball') }, { at: 0.36, hold: hold(-1, [-0.12, -0.18, -0.8], [0.2, -0.1, -1], [0.3, -1, -0.1], 'open') },
+    { at: 0, hold: POCKET }, { at: DRAWN, hold: POCKET },
+    // Up with it, drawn back past the shoulder, then forward on the release and a low follow-through
+    { at: 0.15, hold: hold(-1, [-0.22, -0.1, -0.48], [-0.1, 1, 0.4], [0.2, 0.4, -1], 'ball') },
+    { at: 0.205, hold: hold(-1, [-0.28, -0.02, -0.36], [0.1, 1, 0.2], [0.4, 0.5, -1], 'ball') },
+    { at: RELEASE, hold: hold(-1, [-0.19, -0.08, -0.66], [0, 0.8, -0.6], [0.2, -0.6, -1], 'ball') },
+    { at: 0.37, hold: hold(-1, [-0.11, -0.17, -0.82], [0.2, -0.1, -1], [0.3, -1, -0.1], 'open') },
     { at: 0.56, hold: hold(-1, [-0.08, -0.32, -0.7], [0.4, -0.5, -1], [0.3, -1, 0], 'open') }] },
   fling: { time: 0.34, speed: 36, keys: [
     { at: 0, hold: hold(-1, [-0.24, -0.15, -0.55], [0, 0.4, -1], [0.7, -0.7, 0], 'ball') }, { at: 0.12, hold: hold(-1, [-0.17, -0.14, -0.84], [0.1, 0.2, -1], [0.4, -1, 0], 'open') },
@@ -224,6 +232,7 @@ export class Grips {
     // Left hand: a gesture first, then what it holds, then the reload, then a steadying hand on the gun
     let left = this.b, key: string
     if (this.gesture) { along(GESTURES[this.gesture].keys, this.since, left); left.p.x += x; left.p.y += y; key = `${this.gesture} ${this.turn}` }
+    else if (b.launcher) { left = this.on(b.launcher, LAUNCHER, left); key = 'launcher' }
     else if (b.shield) { left = this.on(b.shield, STRAP, left); key = 'shield' }
     else if (b.second) { left = this.on(b.second, TRIGGER2[b.gun]!, left); left.p.x += b.lagX * 0.6; left.p.y += b.lagY * 0.6; key = 'second'; if (b.triggerSecond) left.shape = 'squeeze' }
     else if (b.swords[1]) { left = this.on(b.swords[1], HILT[1], left); key = 'sword' }

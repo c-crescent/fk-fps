@@ -248,16 +248,19 @@ export class TinkerHands {
     const flicker = 0.85 + 0.18 * Math.sin(time * 37) + 0.1 * Math.sin(time * 61 + 1.3) + (firing ? 0.45 + 0.12 * Math.sin(time * 83) : 0)
     this.pilot.scale.setScalar(flicker)
   }
-  /** Raised over the shoulder, and down in front of you at the moment it lands. */
-  swing(h: { lands: number; full: number; since: number } | undefined, drawn: number, blow: number, x: number, y: number): void {
+  /** Raised over the shoulder, and down in front of you at the moment it lands. `hold` freezes the beat a hit lands on. */
+  swing(h: { lands: number; full: number; since: number } | undefined, drawn: number, blow: number, x: number, y: number, time = 0, hold = 0): void {
     this.hammer.visible = !!h && drawn > 0.02
     if (!h || !this.hammer.visible) return
-    const k = h.lands > 0 ? 1 - h.lands / h.full : 0
+    const k = h.lands > 0 ? 1 - h.lands / h.full : 0, since = h.lands > 0 ? h.since : Math.max(0, h.since - hold)
     // 0 at rest, below 0 raised, 1 struck
-    const at = h.lands > 0 ? (k < 0.6 ? -Math.sin((k / 0.6) * Math.PI / 2) : lerp(-1, 1, ((k - 0.6) / 0.4) ** 2)) : h.since < 0.08 ? 1 : Math.max(0, 1 - (h.since - 0.08) / 0.22) ** 2
+    const at = h.lands > 0 ? (k < 0.6 ? -Math.sin((k / 0.6) * Math.PI / 2) : lerp(-1, 1, ((k - 0.6) / 0.4) ** 2)) : since < 0.08 ? 1 : Math.max(0, 1 - (since - 0.08) / 0.22) ** 2
     const up = Math.max(0, -at), down = Math.max(0, at)
+    // Tremble at the top of the wind-up, and a heavy dip when the head lands
+    const tremble = h.lands > 0 ? Math.sin(time * 62) * 0.018 * Math.max(0, (k - 0.3) / 0.7) : 0
+    const impact = h.lands <= 0 && since < 0.09 && since >= 0 ? Math.sin((since / 0.09) * Math.PI) : 0
     const e = 1 - drawn
-    this.hammer.position.set(0.27 - down * 0.17 + x + e * 0.18, -0.27 + up * 0.13 - down * 0.02 + y - e * 0.6, -0.48 - down * 0.14 - blow * 0.15 - e * 0.06)
-    this.hammer.setRotationFromEuler(this.turn.set(-0.45 + up * 0.95 - down * 1.15 - e * 0.45, 0.1, -0.12 + down * 0.35 - e * 0.5))
+    this.hammer.position.set(0.27 - down * 0.17 + x + e * 0.18 + tremble, -0.27 + up * 0.13 - down * 0.02 + y - e * 0.6 - impact * 0.045, -0.48 - down * 0.14 - blow * 0.15 - e * 0.06 + impact * 0.05)
+    this.hammer.setRotationFromEuler(this.turn.set(-0.45 + up * 0.95 - down * 1.15 - e * 0.45 - impact * 0.12, 0.1 + tremble * 1.4, -0.12 + down * 0.35 - e * 0.5 + impact * 0.1))
   }
 }

@@ -119,3 +119,16 @@ Written against version 0.4.1, focused on the player's viewmodel (`src/render/gu
 - Reload animation timings must keep matching `src/platform/reloads.ts` cues and `pushes()` shell counts.
 - Swords keep thumb-by-guard orientation, backhand thumb-down, and the first cut drawing back past rest.
 - `leaveHand` release timing (`RELEASE = 0.27`) matches the grenade/turret throw moment.
+
+## Implementation status (first-person pass, branch `first-person-animation-pass`)
+
+Done in the suggested order:
+
+1. Trigger/fire state + per-weapon shot feedback: `Weapon.pulling`, trigger-finger squeeze shape, recoil/muzzle smoke, brass casings (rifle/shotgun), sliding rifle bolt, separate revolver hammers, per-shot feedback, smooth flamethrower pilot flicker, auto-fire chatter.
+2. Viewmodel spring layer + movement coupling: damped look sway, landing spring, weapon-specific feel table, idle breathing, strafe lean, roll/dash tuck, Blink tuck, death drop (gun scene now renders through death), camera roll on Dodge Roll, slowed/phase-driven bob.
+3. Hand transitions: arced hold-to-hold transitions, finger-staggered curls, two-stage grab (open before closing), dynamic elbow breathing, left-hand lag behind the gun on steps.
+4. Draw/holster + shield lifecycle: 0.25 s eased swap from `ARMS.draw`/`HAMMER.draw` with gun stow arc and item rise arc, shield shatter shards, cracks at low health, reform scale/flash, catch pull-in, throw departure disc, twin-shotgun ghost toss.
+5. Sword polish: trail fades after the arc and flashes on hit, two ghost blade poses per hand, idle tip lag + breathing + edge glint, analytic wind-up handoff (no snap into the strike), hit-stop driven by a real hit count in the `slice` event, second-sword lag and scissor idle, `ARMS.dashTime` used for Dash Cut.
+6. Hammer, launcher and gestures: hammer wind-up tremble, impact dip, hit-stop from `hammerHit`, launcher braced by the left hand via a `LAUNCHER` hold + launch exhaust puffs, throw gesture wind-up and follow-through with a small camera punch.
+
+Reload cue timing in `platform/reloads.ts` intentionally keeps its own offsets because it subtracts each sound cut's hit time (`HIT`) to line the transient up with the animation keyframes.

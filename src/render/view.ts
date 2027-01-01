@@ -341,9 +341,9 @@ export class View {
           this.shake = Math.min(1, this.shake + 0.3)
           break
         case 'melee': this.gun.strike(); break
-        case 'throw': this.gun.sign('throw', world.special.color); break
-        case 'turretThrow': this.gun.sign('throw', 'turret'); break
-        case 'shieldThrow': this.gun.sign('fling'); break
+        case 'throw': this.gun.sign('throw', world.special.color); this.shake = Math.min(1, this.shake + 0.06); break
+        case 'turretThrow': this.gun.sign('throw', 'turret'); this.shake = Math.min(1, this.shake + 0.06); break
+        case 'shieldThrow': this.gun.sign('fling'); this.shake = Math.min(1, this.shake + 0.1); break
         case 'order': this.gun.sign('point'); break
         // It leaves the hand at its own side
         case 'toss': this.gun.toss(this.muzzle.set(e.x, e.y, e.z).applyMatrix4(this.camera.matrixWorldInverse).x < 0); break
@@ -437,7 +437,7 @@ export class View {
         case 'frozen': fx.burst(e.x, e.y, e.z, 0, 0.4, 0, 26, 5, 0.09, 0xbdf3ff); break
         case 'mend': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 12, 3.5, 0.06, TINKER_COLOR); break
         case 'boost': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 24, 6, 0.07, 0xffc21a); this.shake = Math.min(1, this.shake + 0.2); break
-        case 'hammerHit': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 14, 6, 0.05, 0xffe0a0); this.shake = Math.min(1, this.shake + 0.35); break
+        case 'hammerHit': this.gun.hammerHit(); fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 14, 6, 0.05, 0xffe0a0); this.shake = Math.min(1, this.shake + 0.35); break
         case 'turretBuild': this.gun.spent(); fx.burst(e.x, e.y, e.z, e.nx, e.ny, e.nz, 20, 4, 0.08, 0x8a8f94); break
         case 'turretUp': case 'droneUp': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 16, 4, 0.06, TINKER_COLOR); break
         // Shots of turrets and drones end at e; the way back from there leads to the muzzle
@@ -568,8 +568,9 @@ export class View {
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
       const hand = leftHand(world), pulling = alive && w.pulling && !w.stowed && w.reloading <= 0 && !w.melee
       const motion = { strafe: this.tilt, walking: this.bobAmount, roll: this.roll, tuck: Math.min(1, this.crouch / 0.75), blink: Math.min(1, this.glide.length() / 2), dead: this.fall }
-      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, hand, pulling, pulling && (!!world.dual || w.guns === 2 || !!w.twin), motion)
+      // Move the launcher before the hands, so the left hand braces its current place
       this.gun.updateLauncher(dt, world.rifle.salvo.aiming || world.rifle.salvo.out)
+      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, hand, pulling, pulling && (!!world.dual || w.guns === 2 || !!w.twin), motion)
       // Behind the scope the gun itself is out of sight
       if (scope < 0.6) { r.clearDepth(); r.render(this.gun.scene, this.gun.camera) }
     }

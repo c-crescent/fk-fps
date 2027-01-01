@@ -7,6 +7,8 @@ import { SwordView } from './swords'
 import { TinkerHands } from './tinkers'
 import { FxPool } from './fx'
 import { Spring } from './rig'
+import { ARMS } from '../content/reaver'
+import { HAMMER } from '../content/tinker'
 
 /** One gun in one hand, with its own recoil and muzzle flash. */
 interface Hand { group: THREE.Group; flash: THREE.Mesh; kick: number; kickV: number; flashTime: number; dip: number }
@@ -110,6 +112,7 @@ export class GunView {
   private readonly landS = new Spring()
   private readonly lagXS = new Spring(); private readonly lagYS = new Spring()
   private strikeTime = 1
+  private hammerHold = 0; private hammerHoldFor = 0
   /** Missile Volley's launcher at your left shoulder, folded away unless it is in use. */
   private readonly launcher = new THREE.Group()
   private out = 0; private launcherKick = 0
@@ -271,6 +274,8 @@ export class GunView {
   bump(): void { this.jolt = 1 }
   /** A sword cut landed on something; `power` is how many were struck. */
   swordHit(power: number): void { this.swords.hit(power) }
+  /** The hammer landed on something: freeze the blow for a beat. */
+  hammerHit(): void { this.hammerHoldFor = 0.06 }
   /** Moves everything but the guns. Call once per frame for the Reaver, with null when there is nothing. */
   private leftHand(dt: number, a: LeftHand | null, x: number, y: number): void {
     const ease = (k: number) => 1 - Math.exp(-k * dt)
@@ -329,11 +334,19 @@ export class GunView {
     if (tank) this.tinker.show(tank.fuel, tank.frost, this.clock, this.triggerR && this.tinker.gun.visible)
     // Extras rise out of the gun's lowered half of the swap
     const itemShow = Math.max(0, Math.min(1, (this.drawn - 0.35) / 0.65))
-    this.tinker.swing(a?.hammer, itemShow, this.blow, x, y)
+    this.tinker.swing(a?.hammer, itemShow, this.blow, x, y, this.clock, this.hammerHold)
     this.swords.update(dt, a?.sword, itemShow, this.blow, x, y)
   }
 
-  launcherFire(): void { this.launcherKick = 1 }
+  launcherFire(): void {
+    this.launcherKick = 1
+    // Exhaust puffs from the tube mouths at the left shoulder
+    for (let i = 0; i < 3; i++) this.puffs.push({
+      x: -0.52 + (Math.random() - 0.5) * 0.12, y: -0.1 + Math.random() * 0.06, z: -0.95 + Math.random() * 0.1,
+      vx: (Math.random() - 0.5) * 0.3, vy: 0.35 + Math.random() * 0.2, vz: 0.9 + Math.random() * 0.5 + i * 0.15,
+      age: 0, life: 0.4 + Math.random() * 0.2, size: 0.07 + Math.random() * 0.03,
+    })
+  }
   updateLauncher(dt: number, on: boolean): void {
     this.out += ((on ? 1 : 0) - this.out) * (1 - Math.exp(-14 * dt)); this.launcherKick *= Math.exp(-16 * dt)
     const l = this.launcher
@@ -392,7 +405,7 @@ export class GunView {
     const st = this.strikeTime, hit = st < 0.06 ? st / 0.06 : Math.max(0, 1 - (st - 0.06) / 0.26) ** 2
     this.blow = hit
     // Draw or stow over the sim's 0.25 s, eased; the gun leaves first, the item comes up after it
-    const wantDrawn = left?.sword?.out || left?.hammer?.out ? 1 : 0, drawStep = dt / 0.25, d0 = wantDrawn - this.drawT
+    const wantDrawn = left?.sword?.out || left?.hammer?.out ? 1 : 0, drawStep = dt / (left?.tank ? HAMMER.draw : ARMS.draw), d0 = wantDrawn - this.drawT
     this.drawT += Math.sign(d0) * Math.min(Math.abs(d0), drawStep); this.drawT = Math.max(0, Math.min(1, this.drawT))
     this.drawn = this.drawT * this.drawT * (3 - 2 * this.drawT)
     this.both += ((this.wantBoth || this.wantTwin ? 1 : 0) - this.both) * (1 - Math.exp(-16 * dt))
@@ -478,12 +491,14 @@ export class GunView {
     const gun = this.right.group, { wrist } = this, twirling = Math.abs(Math.sin(this.twirl / 2)) > 0.02
     wrist.position.copy(gun.position); wrist.quaternion.copy(gun.quaternion)
     if (twirling) { gun.rotateX(this.twirl); gun.position.add(this.pivot.set(0, -0.06, -0.012).applyQuaternion(wrist.quaternion)).sub(this.pivot.set(0, -0.06, -0.012).applyQuaternion(gun.quaternion)) }
+    if (left?.hammer && left.hammer.lands > 0) { this.hammerHold = 0; this.hammerHoldFor = 0 }
+    else if (this.hammerHoldFor > 0) { const d = Math.min(dt, this.hammerHoldFor); this.hammerHoldFor -= d; this.hammerHold += d }
     this.leftHand(dt, left, this.swayX + bobX * -0.6, -this.swayY + bobY * 0.6 + land)
     this.revolvers[0]!.drum.position.set(-0.066 * this.open, 0.012 - 0.012 * this.open, -0.04)
     const itemShow = Math.max(0, Math.min(1, (this.drawn - 0.35) / 0.65))
     const blades = itemShow > 0.02 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
     this.grips.update(dt, { gun: kind, right: gun, wrist, twirling, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && itemShow > 0.05 ? this.tinker.hammer : null,
-      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load, rounds: this.rounds, away, trigger: this.triggerR, triggerSecond: this.triggerL, lagX, lagY }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + land)
+      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load, rounds: this.rounds, away, trigger: this.triggerR, triggerSecond: this.triggerL, lagX, lagY, launcher: this.out > 0.05 ? this.launcher : null }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + land)
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-(this.loaded > 0 ? 6 : 30) * dt))
   }
 }
