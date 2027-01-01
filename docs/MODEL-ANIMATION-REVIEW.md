@@ -1,6 +1,6 @@
 # Enemy model and animation review
 
-Written 1 January 2027 against version 0.4.1. This is the reference for the model animation pass; the work list at the end tracks what was done.
+Written 1 January 2027 against version 0.4.1 and implemented in 0.4.2. This is the reference for the model animation pass; the work list at the end tracks what was done.
 
 ## How the models work
 

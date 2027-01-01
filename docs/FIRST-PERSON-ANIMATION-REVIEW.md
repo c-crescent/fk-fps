@@ -1,6 +1,6 @@
 # First-person animation review
 
-Written against version 0.4.1, focused on the player's viewmodel (`src/render/gun.ts`, `grips.ts`, `hands.ts`, `swords.ts`, `arms.ts`, `tinkers.ts`) and the movement/camera layer in `view.ts`. Companion to `MODEL-ANIMATION-REVIEW.md`.
+Written against version 0.4.1 and implemented in 0.4.2, focused on the player's viewmodel (`src/render/gun.ts`, `grips.ts`, `hands.ts`, `swords.ts`, `arms.ts`, `tinkers.ts`) and the movement/camera layer in `view.ts`. Companion to `MODEL-ANIMATION-REVIEW.md`.
 
 ## How the first-person layer is built
 
@@ -120,7 +120,7 @@ Written against version 0.4.1, focused on the player's viewmodel (`src/render/gu
 - Swords keep thumb-by-guard orientation, backhand thumb-down, and the first cut drawing back past rest.
 - `leaveHand` release timing (`RELEASE = 0.27`) matches the grenade/turret throw moment.
 
-## Implementation status (first-person pass, branch `first-person-animation-pass`)
+## Implementation status (first-person pass, 0.4.2)
 
 Done in the suggested order:
 

@@ -12,6 +12,19 @@ An animation pass for the machines and for your own hands and weapons. [Play it 
 - **Sword, shield, hammer and launcher:** sword trails fade and flash on hits, ghost blades smear the arc, hits briefly freeze and shake, two swords lag and scissor; the shield cracks, shatters, re-forms, is thrown from the hand and is caught coming back; the hammer freezes on impact; the launcher is braced by the left hand; throws wind up and follow through.
 - **Fixes:** machines can no longer lose their upper body to a bad per-instance index (Gunner, Stomper and several later kinds).
 
+### Known limits
+- The new machine and first-person animations have not been checked in a full run by a person yet.
+- Many numbers are first guesses, and full runs have not been balanced by playing yet. The newest are those of cycle 3 and the three hazards.
+- In simulated fights, Reaver's Double is by far its strongest shotgun upgrade against the Kestrel, and Deadeye's Free Reload clears waves about 20% faster than the other roll upgrades.
+- Reaver's sword cannot reach the Kestrel, so that fight is mostly for the shotgun.
+- The frame rate goals, 144 fps on an RTX 4070 laptop and 60 fps on an M2 MacBook Air, have not been confirmed for this version.
+- The run ends after the Swordmaster.
+- The Adder does not come back as a normal enemy in cycle 3.
+- Only classes unlock; every upgrade is available from the start.
+- There is one saved run, kept in your browser or in the Windows app. The two do not share it.
+- The Windows app has no certificate, so Windows may warn you when you install it: choose "More info", then "Run anyway".
+- Desktop only, with mouse and keyboard.
+
 ## 0.4.1 (1 January 2027)
 The Swordmaster, rebuilt. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser; the Windows app updates itself.
 
