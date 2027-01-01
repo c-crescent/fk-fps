@@ -3,11 +3,11 @@
 A roguelike first-person shooter in the browser. You fight through rooms of machines by reading their attacks and answering with movement. Every kill heals you, and after every wave you choose an upgrade.
 
 **[Play it here](https://c-crescent.github.io/fk-fps/)** on a desktop computer with a mouse and keyboard. There is nothing to install.
-For offline play, download `fk-fps-0.4.1.html` from the [0.4.1 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.4.1) and open it in your browser.
+For offline play, download `fk-fps-0.4.2.html` from the [0.4.2 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.4.2) and open it in your browser.
 
 **Windows app:** download the installer, `fk-fps-windows.exe`, from the [latest release](https://github.com/c-crescent/fk-fps/releases/latest). The app gets new versions of the game by itself and keeps your progress. It has no certificate, so Windows may warn you the first time: choose "More info", then "Run anyway". Progress from the browser does not carry over.
 
-This is version 0.4.1. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
+This is version 0.4.2. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
 
 ![Machines closing in, in room 1](docs/fight.png)
 

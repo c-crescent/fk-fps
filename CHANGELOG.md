@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2 (1 January 2027)
+An animation pass for the machines and for your own hands and weapons. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser; the Windows app updates itself.
+
+### What is new
+- **Machines animate their attacks more clearly.** Weak points stay pale while the charge glow moves to separate parts (lamps, bands, coils, barrels). Windups have real poses: the Scrapper coils and stretches its lunge, the Stomper's legs bend and splay and slam with squash, the Ram's wheels show their spin and rear onto its axle, the Mortar pumps a breech, the Gunner braces its tripod, and the bosses telegraph with wingtip flex, blade trails and Threshold ghosts.
+- **Every machine has idle life, spawns and flinches,** and a Finisher-ready machine pulses white. Dust, steam, sparks, muzzle puffs and smoke use pooled effects.
+- **First-person feedback:** the trigger finger pulls in, guns kick and chatter, the rifle bolt slides, revolver hammers move, muzzle smoke drifts and brass falls; the flamethrower pilot flickers smoothly.
+- **Your viewmodel has weight:** damped sway and landing springs, idle breathing, strafe lean, a weapon-specific feel, and a camera roll with a weapon tuck for Dodge Roll, Dash and Blink. Death drops the weapon instead of cutting it out.
+- **Hands move with arcs and bent fingers:** hold changes arc out and in, fingers curl in sequence, grabs open first, elbows breathe, and the left hand lags a step behind the gun.
+- **Sword, shield, hammer and launcher:** sword trails fade and flash on hits, ghost blades smear the arc, hits briefly freeze and shake, two swords lag and scissor; the shield cracks, shatters, re-forms, is thrown from the hand and is caught coming back; the hammer freezes on impact; the launcher is braced by the left hand; throws wind up and follow through.
+- **Fixes:** machines can no longer lose their upper body to a bad per-instance index (Gunner, Stomper and several later kinds).
+
 ## 0.4.1 (1 January 2027)
 The Swordmaster, rebuilt. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser; the Windows app updates itself.
 
