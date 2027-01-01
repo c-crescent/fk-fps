@@ -222,7 +222,6 @@ export class SwordArm extends Arm {
   private slice(t: Tuning): void {
     const { player: p, events, physics, weapon } = this.f, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), eye = p.y + PLAYER.eye
     this.since = 0
-    events.push('slice', p.x + fx, p.y + 1.2, p.z + fz)
     const struck: Foe[] = []
     for (const m of [...this.f.foes]) {
       if (!m.alive) continue
@@ -232,6 +231,7 @@ export class SwordArm extends Arm {
       if (!physics.sees(p.x, eye, p.z, a.x, centre(m), a.z)) continue
       struck.push(m); this.strike(m, t.damage * this.blade.damage, dx / flat, dz / flat)
     }
+    events.push('slice', p.x + fx, p.y + 1.2, p.z + fz, 0, 0, 0, struck.length, struck.length > 0)
     if (struck.length && this.has('swordFeed') && weapon.ammo < weapon.size(t)) { weapon.feed(ARMS.feed * struck.length, t); events.push('feed') }
     this.f.attacked?.(struck)
   }

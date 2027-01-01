@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { ARMS } from '../content/reaver'
 import type { LeftHand } from './gun'
 
 type Swords = NonNullable<LeftHand['sword']>
@@ -25,61 +26,113 @@ const LEFT: Cut = { ...RIGHT, y: -0.13, lean: 0.22, from: 0.4, to: RIGHT.from, r
 const WIDE: Cut = { x: 0.05, y: -0.24, roll: 0.3, from: -1.1, to: 1.2, wrist: 0, lean: 0.42, trail: 0.16, out: 0, rise: 0 }         // Dash Cut
 /** How far the hand is from the shoulder, and where on the blade the trail runs. */
 const ARM = 0.5, LONG = 1.25, TIP = 0.77 * LONG, MID = 0.5 * LONG
-const STRIKE = 0.1, SWEEP = 0.13, AFTER = 0.09, HOLD = 0.12, SEGMENTS = 28, DASH = 0.26
+const STRIKE = 0.1, SWEEP = 0.13, AFTER = 0.09, HOLD = 0.12, SEGMENTS = 28, DASH = ARMS.dashTime
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), step = new THREE.Quaternion()
+const smooth = (k: number): number => k * k * (3 - 2 * k)
+const clamp01 = (k: number): number => Math.max(0, Math.min(1, k))
 
 /** One sword at rest, blade up and out to the right, where the first cut comes from (the owner's picture). */
 const back = new THREE.Vector3(-0.6, -0.75, 0.42).normalize(), across = new THREE.Vector3(-back.y, back.x, 0).normalize()
 const REST: Pose = { p: new THREE.Vector3(0.12, -0.19, -0.44), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, new THREE.Vector3().crossVectors(back, across), back)) }
 /** Between the two cuts it waits low on the left, thumb down: where the backhand starts, but in sight. */
 const LOW = new THREE.Vector3(-0.15, -0.165, -0.54), FORWARD = -0.3
+const GHOSTS = 2
 
 /** One or two swords in your hands. The simulation decides when a cut lands; at that moment the blade crosses the middle of the screen. */
 export class SwordView {
-  private readonly hands: { blade: THREE.Object3D; trail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: Pose }[]
+  private readonly hands: { blade: THREE.Object3D; trail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; ghosts: THREE.Mesh[]; ghostMats: THREE.MeshBasicMaterial[]; glint: THREE.MeshBasicMaterial; at: Pose; fade: number }[]
   private turn = 0; private winding = false; private last = 9
   private readonly goal: Pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() }
+  private readonly ghostPose: Pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() }
+  private clock = 0
+  private hold = 0; private holdFor = 0; private hitFlash = 0
+  private tipX = 0; private tipY = 0
 
   constructor(scene: THREE.Object3D, sword: THREE.Object3D) {
     this.hands = [0, 1].map(() => {
       const g = new THREE.BufferGeometry(), index: number[] = []
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 6), 3).setUsage(THREE.DynamicDrawUsage))
       // Pale at the tip, purple inside, and nothing at the far end
-      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: SEGMENTS + 1 }, (_, i) => { const k = (i / SEGMENTS) ** 1.5; return [0.75, 0.55, 1, 0.95 * k, 0.32, 0.1, 1, 0.35 * k] }).flat(), 4))
-      for (let i = 0; i < SEGMENTS; i++) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
+      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: SEGMENTS + 1 }, (_, k) => { const t = (k / SEGMENTS) ** 1.5; return [0.75, 0.55, 1, 0.95 * t, 0.32, 0.1, 1, 0.35 * t] }).flat(), 4))
+      for (let k = 0; k < SEGMENTS; k++) index.push(2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2)
       g.setIndex(index)
-      const trail = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })), blade = sword.clone()
+      const trail = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })), blade = sword.clone()
       blade.scale.set(0.85, 0.85, LONG)
+      // Edge glint along the blade
+      const glint = new THREE.MeshBasicMaterial({ color: 0xffe8d0, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+      const glintMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.032, 0.56).rotateX(-Math.PI / 2).translate(0.012, 0.009, -0.4), glint)
+      blade.add(glintMesh)
+      // Two lagging ghost blades for the smear along the cut
+      const ghosts: THREE.Mesh[] = [], ghostMats: THREE.MeshBasicMaterial[] = []
+      for (let n = 0; n < GHOSTS; n++) {
+        const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.26 - n * 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+        const gh = sword.clone() as THREE.Mesh
+        gh.material = mat
+        gh.scale.set(0.85, 0.85, LONG); gh.visible = false; scene.add(gh)
+        ghosts.push(gh); ghostMats.push(mat)
+      }
       trail.frustumCulled = blade.visible = trail.visible = false; scene.add(blade, trail)
-      return { blade, trail, at: { p: new THREE.Vector3(0.27, -0.8, -0.45), q: new THREE.Quaternion() } }
+      return { blade, trail, ghosts, ghostMats, glint, at: { p: new THREE.Vector3(0.27, -0.8, -0.45), q: new THREE.Quaternion() }, fade: 0 }
     })
+  }
+
+  /** A cut landed on something: freeze the blur for a beat and flash the trail. */
+  hit(power: number): void {
+    if (power <= 0) return
+    this.hitFlash = 1
+    this.holdFor = Math.max(this.holdFor, Math.min(0.075, 0.032 + 0.014 * Math.min(3, power)))
   }
 
   /** `drawn`: how far the swords have replaced the shotgun, 0 to 1. `blow`: a melee strike with the hilt, 0 to 1. x and y sway with your steps. */
   update(dt: number, w: Swords | undefined, drawn: number, blow: number, x: number, y: number): void {
-    if (!w || drawn < 0.02) { for (const h of this.hands) h.blade.visible = h.trail.visible = false; this.turn = 0; this.winding = false; return }
+    this.clock += dt
+    this.hitFlash = Math.max(0, this.hitFlash - dt * 4.5)
+    if (!w || drawn < 0.02) {
+      for (const h of this.hands) {
+        h.blade.visible = h.trail.visible = false
+        for (const g of h.ghosts) g.visible = false
+        h.glint.opacity = 0; h.fade = 0
+      }
+      this.turn = 0; this.winding = false; this.hold = 0; this.holdFor = 0
+      return
+    }
+    // Each new cut resets the visual clock; a landed hit briefly holds it
+    if (w.lands > 0) { this.hold = 0; this.holdFor = 0 }
+    else if (this.holdFor > 0) { const d = Math.min(dt, this.holdFor); this.holdFor -= d; this.hold += d }
+    const since = w.lands > 0 ? w.since : Math.max(0, w.since - this.hold)
     // Every new cut comes from the other side; after a pause it starts over
     if (w.lands > 0 && !this.winding) this.turn = this.last > 1.3 ? 0 : this.turn + 1
     if (w.dashing) this.turn = 0
-    this.winding = w.lands > 0; this.last = w.since
+    this.winding = w.lands > 0; this.last = since
     this.dashed = w.dashing || (this.dashed && w.lands <= 0)
     const cut = this.dashed ? WIDE : w.two ? (this.turn % 2 ? OPEN : DOWN) : this.turn % 2 ? LEFT : RIGHT
-    const from = -(cut.cock ?? 0), strike = Math.min(cut.cock ? SWEEP : STRIKE, w.full * 0.55), now = w.lands > 0 ? -w.lands : w.since
+    const from = -(cut.cock ?? 0), strike = Math.min(cut.cock ? SWEEP : STRIKE, w.full * 0.55), now = w.lands > 0 ? -w.lands : since
     /** How far along the arc the blade is, `t` seconds after the cut landed. */
     const along = (t: number) => cut === WIDE ? Math.min(1, Math.max(0, t / DASH)) : t < -strike ? from : t < 0 ? from + (0.5 - from) * (1 + t / strike) ** 2 : t < AFTER ? 1 - 0.5 * (1 - t / AFTER) ** 2 : 1
-    const u = along(now), cutting = w.lands > 0 ? now > -strike : now < (cut === WIDE ? DASH : AFTER)
+    // Wind-up eases from the previous pose into the analytic arc, fully there before the strike window
+    const windWeight = w.lands > 0 ? smooth(clamp01((1 - w.lands / Math.max(0.05, w.full)) / 0.6)) : 1
     // After a cut it follows through, then waits in sight on the side it ended on, ready for the way back
-    const follow = w.lands <= 0 && w.since < (cut === WIDE ? DASH : 0) + HOLD, ready = !follow && w.since < (w.two ? 0.95 : 1.3) && this.last < 9 && (cut === DOWN || cut === RIGHT)
+    const follow = w.lands <= 0 && since < (cut === WIDE ? DASH : 0) + HOLD, ready = !follow && since < (w.two ? 0.95 : 1.3) && this.last < 9 && (cut === DOWN || cut === RIGHT)
+    // Tip lag from steps and breathing, only while the blade is not on the arc
+    const lagK = 1 - Math.exp(-6 * dt)
+    this.tipX += (x - this.tipX) * lagK; this.tipY += (y - this.tipY) * lagK
     this.hands.forEach((h, i) => {
       const m = i ? -1 : 1, { goal } = this
-      h.blade.visible = i === 0 || w.two; h.trail.visible = false
-      if (!h.blade.visible) return
-      if (cutting || w.lands > 0 || follow) this.pose(goal, cut, u, m, w.lands > 0 && !cutting && w.two ? 0.3 : 0)
+      h.blade.visible = i === 0 || w.two
+      for (const g of h.ghosts) g.visible = false
+      if (!h.blade.visible) { h.trail.visible = false; return }
+      // The second sword trails a hair behind on a two-sword cut
+      const lag = i && w.two ? 0.016 : 0
+      const nowI = now - lag, u = along(nowI)
+      const cuttingI = w.lands > 0 ? nowI > -strike : nowI < (cut === WIDE ? DASH : AFTER)
+      if (cuttingI || w.lands > 0 || follow) this.pose(goal, cut, u, m, w.lands > 0 && !cuttingI && w.two ? 0.3 : 0)
       else if (!w.two) {
         if (ready) { this.pose(goal, LEFT, 0, m, 0); goal.p.copy(LOW); goal.q.multiply(step.setFromAxisAngle(Y, FORWARD)) } else { goal.p.copy(REST.p); goal.q.copy(REST.q) }
+      } else {
+        const side = ready ? -m * 0.35 : m, scissor = Math.sin(this.clock * 1.3 + i * 1.7) * 0.025
+        goal.p.set(side * 0.27, -0.2, -0.47); goal.q.setFromEuler(new THREE.Euler(0.55, side * -0.2, (ready ? m * 0.6 : side * -0.3) + m * scissor))
       }
-      else { const side = ready ? -m * 0.35 : m; goal.p.set(side * 0.27, -0.2, -0.47); goal.q.setFromEuler(new THREE.Euler(0.55, side * -0.2, (ready ? m * 0.6 : side * -0.3))) }
-      const k = cutting ? 1 : 1 - Math.exp(-(w.lands > 0 ? 4 / Math.max(0.03, w.full - strike) : 16) * dt)
+      const k = w.lands > 0 ? windWeight : cuttingI ? 1 : 1 - Math.exp(-16 * dt)
       h.at.p.lerp(goal.p, k); h.at.q.slerp(goal.q, k)
       h.blade.position.copy(h.at.p); h.blade.quaternion.copy(h.at.q)
       h.blade.position.x += x; h.blade.position.y += y - (1 - drawn) * 0.6; h.blade.position.z -= i ? 0 : blow * 0.2
@@ -89,9 +142,33 @@ export class SwordView {
         h.blade.position.x += e * 0.16 * m; h.blade.position.z -= e * 0.08
         h.blade.quaternion.multiply(step.setFromAxisAngle(Z, -m * e * 0.55)).multiply(step.setFromAxisAngle(X, e * 0.3))
       }
-      const tail = along(now - cut.trail)
-      if ((cutting || w.lands <= 0) && u - tail > 0.01) { h.trail.visible = true; h.trail.position.set(x, y, 0); this.streak(h.trail, cut, tail, u, m) }
+      if (!cuttingI && w.lands <= 0) {
+        // Idle life: breathing and a tip that lags the steps
+        const sway = (this.tipX - x) * 1.8, breath = Math.sin(this.clock * 1.4 + i * 1.7) * 0.012
+        h.blade.quaternion.multiply(step.setFromAxisAngle(X, sway + breath)).multiply(step.setFromAxisAngle(Z, Math.sin(this.clock * 1.1 + i * 1.3) * 0.01))
+      }
+      h.glint.opacity = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(this.clock * 2.1 + i * 2)) + this.hitFlash * 0.55
+      // Trail: fade out after the arc rather than vanish; a hit makes it flash brighter
+      const tail = along(nowI - cut.trail), trailOn = u - tail > 0.01 && (cuttingI || (w.lands <= 0 && since < (cut === WIDE ? DASH : AFTER) + 0.09))
+      if (trailOn) {
+        h.trail.visible = true; h.trail.position.set(x, y, 0); this.streak(h.trail, cut, tail, u, m); h.fade = 1
+      } else if (h.trail.visible) {
+        h.fade -= dt * 4.2
+        if (h.fade <= 0) { h.trail.visible = false; h.fade = 0 }
+      }
+      h.trail.material.opacity = clamp01(h.fade * (1 + this.hitFlash * 0.9))
+      // Afterimages along the arc while it cuts
+      if (trailOn && h.blade.visible) {
+        for (let n = 0; n < GHOSTS; n++) {
+          const gh = h.ghosts[n]!, gm = h.ghostMats[n]!
+          const gu = along(nowI - 0.022 * (n + 1))
+          this.pose(this.ghostPose, cut, gu, m, 0)
+          gh.visible = true; gh.position.copy(this.ghostPose.p); gh.position.x += x; gh.position.y += y - (1 - drawn) * 0.6 + 0.0; gh.quaternion.copy(this.ghostPose.q)
+          gm.opacity = (0.27 - n * 0.11) * clamp01(h.fade) * (1 + this.hitFlash * 0.6)
+        }
+      }
     })
+    void this.tipY
   }
   /** The blade in this hand, or null when there is none out. */
   blade(i: number): THREE.Object3D | null { const b = this.hands[i]!.blade; return b.visible ? b : null }

@@ -269,6 +269,8 @@ export class GunView {
 
   /** A hit on the shield. */
   bump(): void { this.jolt = 1 }
+  /** A sword cut landed on something; `power` is how many were struck. */
+  swordHit(power: number): void { this.swords.hit(power) }
   /** Moves everything but the guns. Call once per frame for the Reaver, with null when there is nothing. */
   private leftHand(dt: number, a: LeftHand | null, x: number, y: number): void {
     const ease = (k: number) => 1 - Math.exp(-k * dt)
