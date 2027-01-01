@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Three new hazards.** Fuel drums blow up when you shoot them, steam vents throw you up to the high ground, and saws run back and forth in slots in the floor. All of them hurt machines too. Cycle 2 adds more of them to each room.
+- **A Windows app.** It gets new versions by itself and keeps your progress. Runs and unlocks from the browser do not carry over.
 
 ## 0.3 (1 January 2027)
 Music, hands you can see, saved runs, pictures on every upgrade card, and keys you can change. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.

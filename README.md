@@ -5,6 +5,8 @@ A roguelike first-person shooter in the browser. You fight through rooms of mach
 **[Play it here](https://c-crescent.github.io/fk-fps/)** on a desktop computer with a mouse and keyboard. There is nothing to install.
 For offline play, download `fk-fps-0.3.html` from the [0.3 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.3.0) and open it in your browser.
 
+**Windows app:** from the next version on, each [release](https://github.com/c-crescent/fk-fps/releases/latest) has an installer, `fk-fps-windows.exe`. The app gets new versions of the game by itself and keeps your progress. It has no certificate, so Windows may warn you the first time: choose "More info", then "Run anyway". Progress from the browser does not carry over.
+
 This is version 0.3. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
 
 ![Machines closing in, in room 1](docs/fight.png)
@@ -86,13 +88,15 @@ Everything in the room that hurts you is marked in yellow, and it hurts the mach
 - **Debug** opens the testing tools: a target range, a live tuning panel (T), frame stats (F), a stress test, and ways to start with any class, upgrade or room. Runs that use "Try" or "Start in" do not count towards unlocks.
 
 ## Development
-TypeScript, Three.js, Rapier and Vite. There is no server, and the game makes no network calls.
+TypeScript, Three.js, Rapier and Vite. There is no server, and the game makes no network calls; only the Windows app looks for updates, on GitHub.
 
     npm install
     npm run dev            # play while developing
     npm run build          # makes dist/index.html, a single file that also opens straight from disk
     npm test               # game rules, collisions, replays, one minute of 30-bot chaos
     npm run test:browser   # drives the built page with real input (needs Playwright and Chromium)
+
+The Windows app is in `desktop`; [HANDOFF.md](HANDOFF.md) says how it works.
 
 Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Settings > Pages > Source** set to **GitHub Actions** once.
 
@@ -102,6 +106,7 @@ Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Se
 | `src/sim` | The game itself at 120 steps per second; no graphics or browser code |
 | `src/render` | Three.js scene, effects, gun |
 | `src/platform` | Input, sound, music, settings, frame timing |
+| `desktop` | The Windows app around the game, and its updates |
 | `tools/music` | The song as code, and the script that renders it |
 | `src/ui` | HUD, tuning panel, reports |
 
