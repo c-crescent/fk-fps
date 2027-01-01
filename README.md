@@ -15,7 +15,7 @@ This is version 0.3. The game is still changing, and many of its numbers are fir
 1. Pick a class. Vector is open from the start.
 2. Clear 3 rooms of 3 waves. After each wave you choose 1 of 3 upgrade cards.
 3. Beat the Kestrel, a flying gunship. That wins the run.
-4. Start over, or press **E** to carry on into cycle 2 with the same build: nine harder waves with new machines, then the Adder, a mechanical snake. Beating it ends the run.
+4. Start over, or press **E** to carry on into cycle 2 with the same build: nine harder waves with new machines, then the Adder, a mechanical snake. Another **E** leads to cycle 3 and the Swordmaster. Beating it ends the run.
 
 If you die, you start again without your upgrades. Each Kestrel you destroy unlocks a random class. Unlocked classes stay open; your browser remembers them.
 
@@ -65,6 +65,10 @@ Every attack has a warning you can see and hear, and every attack can be dodged.
 | Lancer | 15 | Aims a line where you are heading, locks it, then fires | Stop or turn back once the line locks | Head |
 | Magnet | 18 | Drags you in, then bursts | Run straight away, or get something solid in between | Coils on its sides |
 | **Adder** | Boss after wave 18 | Broadsides, strikes, coils around you and plants shock traps. Splits in two at 30% health | Sidestep strikes, jump over its body to leave the coil, stay away from the traps | Vents along its back |
+| Scorcher | 19 | Walks up slowly and sweeps a wide flame after you | Back out of its reach, or run round behind it | Fuel tank on its back |
+| Sniper | 22 | From far away, a line creeps after you, blinks, and the shot hits at once | Keep running one way, or get behind something | Head |
+| Shrike | 25 | A drone bird that circles overhead, marks a spot and dives at it | Leave the circle; shoot it while it is stuck in the floor | Head |
+| **Swordmaster** | Boss after wave 27 | Dashes through you, slashes three times, spins after you and sends slashes along the floor. Draws a second sword at 30% health | Sidestep dashes, back away from slashes, run from the spin, jump over the flying slashes | Head |
 
 ## Hazards
 Everything in the room that hurts you is marked in yellow, and it hurts the machines too. The boss arenas have none.

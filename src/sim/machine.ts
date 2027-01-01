@@ -20,6 +20,9 @@ export interface Aim { x: number; y: number; z: number; vx: number; vz: number }
 /** A marked circle on the floor that goes off when it has filled up. `fill` runs from 0 to 1. */
 export interface Zone { on: boolean; x: number; y: number; z: number; slopeX: number; slopeZ: number; radius: number; fill: number }
 
+/** A marked piece of floor in front of a machine: with `half`, a fan that wide to each side (radians); without, a lane `wide` metres to each side. */
+export interface Fan { on: boolean; x: number; y: number; z: number; slopeX: number; slopeZ: number; yaw: number; half: number; wide: number; reach: number; fill: number }
+
 /** What a machine can see and use during a fight. */
 export interface FightContext {
   tick: number
@@ -42,6 +45,8 @@ export interface FightContext {
   fire(x: number, y: number, z: number, at: Aim, damage?: number, speed?: number): void
   /** A Squib's blast, which hurts other machines. */
   boom(x: number, y: number, z: number): void
+  /** Sends a blade of light along the floor. */
+  slash(x: number, y: number, z: number, yaw: number): void
   /** Leaves a shock trap on the floor. */
   plant: (x: number, z: number) => void
   /** Drops a cluster bomb. */
@@ -91,6 +96,8 @@ export abstract class Machine {
   alive = false
   /** The circle its attack marks, for kinds that have one. */
   zone: Zone | null = null
+  /** The fan or lane its attack marks, for kinds that have one. */
+  fan: Fan | null = null
   /** Seconds spent in the current state. */
   time = 0
   /** Distance walked, for leg animation. */
@@ -141,7 +148,7 @@ export abstract class Machine {
   tempt(p: Player): void {
     const l = p.lure
     if (l.left <= 0) { if (!this.attacking) this.lured = false; return }
-    if (this.lured || (this.attacking && (this.kind === 'kestrel' || this.kind === 'magnet' || this.kind === 'adder'))) return
+    if (this.lured || (this.attacking && (this.kind === 'kestrel' || this.kind === 'magnet' || this.kind === 'adder' || this.kind === 'swordmaster'))) return
     // An illusion draws every second machine, and all that stand closer to it than to you
     this.lured = l.all || this.index % 2 === 0 || Math.hypot(l.x - this.x, l.z - this.z) < Math.hypot(p.x - this.x, p.z - this.z)
   }
@@ -159,7 +166,7 @@ export abstract class Machine {
     this.vx = this.vy = this.vz = this.flash = this.detour = this.checkTime = this.time = 0
     this.side = this.rng.next() < 0.5 ? -1 : 1
     this.alive = true; this.grounded = this.planted = false; this.blockedFor = 0
-    if (this.zone) this.zone.on = false
+    this.unmark()
     this.begin(t)
     this.slowFor = this.frostFor = this.markFor = this.shockFor = this.fireFor = this.chill = 0; this.tempo = 1; this.fooled = this.lured = false; this.quarry = null; this.brittleFor = 0
     this.maxHp = this.hp; this.ripe = false; this.shoved = this.stunFor = this.steady = 0; this.tossed = false
@@ -206,7 +213,7 @@ export abstract class Machine {
     this.hp -= amount; this.flash = 1
     if (this.hp > 0) return false
     this.alive = false
-    if (this.zone) this.zone.on = false
+    this.unmark()
     this.solid(false)
     return true
   }
@@ -324,6 +331,20 @@ export abstract class Machine {
     const slope = this.physics.slopeAt(x, y, z)
     this.zone = Object.assign(this.zone ?? ({} as Zone), { on: true, x, y, z, slopeX: slope.x, slopeZ: slope.z, radius, fill: 0 })
   }
+
+  /** Marks a fan or a lane from its feet. */
+  protected sweep(half: number, wide: number, reach: number): void {
+    const slope = this.physics.slopeAt(this.x, this.y, this.z)
+    this.fan = Object.assign(this.fan ?? ({} as Fan), { on: true, x: this.x, y: this.y, z: this.z, slopeX: slope.x, slopeZ: slope.z, yaw: this.yaw, half, wide, reach, fill: 0 })
+  }
+  /** Whether someone this wide stands in its fan. */
+  protected inFan(at: { x: number; z: number }, wide = PLAYER.radius): boolean {
+    const f = this.fan!, dx = at.x - f.x, dz = at.z - f.z, d = Math.hypot(dx, dz)
+    if (d > f.reach + wide * 0.5) return false
+    const off = Math.atan2(dx, dz) - f.yaw
+    return d < wide || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < f.half + Math.asin(Math.min(1, (wide * 0.5) / d))
+  }
+  protected unmark(): void { if (this.zone) this.zone.on = false; if (this.fan) this.fan.on = false }
 
   protected face(angle: number, dt: number, rate = 12): void {
     const turn = angle - this.yaw

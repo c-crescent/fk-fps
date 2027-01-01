@@ -6,7 +6,7 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 [DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) every upgrade and its numbers, [CHANGELOG.md](CHANGELOG.md) what each version contains, [README.md](README.md) the player guide, commands and folders. This page only covers where things stand and what those files do not say.
 
 ## Where it stands
-**Version 0.3 is the current release.** The owner stays open to changing anything. A full run works: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2.
+**Version 0.3 is the current release.** The owner stays open to changing anything. A full run works: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2, then 3.
 
 | Part | State |
 |---|---|
@@ -18,13 +18,14 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Built: shotgun, Blink, Reap, and all three upgrade trees. The Shotgun tree (Shield, Sword, Double) and the Blink tree (Burst, Delayed, Extra Charge) are the owner's own design; the owner has not reviewed the rest |
 | Tinker | Built: flamethrower, turret, drone and all three trees, from the owner's list. Its numbers and the readings in UPGRADES.md are not reviewed |
 | Cycle 2 | Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has playtested the Adder and had it changed; the rest and the numbers are not reviewed |
+| Cycle 3 | Scorcher, Sniper, Shrike, 9 waves and the Swordmaster boss. The owner asked for the three kinds and the boss by what they do; names, looks, waves and numbers are first guesses, not reviewed. Came after 0.3 |
 
 Version 0.3 passes all 676 tests and the five browser checks.
 
 **Not yet confirmed by a person:** whether full runs with each class are fair and make you want another, how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 
 ## Next
-Changes from the owner's playtests of 0.3. Balance is on hold until the owner brings it up. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: cycle 3, which needs the Adder as a normal enemy; unlocks for upgrades; and stage 5 of DESIGN.md (saved runs, music and the Windows app are built).
+Changes from the owner's playtests of 0.3. Balance is on hold until the owner brings it up. Built from proposals the owner has not confirmed: cycle 2 apart from the Adder changes below, Reaver's Reap tree, and the numbers, some names and the listed readings of its Shotgun and Blink trees (UPGRADES.md). Double is by far its strongest variant against the Kestrel. Not started: the Adder as a normal enemy, which cycle 3 should have by the rules in DESIGN.md but the rooms with ramps and pits are too small for it; unlocks for upgrades; and stage 5 of DESIGN.md (saved runs, music and the Windows app are built).
 
 Open question: should shock tiles react to machines as well? They react only to the player now.
 
@@ -58,7 +59,8 @@ Open question: should shock tiles react to machines as well? They react only to 
 
 - Cycle 2's rules and numbers are first guesses, apart from the owner's Adder changes below. `f.wave` counts bosses (10 is the Kestrel, 20 the Adder); players see `waveNumber(f.wave)`. The waves are the `PLAN` table in `src/content/machines.ts`; "Start in" in the debug menu jumps to any room of it, with as many random cards as a run would have by then (`startAt` in `src/content/rooms.ts`).
 - After the owner's first playtest of the Adder: its halves are two machines with their own health and health bar (`mate` in `src/sim/adder.ts`, `bosses` in `src/sim/fight.ts`), and it splits the moment it falls to 30%, breaking off its attack. It plants shock traps (`src/sim/traps.ts`) that creep towards the player, stun, hurt at any height and pull you out of the air.
-- Helpers keep coming in both boss fights, up to 7 at once, and some of them shoot. The owner asked for this after outrunning the old, melee-only ones. Trap and helper numbers are first guesses; all are in the tuning panel (T).
+- Cycle 3: waves 21 to 30 as `f.wave` counts them. Floor fans and lanes are `Machine.fan` (drawn by `src/render/fans.ts`), flying slashes are `src/sim/cuts.ts`. `BOLDEST` in `src/sim/fight.ts` keeps the number of attackers at once from growing past cycle 2. Birds take turns of their own (role `air`). `tests/cycle3.test.ts` checks that every attack hurts and can be dodged on foot.
+- Helpers keep coming in all boss fights, up to 7 at once, and some of them shoot. The owner asked for this after outrunning the old, melee-only ones. Trap and helper numbers are first guesses; all are in the tuning panel (T).
 - The owner asked for a bigger, longer Adder: 12 segments, about 31 m. Its body stays 1.15 m high on purpose, because an ordinary jump has to clear it to get out of the coil; only the head is higher. The coil's radius fits the body's length, so the ring just closes.
 - The Adder's body follows the exact path of its head. Its head can only turn so far from its neck and backs out when wedged, or segments would overlap. `tests/adder.test.ts` measures this and prints how long the fight takes.
 

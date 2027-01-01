@@ -204,7 +204,7 @@ export class Blink extends Moves {
   private pull(m: Machine): void {
     const p = this.r.player, dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, big = heavy(m)
     // Bosses and big machines in the middle of an attack do not budge
-    if (m.kind === 'kestrel' || m.kind === 'adder' || (big && m.attacking)) return
+    if (m.kind === 'kestrel' || m.kind === 'adder' || m.kind === 'swordmaster' || (big && m.attacking)) return
     const far = d - (big ? BLINK.pullBigStop : BLINK.pullStop), v = Math.min(big ? BLINK.pullBigSpeed : BLINK.pullSpeed, far / 0.2)
     // What is left of the speed carries it the last bit
     if (far > 0) m.shove((dx / d) * v, (dz / d) * v, Math.max(0.05, Math.min(big ? BLINK.pullBigMost : BLINK.pullMost, far / v - 0.1)))

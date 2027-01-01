@@ -74,7 +74,7 @@ describe('saved runs', () => {
     expect(w.saved()).toBeNull()
   })
 
-  it('after the Kestrel it goes on in cycle 2 at full health; after the Adder nothing is left', () => {
+  it('after the Kestrel it goes on in cycle 2 at full health, and in cycle 3 after the Adder; after the Swordmaster nothing is left', () => {
     const w = start(); clear(w); pickTree(w)
     w.fight!.wave = 9; w.enter(3); clear(w)
     w.player.hp = 12
@@ -82,8 +82,10 @@ describe('saved runs', () => {
     expect([b.room, b.fight!.wave, b.player.hp, b.wonFor]).toEqual([0, 10, b.tuning.health, -1])
     until(b, () => b.fight!.wave === 11 && b.fight!.aliveCount > 0)
     b.fight!.wave = 19; b.enter(4); for (const m of b.fight!.machines) if (m.alive) m.damage(1e9)
-    clear(b)
-    expect(b.saved()).toBeNull()
+    clear(b); const d = reopen(b); expect([d.room, d.fight!.wave, d.player.hp]).toEqual([0, 20, d.tuning.health])
+    d.fight!.wave = 29; d.enter(5); for (const m of d.fight!.machines) if (m.alive) m.damage(1e9)
+    clear(d)
+    expect(d.saved()).toBeNull()
   })
 
   it('refuses damaged saves and anything this version does not have', () => {
@@ -92,7 +94,7 @@ describe('saved runs', () => {
     expect(broken(() => {})).not.toBeNull()
     for (const raw of [null, 3, 'x', {}, []]) expect(readRun(raw)).toBeNull()
     for (const change of [
-      (r: any) => { r.kit = 'nobody' }, (r: any) => { r.wave = 20 }, (r: any) => { r.wave = 1.5 }, (r: any) => { r.hp = null }, (r: any) => { r.hp = 0 }, (r: any) => { delete r.stats }, (r: any) => { delete r.build },
+      (r: any) => { r.kit = 'nobody' }, (r: any) => { r.wave = 30 }, (r: any) => { r.wave = 1.5 }, (r: any) => { r.hp = null }, (r: any) => { r.hp = 0 }, (r: any) => { delete r.stats }, (r: any) => { delete r.build },
       (r: any) => { r.build.paths.weapon = ['gone'] }, (r: any) => { r.build.seen.weapon = ['gone'] }, (r: any) => { r.build.owned = ['toString'] }, (r: any) => { r.build.sums = [['gone', 1]] }, (r: any) => { r.build.missed = {} },
       (r: any) => { r.wave = 10; r.choosing = true },
     ]) expect(broken(change), String(change)).toBeNull()

@@ -106,7 +106,7 @@ export class Hud {
     b.hud.classList.toggle('range', !f); if (!f && this.boss !== -1) { this.boss = -1; this.bossBox.hidden = true; b.hud.classList.remove('boss') } b.hud.classList.toggle('over', over)
     if (b.dead.hidden === over) {
       b.dead.hidden = !over
-      b.goOn.hidden = !world.canGoOn
+      b.goOn.hidden = !world.canGoOn; if (world.canGoOn) $('next-cycle').textContent = String(cycleOf(f!.wave) + 2)
       b.deadTitle.textContent = won ? 'Run complete' : 'Destroyed'
       if (over && f) {
         const { stats: n, build } = world, boss = ROOMS[world.room]!.name

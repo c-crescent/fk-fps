@@ -11,7 +11,7 @@ import { Rng } from '../src/sim/rng'
 import { World, type WorldOptions } from '../src/sim/world'
 
 beforeAll(initPhysics)
-type Pool = 'gunners' | 'stompers' | 'scrappers' | 'kestrels' | 'rams' | 'mortars' | 'lancers' | 'squibs'
+type Pool = 'gunners' | 'stompers' | 'scrappers' | 'kestrels' | 'rams' | 'mortars' | 'lancers' | 'squibs' | 'scorchers' | 'snipers' | 'shrikes' | 'swordmasters'
 /** Room 4 is an empty square; nothing arrives by itself. */
 const arena = (o: Partial<WorldOptions> = {}, tuning = {}) => {
   const w = new World({ ...T, health: 1e6, ...tuning }, { seed: 4, kit: 'tinker', fight: true, room: 3, ...o })
@@ -85,7 +85,7 @@ describe('turret', () => {
   it('Q takes it down again', () => { const w = arena(); place(w); run(w, 0.6); tap(w, { special: true }); expect(turret(w).state).toBe('off'); expect(w.turrets!.stock).toBe(0); run(w, T.turretCooldown + 0.1); expect(w.turrets!.stock).toBe(1) })
   it('machines go for it, and every kind of attack can hurt it', () => {
     const hurt = (kind: Pool, ahead: number, seconds = 14) => { const w = arena({}, { turretHealth: 1e5 }); alone(w); tap(w, { special: true, pitch: -0.1 }); run(w, 2.6); const i = turret(w); w.player.teleport(0, 0.05, 21); const index = w.fight![kind].findIndex((m) => m.index % 3 !== 2); const m = put(w, Math.max(0, index), ahead, 1, kind, 1e6, true); run(w, seconds); return { lost: i.most - i.hp, m } }
-    for (const [kind, ahead] of [['scrappers', 16], ['gunners', 24], ['lancers', 24], ['stompers', 18], ['mortars', 24], ['rams', 30], ['squibs', 18], ['kestrels', 26]] as const) expect(hurt(kind, ahead).lost, kind).toBeGreaterThan(5)
+    for (const [kind, ahead] of [['scrappers', 16], ['gunners', 24], ['lancers', 24], ['stompers', 18], ['mortars', 24], ['rams', 30], ['squibs', 18], ['kestrels', 26], ['scorchers', 15], ['snipers', 24], ['shrikes', 16], ['swordmasters', 18]] as const) expect(hurt(kind, ahead).lost, kind).toBeGreaterThan(5)
   }, 30000)
   it('comes back into your hands in a new room and when it falls into a pit', () => {
     const w = arena(); place(w); w.enter(1); expect(w.turrets!.stock).toBe(1); expect(turret(w).alive).toBe(false)

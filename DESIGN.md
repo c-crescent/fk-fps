@@ -21,7 +21,7 @@ Single player, desktop browser first, plus a Windows app that updates itself. No
 1. Pick a kit.
 2. Clear 3 rooms of 3 waves, choosing 1 of 3 upgrades after each wave. A room is one arena with its own layout; a wave is one fight, from the first spawn to the last kill.
 3. Beat the boss, which wins the run and completes a cycle.
-4. Stop, or carry on into the next cycle with the same build and full health, until death. There are two cycles so far, and beating the Adder ends the run.
+4. Stop, or carry on into the next cycle with the same build and full health, until death. There are three cycles so far, and beating the Swordmaster ends the run.
 
 Unlocks open new kits for later runs, never permanent power. Upgrades have no unlocks. You start with Vector; each Kestrel you destroy unlocks a random class that is still locked.
 Cycles get harder through more machines, tighter timing and nastier combinations, not extra enemy health.
@@ -36,7 +36,7 @@ A cycle is 9 waves (3 rooms of 3) and then a boss in its own arena.
 |---|---|---|---|
 | 1 | Stomper, Ram, Mortar | Kestrel | None |
 | 2 | Squib, Lancer, Magnet | Adder | Kestrel, one in every wave |
-| 3 | 3 to design | To design | Kestrel and Adder |
+| 3 | Scorcher, Sniper, Shrike | Swordmaster | Kestrel, one in every wave. The Adder is too big for the rooms with ramps and pits, so it does not come back yet |
 
 ## Kits
 Balanced by time to kill, magazine and reload, cooldown and duration.
@@ -67,15 +67,19 @@ The owner's own design: a class whose machines do much of the fighting. Its flam
 | Squib | Melee | Makes you give ground | Runs up, stops, and explodes after 0.8 s. Destroyed earlier, its blast still hurts the machines around it, but not you | Canister on its back |
 | Lancer | Ranged | Punishes running in a straight line | A line follows where you are heading for 0.6 s, locks for 0.35 s, then a very fast shot goes down it. Stop or turn back | Head |
 | Magnet | Heavy | Makes you run away from it | Hums for 0.8 s, drags you in for 1.5 s, then bursts 6 m around it. Walls stop both, and it only starts when you have a way out | The two coils on its sides |
+| Scorcher | Heavy | Takes ground away slowly | Lights up for 0.7 s, then burns a fan 8 m long for 2.5 s and turns it after you at 55° per second while it walks on. Walls stop the flame | The fuel tank on its back |
+| Sniper | Ranged | Punishes standing still and hopping back and forth; the opposite of the Lancer | A line creeps after you for 1.8 s, slower than you run, and blinks for the last 0.5 s. Then the shot hits at once. Losing sight of you for 0.35 s breaks it off | Head |
+| Shrike | Air | Makes you look up and keep moving | Flies in a flock, hangs in the air for 0.8 s over a marked circle, then dives into it. Stuck in the floor for 1.2 s afterwards | Head |
 
 ### Threat points
-Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6, Squib 2, Lancer 3, Magnet 6, Kestrel 8, Adder 9 (not used yet).
+Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6, Squib 2, Lancer 3, Magnet 6, Kestrel 8, Adder 9 (not used yet), Scorcher 5, Sniper 3, Shrike 2.
 - Difficulty ramps: steps get bigger as a run goes on, because upgrades add up unevenly. Steep steps come only now and then (every third wave), and every new machine arrives on one.
 - A new machine debuts alone, then comes as a pair in the next wave and stays the focus until another arrives.
 - Big machines take at most 60% of the points, so melee and ranged pressure never thins out.
 - A wave arrives in groups. The next group comes when half of the last one is destroyed, or after 12 seconds, so there is no dead air during a wave. The break belongs between waves only.
 - Cycle 2 is written out wave by wave (`PLAN` in `src/content/machines.ts`), because the formula was made for nine waves. The Squib arrives in wave 12, the Lancer in 15, the Magnet in 18. Its groups come a little sooner: at 60% left, or after 10 seconds.
-- Each room lets one more machine of each kind attack at once: Scrappers 3, 4, 5 and Gunners 2, 3, 4. Cycle 2 adds one more of each. Squibs share the Scrappers' turns, Lancers the Gunners'. Attacks also start closer together by the same factor, or the extra turns would go unused.
+- Cycle 3 is in the same table. Its machines arrive in the first wave of each room instead (Scorcher 19, Sniper 22, Shrike 25), so that each has a whole room to be learned in.
+- Each room lets one more machine of each kind attack at once: Scrappers 3, 4, 5 and Gunners 2, 3, 4. Cycle 2 adds one more of each. Squibs share the Scrappers' turns, Lancers and Snipers the Gunners'; Shrikes have turns of their own, two at once. Cycle 3 adds no more than cycle 2. Attacks also start closer together by the same factor, or the extra turns would go unused.
 
 ## Bosses
 ### Kestrel (cycle 1)
@@ -110,7 +114,23 @@ A mechanical snake, a head and eleven segments, about 31 m long. Its body is a m
 - Weak points: the vents on top of every second segment.
 - 20000 health. Helpers as with the Kestrel, but Squibs and Lancers come too.
 - Arena: 48 x 48 m, flat, four thick pillars, no hazards.
-- It has no version as a normal enemy yet. Cycle 3 needs one.
+- It has no version as a normal enemy yet.
+
+### Swordmaster (cycle 3)
+A tall duellist with a wide hat and one long sword, later two. It drops in from the roof and is never far from you. Numbers are in the Swordmaster group of the tuning panel.
+
+| Attack | Warning | Answer |
+|---|---|---|
+| **Dash**: 26 damage along a lane | Crouches for 0.75 s over the marked lane; the heading locks for the last 0.22 s | Step sideways out of the lane |
+| **Slashes**: three cuts of 16 damage, 4.8 m in front of it | Raises the sword for 0.6 s, then 0.45 s between cuts, each with its fan on the floor | Back away, or get behind it |
+| **Spin**: 12 damage every 0.4 s within 3.6 m, for 2.6 s | Spreads its arms for 0.8 s in a circle on the floor | Run: it follows slower than you. It is dizzy for 0.9 s afterwards |
+| **Flying slash**: 16 damage, a wide blade along the floor | Raises the sword over a marked lane | Jump over it, or step sideways |
+
+- Order: dash, slashes, flying slash, dash, spin. It walks up to you for slashes and steps back for flying ones.
+- **Second sword** at 30% health: three dashes and three flying slashes in a row, shorter rests and a faster spin.
+- Weak point: its head, from every side. Stuns and launches do nothing to it.
+- 18000 health. Helpers as before, and Snipers and Shrikes come too.
+- Arena: 42 x 48 m, flat, two rows of four slim pillars that stop blades.
 
 ## Rooms
 1. **Platforms** (48 x 56 m): a platform on each side, one by ramp and one by stairs, and a bridge to a high perch. Also the target range.

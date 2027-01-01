@@ -3,6 +3,12 @@
 ## Unreleased
 - **Three new hazards.** Fuel drums blow up when you shoot them, steam vents throw you up to the high ground, and saws run back and forth in slots in the floor. All of them hurt machines too. Cycle 2 adds more of them to each room.
 - **A Windows app.** It gets new versions by itself and keeps your progress. Runs and unlocks from the browser do not carry over.
+- **Cycle 3.** Beat the Adder and press E to carry on: nine harder waves and a new boss.
+- **Scorcher,** from wave 19: a slow, sturdy flamethrower. Back out of its reach, or run round to the fuel tank on its back.
+- **Sniper,** from wave 22: its line creeps after you from far away, and the shot hits the instant it fires. Keep running one way, or take cover.
+- **Shrike,** from wave 25: drone birds that circle overhead and dive at you, then get stuck in the floor for a moment.
+- **The Swordmaster** dashes, slashes, spins and sends slashes along the floor, and draws a second sword at 30% health.
+- "Start in" in the debug menu also jumps to every room of cycle 3 and to its boss.
 
 ## 0.3 (1 January 2027)
 Music, hands you can see, saved runs, pictures on every upgrade card, and keys you can change. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
