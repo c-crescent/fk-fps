@@ -105,8 +105,22 @@ const den: Room = {
   enemySpawns: [[-21, 0, -21], [0, 0, -22], [21, 0, -21], [-22, 0, 0], [22, 0, 0], [-21, 0, 21], [21, 0, 21], [0, 0, 0], [-9, 0, 22], [9, 0, 22]],
 }
 
+/** The Swordmaster's hall: two rows of slim pillars with open floor between them. */
+const hall: Room = {
+  name: 'Swordmaster', walls: { x: 21, z: 24 }, spawn: [0, 0.05, 20],
+  boxes: [
+    ...shell(21, 24),
+    ...mirror((s) => [-15, -5, 5, 15].flatMap((z): Box[] => [
+      { at: [s * 11, 4.3, z], size: [1.8, 8.6, 1.8], color: SAND },
+      { at: [s * 11, 0.2, z], size: [2.2, 0.4, 2.2], color: 0x34383c },
+    ])),
+    ...beams(21, 22, BEAM_GAP),
+  ],
+  enemySpawns: [[-18, 0, -21], [0, 0, -22], [18, 0, -21], [-19, 0, 0], [19, 0, 0], [-18, 0, 21], [18, 0, 21], [0, 0, 0], [-7, 0, 22], [7, 0, 22]],
+}
+
 /** Three rooms, then each cycle's arena. */
-export const ROOMS: readonly Room[] = [RANGE, island, terraces, arena, den]
+export const ROOMS: readonly Room[] = [RANGE, island, terraces, arena, den, hall]
 /** The first boss's arena. Every room from here on belongs to a boss. */
 export const BOSS_ROOM = 3
 /** The boss is the wave after the last room's. Its number also counts as a wave, so a cycle is this long. */
@@ -117,7 +131,7 @@ export const isBoss = (wave: number): boolean => wave > 0 && wave % LAST_WAVE ==
 /** Waves as the player counts them: without the bosses. */
 export const waveNumber = (wave: number): number => wave - cycleOf(wave)
 /** How many cycles there are. Beating the last one's boss ends the run for good. */
-export const CYCLES = 2
+export const CYCLES = 3
 /** The room a wave belongs to: every cycle goes through the same three, then to its boss. */
 export const roomOf = (wave: number): number => { const n = (wave - 1) % LAST_WAVE; return n === LAST_WAVE - 1 ? BOSS_ROOM + Math.min(CYCLES - 1, cycleOf(wave)) : Math.floor(n / WAVES_PER_ROOM) }
 /** For a start further on. From cycle 2 it comes with as many cards as a run would have by then: one for every wave, none for a boss. */

@@ -46,6 +46,10 @@ export class Summons {
   ring(x: number, y: number, z: number, from: number, to: number, up: number, amount: number): void {
     for (const s of this.list) { const d = Math.hypot(s.x - x, s.z - z); if (s.alive && d > from && d <= to && s.y + s.low - y < up && s.y - y > -0.6) this.harm(s, amount) }
   }
+  /** Everything a fan of fire or a blade passes over; the caller knows its shape. */
+  fan(y: number, up: number, amount: number, inside: (s: Summon) => boolean): void {
+    for (const s of this.list) if (s.alive && s.y + s.low - y < up && s.y + s.high > y - 1 && inside(s)) this.harm(s, amount)
+  }
   /** The first one touched by a small thing at this point. */
   at(x: number, y: number, z: number, wide: number): Summon | null {
     for (const s of this.list) if (s.alive && y > s.y + s.low - wide && y < s.y + s.high + wide && Math.hypot(s.x - x, s.z - z) < s.radius + wide) return s

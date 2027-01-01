@@ -296,7 +296,7 @@ try {
   })
   } else if (part === 'run') {
   await step('Fight starts', async () => { await page.click('#play'); await wait(() => __game.mode === 'play' && __game.world.fight?.wave === 1 && __game.world.fight.aliveCount > 0) })
-  await step('the third wave leads to room 2, wave 9 to the boss, its end to the win screen; E goes on to cycle 2 and the Adder, and a click starts a new run', async () => {
+  await step('the third wave leads to room 2, wave 9 to the boss, its end to the win screen; E goes on to cycle 2 and the Adder, then to cycle 3 and the Swordmaster, and a click starts a new run', async () => {
     const jump = (wave) => page.evaluate((n) => { const w = __game.world, f = w.fight; for (const m of f.machines) if (m.alive) m.damage(1e6); f.queue.length = f.due = 0; f.wave = n - 1; f.nextIn(0.1)
       const t = setInterval(() => { if (w.offer || w.wonFor >= 0) return clearInterval(t); w.player.hp = __game.tuning.health; if (f.wave === n) for (const m of f.machines) if (m.alive) m.damage(1e6) }, 30) }, wave)
     await jump(3); await wait(() => !!__game.world.offer && __game.world.fight.wave === 3); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
@@ -311,7 +311,12 @@ try {
     await get(() => { const a = __game.world.fight.boss; a.hp = a.maxHp * 0.25 }); await wait(() => __game.world.fight.bosses.length === 2); await page.waitForTimeout(300); await shot('15-split'); await heard('last'); assert.equal(await page.locator('#boss .bars > div:visible').count(), 2)
     await get(() => { const w = __game.world, p = w.player; w.fight.traps.plant(p.x, p.z, w.tuning, w.events) }); await wait(() => __game.world.player.stunFor > 0); await shot('16-stunned')
     await get(() => { __game.world.fight.bosses[0].damage(1e9) }); await page.waitForTimeout(400); await shot('17-half'); assert.equal(await get(() => __game.world.wonFor), -1); assert.match(await get(() => document.querySelectorAll('#boss b')[0].style.transform), /scaleX\(0\)/)
-    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); await get(() => { __game.tuning.health = 100 }); assert.equal(await page.innerText('#dead-title'), 'Run complete')
+    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); await get(() => { __game.tuning.health = 100 }); assert.equal(await page.innerText('#dead-title'), 'Run complete'); assert.match(await page.innerText('#go-on'), /cycle 3/)
+    await page.keyboard.press('KeyE'); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.fight.wave === 21 && __game.world.fight.aliveCount > 0); assert.equal(await page.innerText('#wave'), '19'); await shot('17-cycle-3')
+    await get(() => __game.world.enter(2)); await jump(29); await wait(() => !!__game.world.offer && __game.world.fight.wave === 29); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
+    await wait(() => __game.world.room === 5); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.kind === 'swordmaster' && __game.world.fight.boss.attacking); await shot('17-swordmaster'); await heard('boss'); assert.equal(await page.innerText('#boss span'), 'Swordmaster')
+    await get(() => { const k = __game.world.fight.boss; k.hp = k.maxHp * 0.3 }); await wait(() => __game.world.fight.boss.charged); await heard('last'); assert.equal(await get(() => document.querySelector('#boss').className), 'charged')
+    await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); await get(() => { __game.tuning.health = 100 }); assert.equal(await page.isVisible('#go-on'), false)
     await page.mouse.click(400, 300); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.tick < 600); await wait(() => document.querySelector('#dead').hidden)
   })
   await step('unlocks survive a reload; a run with a debug shortcut does not count, every further real Kestrel unlocks another class', async () => {

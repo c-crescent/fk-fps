@@ -5,6 +5,7 @@ import { GRENADE } from '../content/upgrades'
 import { Adder } from './adder'
 import { Bolts } from './bolts'
 import type { EventQueue } from './events'
+import { Cuts } from './cuts'
 import { Gunner } from './gunner'
 import { Kestrel } from './kestrel'
 import { Lancer } from './lancer'
@@ -17,11 +18,15 @@ import { PLAYER, type Player } from './player'
 import { Ram } from './ram'
 import type { Rng } from './rng'
 import { Scrapper } from './scrapper'
+import { Scorcher } from './scorcher'
 import { Shells } from './shells'
 import { Shocks } from './shocks'
+import { Shrike } from './shrike'
+import { Sniper } from './sniper'
 import { Squib } from './squib'
 import { Stomper } from './stomper'
 import { Summons } from './summons'
+import { Swordmaster } from './swordmaster'
 import { Traps } from './traps'
 
 /** Machines that keep coming during a boss fight, group after group: something to heal from, and some that shoot, so that running away is no answer. */
@@ -29,7 +34,11 @@ const HELP = { first: 4 }
 const HELPERS: MachineKind[][][] = [
   [['scrapper', 'scrapper', 'gunner'], ['gunner', 'scrapper', 'gunner'], ['scrapper', 'scrapper', 'scrapper', 'gunner']],
   [['scrapper', 'squib', 'gunner'], ['lancer', 'scrapper', 'scrapper'], ['gunner', 'squib', 'gunner'], ['scrapper', 'lancer', 'gunner']],
+  [['scrapper', 'scrapper', 'gunner'], ['shrike', 'scrapper', 'shrike'], ['sniper', 'scrapper', 'scrapper'], ['gunner', 'squib', 'shrike']],
 ]
+type Boss = Kestrel | Adder | Swordmaster
+/** Extra machines attacking at once never grow past this, however far you get. */
+const BOLDEST = 3
 const FIRST_BREAK = 1.5, BREAK = 2.5
 
 /** Path maps take a moment to build, so each room's are kept. */
@@ -50,6 +59,10 @@ export class Fight {
   readonly lancers: Lancer[]
   readonly magnets: Magnet[]
   readonly adders: Adder[]
+  readonly scorchers: Scorcher[]
+  readonly snipers: Sniper[]
+  readonly shrikes: Shrike[]
+  readonly swordmasters: Swordmaster[]
   /** The same machines by kind. */
   private readonly pools: Record<MachineKind, readonly Machine[]>
   /** Set by the world: what a Squib's blast does to the machines around it. */
@@ -57,12 +70,13 @@ export class Fight {
   /** Set by the world: a shock trap catches the player. False if nothing can hurt them right now. */
   zap: (x: number, z: number) => boolean = () => false
   /** The boss, from its arrival until it is destroyed. The Adder's halves are two of them. */
-  readonly bosses: (Kestrel | Adder)[] = []
+  readonly bosses: Boss[] = []
   private readonly fallen = new Set<Machine>()
   private helpIn = 0
   private helpNo = 0
   readonly traps: Traps
   readonly shells: Shells
+  readonly cuts: Cuts
   readonly machines: Machine[]
   readonly shocks = new Shocks()
   readonly bolts: Bolts
@@ -87,6 +101,7 @@ export class Fight {
   private waveTotal = 0
   private meleeGap = 0
   private shotGap = 0
+  private diveGap = 0
   private navGap = 0
   private navNode = -2
   private tallGap = 0
@@ -113,20 +128,25 @@ export class Fight {
     this.lancers = Array.from({ length: 5 }, (_, i) => new Lancer(physics, rng, 40 + i))
     this.magnets = [new Magnet(physics, rng, 45)]
     this.adders = [new Adder(physics, rng, 46), new Adder(physics, rng, 47)]
+    this.scorchers = Array.from({ length: 3 }, (_, i) => new Scorcher(physics, rng, 48 + i))
+    this.snipers = Array.from({ length: 4 }, (_, i) => new Sniper(physics, rng, 51 + i))
+    this.shrikes = Array.from({ length: 10 }, (_, i) => new Shrike(physics, rng, 55 + i))
+    this.swordmasters = [new Swordmaster(physics, rng, 65)]
     this.adders[0]!.mate = this.adders[1]!
-    this.pools = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars, kestrel: this.kestrels, squib: this.squibs, lancer: this.lancers, magnet: this.magnets, adder: this.adders }
+    this.pools = { scrapper: this.scrappers, gunner: this.gunners, stomper: this.stompers, ram: this.rams, mortar: this.mortars, kestrel: this.kestrels, squib: this.squibs, lancer: this.lancers, magnet: this.magnets, adder: this.adders, scorcher: this.scorchers, sniper: this.snipers, shrike: this.shrikes, swordmaster: this.swordmasters }
     this.machines = Object.values(this.pools).flat()
-    player.obstacles = [...this.stompers, ...this.rams, ...this.mortars, ...this.magnets, ...this.adders.flatMap((a) => a.segments)]
-    this.shells = new Shells(physics); this.traps = new Traps(physics)
+    player.obstacles = [...this.stompers, ...this.rams, ...this.mortars, ...this.magnets, ...this.scorchers, ...this.swordmasters, ...this.adders.flatMap((a) => a.segments)]
+    this.shells = new Shells(physics); this.traps = new Traps(physics); this.cuts = new Cuts(physics)
     this.wave = wave - 1
     this.bolts = new Bolts(physics)
     this.bolts.machines = this.machines
-    this.summons = this.bolts.summons = this.shells.summons = this.shocks.summons = new Summons(events)
+    this.summons = this.bolts.summons = this.shells.summons = this.shocks.summons = this.cuts.summons = new Summons(events)
     this.hurtShell = (amount, x, z) => hurt(amount, x, z, true)
     const maps = pathsOf(room)
     this.ctx = { tick: 0, t, nav: maps.nav, tallNav: maps.tallNav, bigNav: maps.bigNav, physics, player, ghost: this.ghost, machines: this.machines, summons: this.summons, events, hurt,
       fire: (x, y, z, at, damage, speed) => this.bolts.fire(x, y, z, at, t, events, damage, speed),
       boom: (x, y, z) => this.boom(x, y, z),
+      slash: (x, y, z, yaw) => this.cuts.fire(x, y, z, yaw),
       plant: (x, z) => this.traps.plant(x, z, t, events),
       bomb: (x, y, z, at) => this.shells.drop(x, y, z, at, t),
       stomp: (x, y, z, range) => this.shocks.fire(x, y, z, range),
@@ -139,14 +159,14 @@ export class Fight {
     const { nav, tallNav, bigNav } = pathsOf(room)
     this.room = room; this.nav = this.ctx.nav = nav; this.tallNav = this.ctx.tallNav = tallNav; this.bigNav = this.ctx.bigNav = bigNav
     this.navNode = -2; this.navGap = this.tallGap = this.bigGap = 0; this.past.length = 0
-    this.bolts.clear(); this.shells.clear(); this.shocks.clear(); this.traps.clear()
+    this.bolts.clear(); this.shells.clear(); this.shocks.clear(); this.traps.clear(); this.cuts.clear()
     this.bosses.length = 0; this.fallen.clear()
   }
 
   /** Starts the next wave this many seconds from now. */
   nextIn(seconds: number): void { this.pause = seconds }
 
-  get boss(): Kestrel | Adder | null { return this.bosses.find((b) => b.alive) ?? null }
+  get boss(): Boss | null { return this.bosses.find((b) => b.alive) ?? null }
   /** Which cycle this is, from 0. */
   get cycle(): number { return cycleOf(Math.max(1, this.wave)) }
   get aliveCount(): number { let n = 0; for (const m of this.machines) if (m.alive) n++; return n }
@@ -173,12 +193,12 @@ export class Fight {
     if (this.bigGap <= 0 && !lost && this.machines.some((m) => m.alive && ROLES[m.kind] === 'heavy')) { this.bigNav.aim(p.x, p.y, p.z); this.bigGap = 0.25 }
 
     // Attacks take turns: a limited number at once, never two of a kind starting on the same beat
-    this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT
+    this.meleeGap -= DT; this.shotGap -= DT; this.heavyGap -= DT; this.diveGap -= DT
     // Later rooms: more at once, and starting closer together, or the extra turns would never be used
-    const bolder = this.room >= BOSS_ROOM ? 0 : (this.room + this.cycle) * BOLDER
-    let melee = 0, shots = 0
+    const bolder = this.room >= BOSS_ROOM ? 0 : Math.min(BOLDEST, this.room + this.cycle) * BOLDER
+    let melee = 0, shots = 0, dives = 0
     let heavies = 0
-    for (const m of this.machines) if (m.attacking) { const role = ROLES[m.kind]; if (role === 'melee') melee++; else if (role === 'ranged') shots++; else heavies++ }
+    for (const m of this.machines) if (m.attacking) { const role = ROLES[m.kind]; if (role === 'melee') melee++; else if (role === 'ranged') shots++; else if (role === 'air') dives++; else heavies++ }
     p.crowded = false
     for (const m of this.machines) {
       if (!m.alive) continue
@@ -187,10 +207,10 @@ export class Fight {
       if (this.summons.list.length) this.divert(m, p, tick)
       if (m.helpless) m.hold(DT, ctx)
       else m.step(DT, ctx, lost ? false : role === 'heavy' ? heavies < 1 && p.stunFor <= 0 && this.heavyGap <= this.patience(m.kind)
-        : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
+        : role === 'ranged' ? this.shotGap <= 0 && shots < t.gunnerTurns + bolder : role === 'air' ? this.diveGap <= 0 && dives < t.shrikeTurns : this.meleeGap <= 0 && melee < t.scrapperTurns + bolder)
       if (!was && m.attacking) {
-        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst, magnet: t.magnetWindup + t.magnetPull, adder: 0 }[m.kind as 'ram'] / m.tempo + 0.9 }
-        else if (role === 'ranged') { shots++; this.shotGap = (t.gunnerGap * t.gunnerTurns) / (t.gunnerTurns + bolder) } else { melee++; this.meleeGap = (0.22 * t.scrapperTurns) / (t.scrapperTurns + bolder) }
+        if (role === 'heavy') { heavies++; this.lastTurn[m.kind] = this.seconds; this.heavyGap = { ram: t.ramWindup, stomper: t.stomperWindup, mortar: t.mortarWindup + (t.mortarShells - 1) * t.mortarGap, kestrel: t.kestrelWindup + t.kestrelBurst, magnet: t.magnetWindup + t.magnetPull, scorcher: t.scorcherWindup + t.scorcherBurn, adder: 0, swordmaster: 0 }[m.kind as 'ram'] / m.tempo + 0.9 }
+        else if (role === 'ranged') { shots++; this.shotGap = (t.gunnerGap * t.gunnerTurns) / (t.gunnerTurns + bolder) } else if (role === 'air') { dives++; this.diveGap = t.shrikeGap } else { melee++; this.meleeGap = (0.22 * t.scrapperTurns) / (t.scrapperTurns + bolder) }
       }
       if (role !== 'heavy' && Math.hypot(m.x - p.x, m.z - p.z) < PLAYER.radius + m.shape.radius + 0.1 && Math.abs(m.y - p.y) < 1) p.crowded = true
     }
@@ -198,6 +218,7 @@ export class Fight {
     this.bolts.step(DT, p, events, ctx.hurt)
     this.shocks.step(DT, p, t, ctx.hurt)
     this.shells.step(p, t, events, this.hurtShell)
+    this.cuts.step(DT, p, t, ctx.hurt)
     this.traps.step(DT, p, t, events, this.zap)
   }
 
@@ -209,7 +230,7 @@ export class Fight {
     if (m.attacking) return
     if (m.quarry && !m.quarry.alive) m.quarry = null
     if ((tick + m.index) % THINK_EVERY) return
-    const was = m.quarry, role = ROLES[m.kind], shoots = role === 'ranged' || m.kind === 'mortar' || m.kind === 'kestrel'
+    const was = m.quarry, role = ROLES[m.kind], shoots = role === 'ranged' || role === 'air' || m.kind === 'mortar' || m.kind === 'kestrel'
     m.quarry = null
     if (m.kind === 'adder' || m.kind === 'magnet' || m.index % 3 === 2) return
     let best = Math.hypot(p.x - m.x, p.z - m.z)
@@ -234,7 +255,7 @@ export class Fight {
   private patience(kind: MachineKind): number {
     const mine = this.lastTurn[kind] ?? -1
     let ahead = 0
-    for (const list of [this.stompers, this.rams, this.mortars, this.kestrels, this.magnets, this.adders]) {
+    for (const list of [this.stompers, this.rams, this.mortars, this.kestrels, this.magnets, this.adders, this.scorchers, this.swordmasters]) {
       const k = list[0]!.kind
       if (k !== kind && (this.lastTurn[k] ?? -1) < mine && list.some((m) => m.alive)) ahead++
     }
@@ -257,7 +278,7 @@ export class Fight {
     if (this.pause > 0) {
       this.pause -= DT
       if (this.pause <= 0 && this.room >= BOSS_ROOM && isBoss(this.wave + 1)) {
-        const k = this.room === BOSS_ROOM ? this.kestrels[0]! : this.adders[0]!
+        const k = [this.kestrels[0]!, this.adders[0]!, this.swordmasters[0]!][this.room - BOSS_ROOM]!
         this.wave++; this.helpIn = HELP.first; this.helpNo = 0; this.bosses.push(k)
         k.boss = true; k.spawn(0, 0, (p.z > 0 ? -1 : 1) * (k.kind === 'kestrel' ? 12 : 18), t)
         events.push('wave', 0, 0, 0, 0, 0, 0, this.wave)
@@ -296,7 +317,7 @@ export class Fight {
     }
     if (!this.boss) {
       this.bosses.length = 0; this.fallen.clear(); this.queue.length = this.due = 0
-      this.bolts.clear(); this.shells.clear(); this.traps.clear()
+      this.bolts.clear(); this.shells.clear(); this.traps.clear(); this.cuts.clear()
       for (const m of this.machines) if (m.alive) { m.damage(1e9); events.push('kill', m.x, m.centerY, m.z, 0, 0.5, 0, 0) }
       return
     }
@@ -305,7 +326,7 @@ export class Fight {
     if (this.helpIn > 0 || this.queue.length) return
     const groups = HELPERS[this.room - BOSS_ROOM]!, next = groups[this.helpNo % groups.length]!
     let there = 0
-    for (const m of this.machines) if (m.alive && !this.bosses.includes(m as Adder)) there++
+    for (const m of this.machines) if (m.alive && !this.bosses.includes(m as Boss)) there++
     if (there + next.length > t.helpMost) return
     this.helpNo++; this.helpIn = t.helpEvery
     this.queue.push(...next); this.due = this.queue.length

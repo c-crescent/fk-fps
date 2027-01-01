@@ -2,11 +2,11 @@
  * Every fight rests on a push and a pull: melee machines drive you out of a spot, straight-shot ranged
  * machines stop you from simply running away. Other machines build on top of that pair and never replace it.
  */
-export type Role = 'melee' | 'ranged' | 'heavy'
+export type Role = 'melee' | 'ranged' | 'heavy' | 'air'
 /** Every kind, in the order the 'kill' event numbers them. */
-export const KINDS = ['scrapper', 'gunner', 'stomper', 'ram', 'mortar', 'kestrel', 'squib', 'lancer', 'magnet', 'adder'] as const
+export const KINDS = ['scrapper', 'gunner', 'stomper', 'ram', 'mortar', 'kestrel', 'squib', 'lancer', 'magnet', 'adder', 'scorcher', 'sniper', 'shrike', 'swordmaster'] as const
 export type MachineKind = (typeof KINDS)[number]
-export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy', mortar: 'heavy', kestrel: 'heavy', squib: 'melee', lancer: 'ranged', magnet: 'heavy', adder: 'heavy' }
+export const ROLES: Record<MachineKind, Role> = { scrapper: 'melee', gunner: 'ranged', stomper: 'heavy', ram: 'heavy', mortar: 'heavy', kestrel: 'heavy', squib: 'melee', lancer: 'ranged', magnet: 'heavy', adder: 'heavy', scorcher: 'heavy', sniper: 'ranged', shrike: 'air', swordmaster: 'heavy' }
 
 export type Group = Record<MachineKind, number>
 const group = (some: Partial<Group>): Group => ({ ...(Object.fromEntries(KINDS.map((k) => [k, 0])) as Group), ...some })
@@ -27,7 +27,7 @@ export function arrivalOrder(g: Group): MachineKind[] {
  * How much pressure one machine adds, with a Scrapper as 1. Weighs how long it takes to destroy, how hard it hits
  * and how much it dictates where you go. Everything that sizes a fight counts in these points, never in heads.
  */
-export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5, kestrel: 8, squib: 2, lancer: 3, magnet: 6, adder: 9 }
+export const THREAT: Record<MachineKind, number> = { scrapper: 1, gunner: 2, stomper: 6, ram: 6, mortar: 5, kestrel: 8, squib: 2, lancer: 3, magnet: 6, adder: 9, scorcher: 5, sniper: 3, shrike: 2, swordmaster: 10 }
 export const threatOf = (g: Group): number => (Object.keys(g) as MachineKind[]).reduce((sum, k) => sum + g[k] * THREAT[k], 0)
 
 /**
@@ -56,7 +56,7 @@ const HEAVIES = [{ kind: 'stomper', from: 3, most: 3 }, { kind: 'ram', from: 6, 
 const HEAVY_SHARE = 0.6
 
 /**
- * Cycle 2 is written out by hand. The formula below was made for nine waves: past them the big machines are at their most, and
+ * Cycles 2 and 3 are written out by hand. The formula below was made for nine waves: past them the big machines are at their most, and
  * everything it adds becomes Scrappers and Gunners. At most three big kinds share a wave, because only one of them attacks at a time.
  */
 export const CYCLE_2 = 10
@@ -70,6 +70,16 @@ const PLAN: Group[] = [
   { scrapper: 20, gunner: 10, squib: 7, lancer: 4, stomper: 3, mortar: 3 },
   { scrapper: 19, gunner: 9, squib: 8, lancer: 5, stomper: 3, ram: 3 },
   { scrapper: 32, gunner: 13, squib: 10, lancer: 6, ram: 3, magnet: 1 },
+  // Cycle 3. Each new machine arrives in the first wave of a room, so all three get a room of their own to be learned in
+  { scrapper: 22, gunner: 10, squib: 6, lancer: 3, scorcher: 1, ram: 3 },
+  { scrapper: 22, gunner: 10, squib: 6, lancer: 4, scorcher: 2, mortar: 3 },
+  { scrapper: 24, gunner: 10, squib: 8, lancer: 4, scorcher: 3, stomper: 3 },
+  { scrapper: 24, gunner: 9, squib: 7, lancer: 4, sniper: 2, scorcher: 3, ram: 3 },
+  { scrapper: 25, gunner: 10, squib: 7, lancer: 4, sniper: 3, scorcher: 3, mortar: 3 },
+  { scrapper: 26, gunner: 10, squib: 8, lancer: 4, sniper: 4, scorcher: 3, stomper: 3 },
+  { scrapper: 26, gunner: 10, squib: 7, lancer: 4, sniper: 3, shrike: 4, scorcher: 3, ram: 3 },
+  { scrapper: 24, gunner: 10, squib: 8, lancer: 4, sniper: 4, shrike: 6, scorcher: 3, mortar: 3 },
+  { scrapper: 28, gunner: 12, squib: 8, lancer: 5, sniper: 4, shrike: 10, scorcher: 3, magnet: 1 },
 ].map((g) => group({ kestrel: 1, ...g }))
 
 /** Who appears in each wave, counted without the bosses. Spends the budget exactly and always satisfies hasFoundation(). */

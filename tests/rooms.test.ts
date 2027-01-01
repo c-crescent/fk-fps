@@ -118,11 +118,11 @@ describe('a run', () => {
     expect([1, 9, 11, 12, 19].map(waveNumber)).toEqual([1, 9, 10, 11, 18])
     const w = start({ wave: 13 }); clear(w); expect(w.offer).not.toBeNull(); w.choose(0); expect(w.room).toBe(1); expect(count(w, 'room')).toBe(1)
   })
-  it('after the first boss you can carry on: same build, full health, nine more cards, another boss, and then it is over', () => {
+  it('after a boss you can carry on: same build, full health, nine more cards, another boss; after the third it is over', () => {
     const w = start({ wave: LAST_WAVE, weapon: ['burst'] }), rooms: number[] = []; expect(w.canGoOn).toBe(false); clear(w); expect(w.canGoOn).toBe(true); w.player.hp = 5; w.goOn()
     expect(w.wonFor).toBe(-1); expect(w.player.hp).toBe(w.tuning.health); expect(w.build.summary().length).toBe(1); expect(w.room).toBe(0); let cards = 0
-    for (let wave = LAST_WAVE + 1; wave <= 2 * LAST_WAVE; wave++) { clear(w); expect(w.fight!.wave).toBe(wave); rooms.push(w.room); if (w.offer) { cards++; w.choose(0) } }
-    expect(rooms).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 4]); expect(cards).toBe(9); expect(w.wonFor).toBeGreaterThanOrEqual(0); expect(w.canGoOn).toBe(false); w.goOn(); expect(w.room).toBe(4)
+    for (let wave = LAST_WAVE + 1; wave <= 3 * LAST_WAVE; wave++) { if (wave === 2 * LAST_WAVE + 1) { expect(w.canGoOn).toBe(true); w.goOn() } clear(w); expect(w.fight!.wave).toBe(wave); rooms.push(w.room); if (w.offer) { cards++; w.choose(0) } }
+    expect(rooms).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 4, 0, 0, 0, 1, 1, 1, 2, 2, 2, 5]); expect(cards).toBe(18); expect(w.wonFor).toBeGreaterThanOrEqual(0); expect(w.canGoOn).toBe(false); w.goOn(); expect(w.room).toBe(5)
   })
   it('the Kestrel comes back as one of the crowd', () => {
     const w = start({ wave: 11 }), k = w.fight!.kestrels[0]!; k.boss = true; run(w, 40, {}, () => k.alive); expect(k.alive).toBe(true); expect(k.maxHp).toBe(900); expect(w.fight!.boss).toBeNull()

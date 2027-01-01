@@ -28,6 +28,11 @@ import { SQUIB_COLOR, SquibView } from './squibs'
 import { StatusView } from './status'
 import { ShotView } from './shots'
 import { ADDER_COLOR, AdderView } from './adders'
+import { FanView } from './fans'
+import { SCORCHER_COLOR, ScorcherView } from './scorchers'
+import { SHRIKE_COLOR, ShrikeView } from './shrikes'
+import { SNIPER_COLOR, SniperView } from './snipers'
+import { SWORDMASTER_COLOR, SwordmasterView } from './swordmasters'
 import { STOMPER_COLOR, StomperView } from './stompers'
 import { TINKER_COLOR, TinkerView } from './tinkers'
 import { TrapView } from './traps'
@@ -40,7 +45,7 @@ const ACCENT = 0xff4a1c
 const RAD = Math.PI / 180
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 /** Debris color by machine, in the order of the 'kill' event's value. */
-const KIND_COLORS = [ACCENT, 0x2b55d4, STOMPER_COLOR, RAM_COLOR, MORTAR_COLOR, KESTREL_COLOR, SQUIB_COLOR, LANCER_COLOR, MAGNET_COLOR, ADDER_COLOR]
+const KIND_COLORS = [ACCENT, 0x2b55d4, STOMPER_COLOR, RAM_COLOR, MORTAR_COLOR, KESTREL_COLOR, SQUIB_COLOR, LANCER_COLOR, MAGNET_COLOR, ADDER_COLOR, SCORCHER_COLOR, SNIPER_COLOR, SHRIKE_COLOR, SWORDMASTER_COLOR]
 
 export class View {
   readonly renderer: THREE.WebGLRenderer
@@ -52,10 +57,11 @@ export class View {
   private readonly sun = new THREE.DirectionalLight(); private readonly sky = new THREE.HemisphereLight()
   private readonly blast = new THREE.PointLight(0xffa765, 0, 14, 1.6)
   private torsos!: THREE.InstancedMesh; private heads!: THREE.InstancedMesh; private blobs!: THREE.InstancedMesh
-  private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView; mortars: MortarView; kestrels: KestrelView; squibs: SquibView; lancers: LancerView; magnets: MagnetView; adders: AdderView } | null = null
+  private crowd: { scrappers: ScrapperView; gunners: GunnerView; stompers: StomperView; rams: RamView; mortars: MortarView; kestrels: KestrelView; squibs: SquibView; lancers: LancerView; magnets: MagnetView; adders: AdderView; scorchers: ScorcherView; snipers: SniperView; shrikes: ShrikeView; swordmasters: SwordmasterView } | null = null
   private readonly shots = new ShotView()
   private readonly rings = new RingView()
   private readonly zones = new ZoneView()
+  private readonly fans = new FanView()
   private readonly traps = new TrapView()
   private readonly marks = new MarkView()
   private readonly hazards = new HazardView()
@@ -98,7 +104,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04
     Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 })
-    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.traps.group, this.shells.group, this.status.group, this.blinks.group, this.arms.group, this.hazards.group, this.marks.group, this.tinker.group)
+    this.scene.add(this.shots.group, this.rings.group, this.zones.group, this.fans.group, this.traps.group, this.shells.group, this.status.group, this.blinks.group, this.arms.group, this.hazards.group, this.marks.group, this.tinker.group)
     this.effects = new Effects(this.scene)
     this.applySettings()
   }
@@ -197,7 +203,7 @@ export class View {
   }
 
   /** Lines and markings that belong to a kind but not to its figure. */
-  private extras(c: NonNullable<View['crowd']>): THREE.Object3D[] { return [c.rams.lanes, c.kestrels.laser, c.lancers.lines, c.magnets.field, c.adders.lanes] }
+  private extras(c: NonNullable<View['crowd']>): THREE.Object3D[] { return [c.rams.lanes, c.kestrels.laser, c.lancers.lines, c.magnets.field, c.adders.lanes, c.scorchers.flames, c.snipers.lines, c.swordmasters.trails] }
 
   /** (Re)creates the target batches for a new world. */
   attach(world: World): void {
@@ -207,7 +213,8 @@ export class View {
     for (const c of this.crowd ? Object.values(this.crowd) : []) { this.scene.remove(c.group); c.dispose() }
     if (this.crowd) this.scene.remove(...this.extras(this.crowd))
     this.crowd = world.fight && { scrappers: new ScrapperView(world.fight.scrappers.length), gunners: new GunnerView(world.fight.gunners.length), stompers: new StomperView(world.fight.stompers.length), rams: new RamView(world.fight.rams.length), mortars: new MortarView(world.fight.mortars.length), kestrels: new KestrelView(world.fight.kestrels.length),
-      squibs: new SquibView(world.fight.squibs.length), lancers: new LancerView(world.fight.lancers.length), magnets: new MagnetView(world.fight.magnets.length), adders: new AdderView() }
+      squibs: new SquibView(world.fight.squibs.length), lancers: new LancerView(world.fight.lancers.length), magnets: new MagnetView(world.fight.magnets.length), adders: new AdderView(),
+      scorchers: new ScorcherView(world.fight.scorchers.length), snipers: new SniperView(world.fight.snipers.length), shrikes: new ShrikeView(world.fight.shrikes.length), swordmasters: new SwordmasterView() }
     if (this.crowd) for (const c of Object.values(this.crowd)) this.scene.add(c.group)
     if (this.crowd) this.scene.add(...this.extras(this.crowd))
     this.fall = 0
@@ -364,6 +371,21 @@ export class View {
         case 'surge': fx.burst(e.x, e.y + 0.7, e.z, 0, 0, 0, 60, 9, 0.08, 0x5fe6ff); this.shake = Math.min(1, this.shake + 0.4); break
         case 'zapped': fx.burst(e.x, e.y, e.z, 0, 0.6, 0, 40, 8, 0.09, 0xffe95c); this.shake = Math.max(this.shake, 0.7); break
         case 'split': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 90, 10, 0.16, ADDER_COLOR); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 40, 12, 0.08, 0xff8a2a); this.shots.explode(e.x, e.y, e.z, 2.5); this.shake = 1; break
+        // The shot ends at e; the way back leads to the muzzle
+        case 'crack': {
+          this.beamFrom.set(e.x - e.nx * e.value, e.y - e.ny * e.value, e.z - e.nz * e.value)
+          fx.tracer(this.beamFrom, e.x, e.y, e.z, 0.09, 0xff2a4a, 4); fx.tracer(this.beamFrom, e.x, e.y, e.z, 0.035, 0xffffff, 6)
+          fx.burst(this.beamFrom.x, this.beamFrom.y, this.beamFrom.z, e.nx, e.ny, e.nz, 14, 7, 0.06, 0xffc24a); fx.burst(e.x, e.y, e.z, -e.nx, -e.ny + 0.3, -e.nz, 18, 6, 0.06, 0x8a8f94)
+          break
+        }
+        case 'peck':
+          fx.burst(e.x, e.y + 0.1, e.z, 0, 0.8, 0, 22, 6, 0.09, 0x8a8f94); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.5, 0, 10, 8, 0.05, 0xffc24a)
+          this.shake = Math.min(1, this.shake + Math.max(0, 0.3 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 20))
+          break
+        case 'bladeDash': fx.burst(e.x, e.y - 1, e.z, -e.nx, 0.3, -e.nz, 34, 8, 0.1, 0x8a8f94); this.shake = Math.min(1, this.shake + 0.25); break
+        case 'bladeCut': this.crowd?.swordmasters.cut(); fx.burst(e.x + e.nx * 2.5, e.y, e.z + e.nz * 2.5, e.nx, 0.2, e.nz, 14, 7, 0.05, 0xffd0c0); break
+        case 'bladeWave': fx.burst(e.x, e.y, e.z, e.nx, 0.3, e.nz, 20, 7, 0.06, 0xff5a6a); break
+        case 'secondSword': fx.burst(e.x, e.y, e.z, 0, 0.5, 0, 60, 9, 0.08, 0xffd0c0); this.shake = Math.min(1, this.shake + 0.4); break
         case 'beam': this.shake = Math.min(1, this.shake + 0.35); break
         case 'rush': fx.burst(e.x, e.y - 0.6, e.z, 0, 0.6, 0, 22, 5, 0.1, 0x8a8f94); break
         case 'crash': {
@@ -500,10 +522,14 @@ export class View {
       this.crowd.lancers.update(world.fight.lancers, t.lancerAim, alpha)
       this.crowd.magnets.update(world.fight.magnets, t.magnetWindup, t.magnetRange, alpha)
       this.crowd.adders.update(world.fight.adders, t.adderGunWindup, t.adderBurst, t.strikeWindup, alpha, dt)
+      this.crowd.scorchers.update(world.fight.scorchers, t.scorcherWindup, t.scorcherBurn, t.scorcherReach, alpha)
+      this.crowd.snipers.update(world.fight.snipers, t.sniperAim, alpha)
+      this.crowd.shrikes.update(world.fight.shrikes, t.shrikeWindup, alpha)
+      this.crowd.swordmasters.update(world.fight.swordmasters, world.fight.cuts.items, t.slashReach, t.spinRadius, alpha, dt)
     }
     cam.updateMatrixWorld(); this.shots.update(world, alpha, dt, cam)
     this.marks.update(world, alpha, cam)
-    this.zones.update(world.fight?.machines)
+    this.zones.update(world.fight?.machines); this.fans.update(world.fight?.machines)
     this.traps.update(world.fight?.traps.items, t, alpha, dt)
     this.rings.update(world.fight?.shocks.items, alpha)
     this.hazards.update(world.hazards.tiles)

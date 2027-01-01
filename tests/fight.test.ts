@@ -485,6 +485,15 @@ describe('waves', () => {
     expect([10, 11, 12, 13, 14, 15, 16, 17, 18].map(waveBudget)).toEqual([62, 66, 78, 83, 88, 102, 107, 112, 128])
   })
 
+  it('of cycle 3: still at most three big kinds and 60% of the points for them, and never weaker than the wave three before', () => {
+    for (let n = 19; n <= 27; n++) {
+      const g = waveGroup(n), big = KINDS.filter((k) => ROLES[k] === 'heavy' && g[k]); expect(big.length, `wave ${n}`).toBeLessThanOrEqual(3); expect(g.kestrel).toBe(1)
+      expect(big.reduce((sum, k) => sum + g[k] * THREAT[k], 0) / threatOf(g), `wave ${n}`).toBeLessThanOrEqual(0.6)
+      if (n > 21) expect(waveBudget(n), `wave ${n}`).toBeGreaterThan(waveBudget(n - 3))
+    }
+    expect([19, 20, 21, 22, 23, 24, 25, 26, 27].map(waveBudget)).toEqual([94, 99, 113, 115, 118, 127, 130, 134, 144])
+  })
+
   it('bring the first mortar in wave 9, and can start later for testing', () => {
     expect(waveGroup(8).mortar).toBe(0); expect(waveGroup(9).mortar).toBe(1)
     const w = make({ startWave: 7 }); run(w, 2); expect(w.fight!.wave).toBe(7)

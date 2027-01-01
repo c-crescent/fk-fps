@@ -377,6 +377,19 @@ async function start(): Promise<void> {
         case 'trapOn': sound.play('zap', 0.08 + near * 0.25, pan); break
         case 'zapped': sound.play('zap', 0.95, 0, 0); hud.announce('Stunned', 0.6); break
         case 'split': sound.play('crash', 0.9, 0, 0); sound.play('raise', 0.8, 0, 0); hud.announce('It splits in two'); break
+        case 'torch': sound.play('torch', 0.4 + near * 0.5, pan, 0.02); hud.point(e.x, e.z, false); break
+        case 'scorch': sound.play('flame', 0.35 + near * 0.6, pan * 0.8, 0.08); break
+        case 'snipe': sound.play('snipe', 0.55, pan, 0); hud.point(e.x, e.z, false); break
+        case 'snipeHot': sound.play('snipeHot', 0.5, pan, 0); hud.point(e.x, e.z, false); break
+        case 'crack': sound.play('crack', 0.7, pan * 0.6, 0.04); break
+        case 'screech': sound.play('screech', 0.3 + near * 0.5, pan, 0.05); hud.point(e.x, e.z, false); break
+        case 'peck': sound.play('smack', 0.25 + near * 0.5, pan * 0.7, 0.1); break
+        case 'crouch': sound.play('shing', 0.5 + near * 0.3, pan, 0.03); hud.point(e.x, e.z, false); break
+        case 'bladeRaise': sound.play('shing', (e.value ? 0.3 : 0.5) + near * 0.2, pan, 0.08); hud.point(e.x, e.z, false); break
+        case 'bladeDash': sound.play('leap', 0.9, pan * 0.5, 0.04); sound.play('swoosh', 0.8, pan * 0.5); break
+        case 'bladeCut': case 'bladeSpin': sound.play('swoosh', 0.45 + near * 0.5, pan * 0.7, 0.1); break
+        case 'bladeWave': sound.play('swoosh', 0.8, pan * 0.5, 0.05); sound.play('zap', 0.3, pan * 0.5); break
+        case 'secondSword': sound.play('shing', 1, 0, 0); sound.play('raise', 0.7, 0, 0); hud.announce('Second sword'); break
         case 'charge': sound.play('charge', 0.2 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'bolt': sound.play('bolt', 0.2 + near * 0.4, pan); break
         case 'boltWall': sound.play('wall', 0.7 * near, pan); break

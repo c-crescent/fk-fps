@@ -7,7 +7,7 @@ import { RELOAD_CLIPS } from './reloads'
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
   | 'coil' | 'hiss' | 'fuse' | 'sight' | 'sightLock' | 'hum' | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'mark' | 'missile' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam' | 'flash' | 'slam'
-  | 'flame' | 'gas' | 'pew' | 'zip' | 'ratchet' | 'clang'
+  | 'torch' | 'snipe' | 'snipeHot' | 'crack' | 'screech' | 'shing' | 'swoosh' | 'flame' | 'gas' | 'pew' | 'zip' | 'ratchet' | 'clang'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -87,6 +87,16 @@ const RECIPES: Record<Exclude<SoundName, 'hit' | 'weak'>, [seconds: number, make
   flash: [0.45, () => (t, p) => (noise() * Math.exp(-t * 60) + (Math.sin(TAU * 2350 * t) + Math.sin(TAU * 3530 * t) * 0.5) * 0.28 * Math.exp(-t * 9)) * 0.7 * (1 - p)],
   // Shorter and drier than the Stomper's, so the two are never confused
   slam: [0.4, () => { let lp = 0, ph = 0; return (t, p) => { lp += (noise() - lp) * (0.45 * (1 - p) ** 3 + 0.02); ph += (46 + 150 * Math.exp(-t * 32)) / 44100; return Math.tanh((lp * 1.8 * Math.exp(-t * 14) + Math.sin(ph * TAU) * 1.5 * Math.exp(-t * 12)) * 1.6) * 0.85 * (1 - p) } }],
+  // A hiss of gas, three sparks, and it catches
+  torch: [0.7, () => { let lp = 0; return (t, p) => { const n = noise(), q = (t * 6) % 1; lp += (n - lp) * (p < 0.7 ? 0.7 : 0.15); return (p < 0.7 ? (n - lp) * 0.3 + n * 0.5 * Math.exp(-q * 30) : lp * 2.2 * Math.sin(((p - 0.7) / 0.3) * Math.PI)) * Math.min(1, t * 20) } }],
+  // A low pulse that comes faster and faster, unlike the Lancer's climbing whine
+  snipe: [1.3, () => { let ph = 0; return (t, p) => { ph += (3 + 7 * p) / 44100; return Math.sin(TAU * 220 * t) * Math.exp(-(ph % 1) * 6) * 0.5 * (0.5 + 0.5 * p) } }],
+  snipeHot: [0.5, () => (t) => (Math.sin(TAU * 1320 * t) + Math.sin(TAU * 1980 * t) * 0.5) * 0.3 * ((t * 12) % 1 < 0.5 ? 1 : 0)],
+  crack: [0.7, () => { let lp = 0, ph = 0; return (t, p) => { const n = noise(); lp += (n - lp) * 0.12; ph += (50 + 260 * Math.exp(-t * 30)) / 44100; return Math.tanh((n * 1.6 * Math.exp(-t * 45) + lp * 2.6 * Math.exp(-t * 7) + Math.sin(ph * TAU) * Math.exp(-t * 14)) * 1.5) * 0.8 * (1 - p) } }],
+  // A bird's cry that falls into the dive
+  screech: [0.55, () => { let ph = 0; return (t, p) => { ph += (2500 - 900 * p + 260 * Math.sin(TAU * 31 * t)) / 44100; return ((ph % 1) * 2 - 1 + noise() * 0.5) * 0.24 * Math.sin(Math.PI * p ** 0.5) } }],
+  shing: [0.7, () => (t, p) => (Math.sin(TAU * (2600 + 500 * p) * t) + Math.sin(TAU * (3910 + 700 * p) * t) * 0.6 + noise() * 0.5 * Math.exp(-t * 25)) * 0.22 * Math.min(1, t * 25) * Math.exp(-t * 4) * (1 - p)],
+  swoosh: [0.3, () => { let lp = 0; return (_t, p) => { lp += (noise() - lp) * (0.08 + 0.5 * Math.sin(p * Math.PI) ** 2); return lp * 1.5 * Math.sin(Math.PI * p ** 0.6) } }],
   // Overlap: one starts every tenth of a second while the flame burns
   flame: [0.3, () => { let a = 0, b = 0; return (_t, p) => { const n = noise(); a += (n - a) * 0.22; b += (n - b) * 0.025; return Math.tanh((a * 0.9 + b * 3.4) * 1.3) * 0.7 * Math.sin(p * Math.PI) } }],
   gas: [0.3, () => { let a = 0, b = 0; return (_t, p) => { const n = noise(); a += (n - a) * 0.75; b += (n - b) * 0.18; return (a - b) * 0.42 * Math.sin(p * Math.PI) } }],

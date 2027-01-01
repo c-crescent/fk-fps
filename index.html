@@ -34,7 +34,7 @@
     <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or move the mouse and click</p>
     <div id="card-owned"></div>
   </div>
-  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><dl id="dead-stats"></dl><p id="dead-build"></p><p id="unlocked" hidden></p><p id="go-on" hidden><kbd data-key="melee">E</kbd> Carry on into cycle 2 with this build</p><p class="next"><kbd data-key="reload">R</kbd> or <span id="again-fire">click</span>: go again <kbd>Esc</kbd> menu</p></div>
+  <div id="dead" hidden><h2 id="dead-title">Destroyed</h2><p id="dead-text"></p><dl id="dead-stats"></dl><p id="dead-build"></p><p id="unlocked" hidden></p><p id="go-on" hidden><kbd data-key="melee">E</kbd> Carry on into cycle <span id="next-cycle">2</span> with this build</p><p class="next"><kbd data-key="reload">R</kbd> or <span id="again-fire">click</span>: go again <kbd>Esc</kbd> menu</p></div>
   <div id="keys"><span data-debug-key="KeyT"><kbd>T</kbd> tune feel</span> <span data-debug-key="KeyF"><kbd>F</kbd> frame stats</span> <kbd>Esc</kbd> menu</div>
 </div>
 
@@ -67,7 +67,7 @@
     <label for="s-weapon"><span id="weapon-name">Try a rifle</span> <select id="s-weapon"><option value="">None</option></select></label>
     <label for="s-movement">Try a movement <select id="s-movement"><option value="">None</option></select></label>
     <label for="s-special"><span id="special-try">Try a grenade</span> <select id="s-special"><option value="">None</option></select></label>
-    <label for="s-room">Start in <select id="s-room"><option value="">Room 1</option><option value="4">Room 2, wave 4</option><option value="7">Room 3, wave 7</option><option value="10">Boss: the Kestrel</option><option value="11">Cycle 2: room 1, wave 10</option><option value="14">Cycle 2: room 2, wave 13</option><option value="17">Cycle 2: room 3, wave 16</option><option value="20">Cycle 2 boss: the Adder</option></select></label>
+    <label for="s-room">Start in <select id="s-room"><option value="">Room 1</option><option value="4">Room 2, wave 4</option><option value="7">Room 3, wave 7</option><option value="10">Boss: the Kestrel</option><option value="11">Cycle 2: room 1, wave 10</option><option value="14">Cycle 2: room 2, wave 13</option><option value="17">Cycle 2: room 3, wave 16</option><option value="20">Cycle 2 boss: the Adder</option><option value="21">Cycle 3: room 1, wave 19</option><option value="24">Cycle 3: room 2, wave 22</option><option value="27">Cycle 3: room 3, wave 25</option><option value="30">Cycle 3 boss: the Swordmaster</option></select></label>
     <p>Runs that use "Try" or "Start in" do not count towards unlocks.</p>
     <h2>Unlocks</h2>
     <label class="check"><input id="s-all-kits" type="checkbox"> Play every class</label>
