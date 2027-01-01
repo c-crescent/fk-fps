@@ -1,12 +1,12 @@
 # Hand-off
 
-For whoever picks the project up next. Last updated for version 0.3, 1 January 2027.
+For whoever picks the project up next. Last updated for version 0.4, 1 January 2027.
 
 fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https://c-crescent.github.io/fk-fps/.
 [DESIGN.md](DESIGN.md) holds the design, [UPGRADES.md](UPGRADES.md) every upgrade and its numbers, [CHANGELOG.md](CHANGELOG.md) what each version contains, [README.md](README.md) the player guide, commands and folders. This page only covers where things stand and what those files do not say.
 
 ## Where it stands
-**Version 0.3 is the current release.** The owner stays open to changing anything. A full run works: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2, then 3.
+**Version 0.4 is the current release.** The owner wants any tweaks to it as patches (0.4.1 and so on). The owner stays open to changing anything. A full run works: 9 waves over 3 rooms, a card after each wave, then the Kestrel boss. Beating it wins the run, and E on the win screen carries on into cycle 2, then 3.
 
 | Part | State |
 |---|---|
@@ -18,9 +18,9 @@ fk-fps is a single-player roguelike FPS for desktop browsers. Play it at https:/
 | Reaver | Built: shotgun, Blink, Reap, and all three upgrade trees. The Shotgun tree (Shield, Sword, Double) and the Blink tree (Burst, Delayed, Extra Charge) are the owner's own design; the owner has not reviewed the rest |
 | Tinker | Built: flamethrower, turret, drone and all three trees, from the owner's list. Its numbers and the readings in UPGRADES.md are not reviewed |
 | Cycle 2 | Squib, Lancer, Magnet, 9 waves and the Adder boss. The owner has playtested the Adder and had it changed; the rest and the numbers are not reviewed |
-| Cycle 3 | Scorcher, Sniper, Shrike, 9 waves and the Swordmaster boss. The owner asked for the three kinds and the boss by what they do; names, looks, waves and numbers are first guesses, not reviewed. Came after 0.3 |
+| Cycle 3 | Scorcher, Sniper, Shrike, 9 waves and the Swordmaster boss. The owner asked for the three kinds and the boss by what they do; names, looks, waves and numbers are first guesses, not reviewed. New in 0.4 |
 
-Version 0.3 passes all 676 tests and the five browser checks.
+Version 0.4 passes all 719 tests and the five browser checks.
 
 **Not yet confirmed by a person:** whether full runs with each class are fair and make you want another, how Deadeye and its upgrades feel and sound, how damage fall-off plays for both classes, how long the Kestrel fight lasts with upgrades, and the real frame rate of the latest build on the two target computers.
 

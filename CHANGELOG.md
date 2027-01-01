@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4 (1 January 2027)
+A third cycle with a new boss, hazards you can turn on the machines, and a Windows app. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser, or install `fk-fps-windows.exe` from this release.
+
+### What is new
 - **Three new hazards.** Fuel drums blow up when you shoot them, steam vents throw you up to the high ground, and saws run back and forth in slots in the floor. All of them hurt machines too. Cycle 2 adds more of them to each room.
 - **A Windows app.** It gets new versions by itself and keeps your progress. Runs and unlocks from the browser do not carry over.
 - **Cycle 3.** Beat the Adder and press E to carry on: nine harder waves and a new boss.
@@ -9,6 +12,18 @@
 - **Shrike,** from wave 25: drone birds that circle overhead and dive at you, then get stuck in the floor for a moment.
 - **The Swordmaster** dashes, slashes, spins and sends slashes along the floor, and draws a second sword at 30% health.
 - "Start in" in the debug menu also jumps to every room of cycle 3 and to its boss.
+
+### Known limits
+- Many numbers are first guesses, and full runs have not been balanced by playing yet. The newest are those of cycle 3 and the three hazards.
+- In simulated fights, Reaver's Double is by far its strongest shotgun upgrade against the Kestrel, and Deadeye's Free Reload clears waves about 20% faster than the other roll upgrades.
+- Reaver's sword cannot reach the Kestrel, so that fight is mostly for the shotgun.
+- The frame rate goals, 144 fps on an RTX 4070 laptop and 60 fps on an M2 MacBook Air, have not been confirmed for this version.
+- The run ends after the Swordmaster.
+- The Adder does not come back as a normal enemy in cycle 3.
+- Only classes unlock; every upgrade is available from the start.
+- There is one saved run, kept in your browser or in the Windows app. The two do not share it.
+- The Windows app has no certificate, so Windows may warn you when you install it: choose "More info", then "Run anyway".
+- Desktop only, with mouse and keyboard.
 
 ## 0.3 (1 January 2027)
 Music, hands you can see, saved runs, pictures on every upgrade card, and keys you can change. [Play it here](https://c-crescent.github.io/fk-fps/) in a desktop browser.
