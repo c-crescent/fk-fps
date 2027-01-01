@@ -11,6 +11,8 @@ export interface Settings {
   /** Which keys do what. */
   keys: Keys
   volume: number
+  /** The music's own volume, under `volume`. */
+  music: number
   /** The class to play next. */
   kit: KitId
   /** Aim down sights while the button is held, instead of switching on and off. */
@@ -34,7 +36,7 @@ export const PRESETS = {
 } as const satisfies Record<string, Partial<Settings>>
 
 const isMac = /Mac/i.test(navigator.userAgent)
-export const defaultSettings = (): Settings => ({ sensitivity: 2.5, fov: 100, keys: defaultKeys(), volume: 0.6, kit: 'vector', holdAim: false, rifleSound: 'heavy', debug: false, allKits: false, theme: 'dark', reticle: 1, ...PRESETS[isMac ? 'balanced' : 'high'] })
+export const defaultSettings = (): Settings => ({ sensitivity: 2.5, fov: 100, keys: defaultKeys(), volume: 0.6, music: 0.5, kit: 'vector', holdAim: false, rifleSound: 'heavy', debug: false, allKits: false, theme: 'dark', reticle: 1, ...PRESETS[isMac ? 'balanced' : 'high'] })
 
 const KEY = 'gray-room:v1'
 interface Saved { settings: Settings; tuning: Tuning }
@@ -51,6 +53,7 @@ export function load(): Saved {
     settings.fov = num(s.fov ?? (raw.tuning as { fov?: unknown } | undefined)?.fov, 70, 125, settings.fov)
     settings.keys = readKeys(s.keys)
     settings.volume = num(s.volume, 0, 1, settings.volume)
+    settings.music = num(s.music, 0, 1, settings.music)
     settings.resolution = num(s.resolution, 0.4, 1, settings.resolution)
     settings.reticle = num(s.reticle, 0, 2, settings.reticle)
     if (isKit(s.kit)) settings.kit = s.kit

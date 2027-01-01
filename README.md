@@ -70,6 +70,7 @@ Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Roo
 - **Dark** or **Light** changes the rooms and the menus. Dark is the default.
 - **High (Windows)** and **Balanced (Mac)** set resolution, shadows and effects together. If the game stutters, lower the resolution first.
 - **Reticle rows** sets how clearly the two curved rows at the crosshair show: right click above, Shift below, and the reload circle between them.
+- **Music** has its own volume, next to the overall one. All the way down is off.
 - **Field of view** goes from 70° to 125°, measured across a 16:9 screen. The default is 100°.
 - Mouse sensitivity uses the same scale as Counter-Strike.
 - **Keys:** click a key, then press the new key or mouse button. If something else uses it, the two swap. Ctrl and Cmd cannot be used, because the browser closes the page on Ctrl+W.
@@ -91,7 +92,8 @@ Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Se
 | `src/content` | Room layout, upgrades and every feel value (data only) |
 | `src/sim` | The game itself at 120 steps per second; no graphics or browser code |
 | `src/render` | Three.js scene, effects, gun |
-| `src/platform` | Input, sound, settings, frame timing |
+| `src/platform` | Input, sound, music, settings, frame timing |
+| `tools/music` | The song as code, and the script that renders it |
 | `src/ui` | HUD, tuning panel, reports |
 
 To make tuned values permanent, use **Copy values** in the tuning panel and update `src/content/tuning.ts`.
@@ -104,4 +106,4 @@ To make tuned values permanent, use **Copy values** in the tuning panel and upda
 | [HANDOFF.md](HANDOFF.md) | For developers: current state, decisions, and how to add to and release the game |
 
 ## Credits
-Models and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The weak-point hit sound was supplied by the owner and its license is not confirmed, see [SOURCES.md](src/assets/SOURCES.md). The reload sounds are cut from Pixabay recordings, see [SOURCES.md](src/assets/reloads/SOURCES.md). The Big Shoulders font is under the SIL Open Font License.
+Models, the music and most sounds are generated in code. The recorded gunshots are CC0, see [SOURCES.md](src/assets/guns/SOURCES.md). The weak-point hit sound was supplied by the owner and its license is not confirmed, see [SOURCES.md](src/assets/SOURCES.md). The reload sounds are cut from Pixabay recordings, see [SOURCES.md](src/assets/reloads/SOURCES.md). The Big Shoulders font is under the SIL Open Font License.

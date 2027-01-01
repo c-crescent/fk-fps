@@ -1,0 +1,30 @@
+{
+ "samples": 1344000,
+ "bars": 16,
+ "mix": {
+  "pick": {
+   "cards": 1.288
+  },
+  "wave": {
+   "cards": 0.389,
+   "start": 0.708
+  },
+  "mid": {
+   "cards": 0.321,
+   "start": 0.804,
+   "more": 0.804
+  },
+  "end": {
+   "start": 0.832,
+   "more": 0.832,
+   "full": 0.832
+  },
+  "boss": {
+   "boss": 0.871
+  },
+  "last": {
+   "boss": 0.891,
+   "last": 0.891
+  }
+ }
+}
