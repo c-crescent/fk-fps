@@ -52,6 +52,17 @@ export class Slots {
 }
 /** Frame-rate independent approach from a to b. */
 export const damp = (a: number, b: number, rate: number, dt: number): number => a + (b - a) * (1 - Math.exp(-rate * dt))
+/** A damped spring for viewmodel motion: follows a target with weight and overshoot. */
+export class Spring {
+  x = 0; v = 0
+  constructor(x = 0) { this.x = x }
+  step(target: number, dt: number, stiffness = 150, damping = 16): number {
+    const n = Math.max(1, Math.min(12, Math.ceil(dt / 0.005))), h = dt / n
+    for (let i = 0; i < n; i++) { const a = -stiffness * (this.x - target) - damping * this.v; this.v += a * h; this.x += this.v * h }
+    return this.x
+  }
+  kick(v: number): void { this.v += v }
+}
 export const easeOut = (k: number): number => 1 - (1 - k) ** 2
 /** Overshooting ease for spawns and impacts: 0 at 0, 1 at 1. */
 export const back = (k: number): number => { const c = 1.70158, x = Math.min(1, Math.max(0, k)) - 1; return 1 + (c + 1) * x * x * x + c * x * x }

@@ -40,7 +40,7 @@ export class SwordView {
   private turn = 0; private winding = false; private last = 9
   private readonly goal: Pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() }
 
-  constructor(scene: THREE.Scene, sword: THREE.Object3D) {
+  constructor(scene: THREE.Object3D, sword: THREE.Object3D) {
     this.hands = [0, 1].map(() => {
       const g = new THREE.BufferGeometry(), index: number[] = []
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 6), 3).setUsage(THREE.DynamicDrawUsage))

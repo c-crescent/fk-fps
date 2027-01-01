@@ -134,7 +134,7 @@ export class Grips {
   private tossed = 9
   private readonly a = blank(); private readonly b = blank()
 
-  constructor(scene: THREE.Scene, gun: THREE.Object3D, magazine: THREE.BufferGeometry, paint: THREE.Material) {
+  constructor(scene: THREE.Object3D, gun: THREE.Object3D, magazine: THREE.BufferGeometry, paint: THREE.Material) {
     this.hands = new HandsView(scene)
     this.magazine = new THREE.Mesh(magazine, paint)
     const round = (r: number, l: number, x: number, y: number, z: number, color: number) => painted(new THREE.CylinderGeometry(r, r, l, 8).rotateX(Math.PI / 2).translate(x, y, z), color)

@@ -141,7 +141,7 @@ export class HandsView {
   private readonly geometry: THREE.BufferGeometry; private readonly slots: number[]
   private kit?: KitId
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Object3D) {
     const { geometry, slots } = build()
     this.geometry = geometry; this.slots = slots
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(slots.length * 3), 3))

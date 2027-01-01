@@ -77,6 +77,7 @@ export class View {
   /** How much the scope enlarges the view right now; 1 without it. */
   magnified = 1
   private crouch = 0
+  private roll = 0
   private fall = 0
   private readonly o = new THREE.Object3D()
   private readonly color = new THREE.Color()
@@ -496,6 +497,9 @@ export class View {
     y += by - this.crouch - this.dip - this.fall * 1.2
     const side = p.vx * Math.cos(yaw) - p.vz * Math.sin(yaw)
     this.tilt += (Math.max(-1.6, Math.min(1.6, side / t.runSpeed)) - this.tilt) * (1 - Math.exp(-9 * dt))
+    // A Dodge Roll rolls the camera with the roll, then settles
+    const rolling = p.dashTimer > 0 && p.grounded && p.moves.roll
+    this.roll += (((rolling ? (Math.abs(side) > 0.5 ? Math.sign(side) : 1) * 0.6 : 0)) - this.roll) * (1 - Math.exp(-16 * dt))
     const s = this.shake * this.shake * t.screenShake * 0.03
 
     if (orbit === undefined) {
@@ -504,7 +508,7 @@ export class View {
       cam.rotation.set(
         pitch + lerp(w.prevPunchPitch, w.punchPitch, alpha),
         yaw + lerp(w.prevPunchYaw, w.punchYaw, alpha),
-        -this.tilt * t.strafeTilt * RAD + this.fall * 0.5 + (Math.random() - 0.5) * s, 'YXZ')
+        -this.tilt * t.strafeTilt * RAD + this.fall * 0.5 + this.roll + (Math.random() - 0.5) * s, 'YXZ')
     } else {
       cam.position.set(Math.sin(orbit) * 15, 6.8 + Math.sin(orbit * 0.7), 15 + Math.cos(orbit) * 6)
       cam.lookAt(-3, 1.6, -8)
@@ -554,13 +558,14 @@ export class View {
 
     const r = this.renderer
     r.info.reset(); r.clear(); r.render(this.scene, cam)
-    if (showGun && alive) {
+    if (showGun) {
       const inv = dt > 0 ? 1 / dt : 0
-      const reload = w.reloading > 0 && !w.stowed ? w.reloaded + 0.001 : 0
+      const reload = alive && w.reloading > 0 && !w.stowed ? w.reloaded + 0.001 : 0
       this.gun.missing = w.size(world.tuning) - w.ammo; this.gun.kit = world.kit; this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
-      const hand = leftHand(world), pulling = w.pulling && !w.stowed && w.reloading <= 0 && !w.melee
-      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, hand, pulling, pulling && (!!world.dual || w.guns === 2 || !!w.twin))
+      const hand = leftHand(world), pulling = alive && w.pulling && !w.stowed && w.reloading <= 0 && !w.melee
+      const motion = { strafe: this.tilt, walking: this.bobAmount, roll: this.roll, tuck: Math.min(1, this.crouch / 0.75), blink: Math.min(1, this.glide.length() / 2), dead: this.fall }
+      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, hand, pulling, pulling && (!!world.dual || w.guns === 2 || !!w.twin), motion)
       this.gun.updateLauncher(dt, world.rifle.salvo.aiming || world.rifle.salvo.out)
       // Behind the scope the gun itself is out of sight
       if (scope < 0.6) { r.clearDepth(); r.render(this.gun.scene, this.gun.camera) }

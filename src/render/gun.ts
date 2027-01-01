@@ -6,6 +6,7 @@ import { Grips, type Gesture, type Gun } from './grips'
 import { SwordView } from './swords'
 import { TinkerHands } from './tinkers'
 import { FxPool } from './fx'
+import { Spring } from './rig'
 
 /** One gun in one hand, with its own recoil and muzzle flash. */
 interface Hand { group: THREE.Group; flash: THREE.Mesh; kick: number; kickV: number; flashTime: number; dip: number }
@@ -26,12 +27,38 @@ export interface LeftHand {
 type Six = [number, number, number, number, number, number]
 const STILL: Six = [0, 0, 0, 0, 0, 0]
 
+/** What the world layer tells the viewmodel about how the player is moving, so the weapon can follow. */
+export interface ViewMotion {
+  /** Lateral lean from strafing, -1.6 to 1.6. */
+  strafe: number
+  /** 0 to 1 while walking. */
+  walking: number
+  /** Camera roll from a Dodge Roll, radians. */
+  roll: number
+  /** 0 to 1 tuck for roll or dash. */
+  tuck: number
+  /** 0 to 1 right after a Blink. */
+  blink: number
+  /** 0 to 1 on death. */
+  dead: number
+}
+const NO_MOTION: ViewMotion = { strafe: 0, walking: 0, roll: 0, tuck: 0, blink: 0, dead: 0 }
+/** How much each weapon sways, bobs, leans and breathes. Heavier guns move less; one-handed guns more. */
+const FEEL: Record<'rifle' | 'revolver' | 'shotgun' | 'flame', { sway: number; bob: number; lean: number; breath: number }> = {
+  rifle: { sway: 1, bob: 1, lean: 1, breath: 1 },
+  revolver: { sway: 1.35, bob: 1.2, lean: 1.3, breath: 1.45 },
+  shotgun: { sway: 0.82, bob: 1.25, lean: 1.2, breath: 0.85 },
+  flame: { sway: 0.9, bob: 0.9, lean: 0.9, breath: 1.1 },
+}
+
 /** The gun in your hands: Vector's rifle, or one or two revolvers. Drawn in its own pass so it never pokes into walls. */
 export class GunView {
   private readonly grips: Grips
   /** Whose hands these are. */
   kit: KitId = 'vector'
   readonly scene = new THREE.Scene()
+  /** Everything in the first-person scene hangs off this, so the whole viewmodel can breathe, lean and tuck as one. */
+  private readonly root = new THREE.Group()
   readonly camera = new THREE.PerspectiveCamera(58, 1, 0.01, 5)
   private readonly right: Hand; private readonly left: Hand
   private readonly rifle: THREE.Mesh
@@ -71,12 +98,15 @@ export class GunView {
   /** How far a reload by hand has moved and turned the gun, how far that reload is, and how far the cylinder is out. */
   private readonly move: Six = [0, 0, 0, 0, 0, 0]; private loaded = 0; private twirl = 0; private readonly wrist = new THREE.Object3D(); private readonly pivot = new THREE.Vector3(); private open = 0
   private swayX = 0; private swayY = 0
+  private readonly swayXS = new Spring(); private readonly swayYS = new Spring()
+  private readonly landS = new Spring()
   private strikeTime = 1
   /** Missile Volley's launcher at your left shoulder, folded away unless it is in use. */
   private readonly launcher = new THREE.Group()
   private out = 0; private launcherKick = 0
 
   constructor() {
+    this.scene.add(this.root)
     const part = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, tilt = 0) => {
       const g = new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z), c = new THREE.Color(color)
       g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: 24 }, () => [c.r, c.g, c.b]).flat(), 3))
@@ -101,12 +131,12 @@ export class GunView {
     const glow = new THREE.MeshBasicMaterial({ color: 0xffc58a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })
     const hand = (): Hand => {
       const group = new THREE.Group(), flash = new THREE.Mesh(star, glow)
-      flash.visible = false; group.add(flash); this.scene.add(group)
+      flash.visible = false; group.add(flash); this.root.add(group)
       return { group, flash, kick: 0, kickV: 0, flashTime: 0, dip: 0 }
     }
     this.right = hand(); this.left = hand()
-    this.right.group.add(this.rifle, this.tinker.gun); this.scene.add(this.tinker.hammer)
-    this.grips = new Grips(this.scene, this.right.group, part(0.046, 0.17, 0.075, 0, -0.115, -0.05, 0x3a3f44, 0.18), paint)
+    this.right.group.add(this.rifle, this.tinker.gun); this.root.add(this.tinker.hammer)
+    this.grips = new Grips(this.root, this.right.group, part(0.046, 0.17, 0.075, 0, -0.115, -0.05, 0x3a3f44, 0.18), paint)
     const frame = mergeGeometries([
       part(0.036, 0.042, 0.3, 0, 0.022, -0.25, 0x3a3f44),      // barrel
       part(0.022, 0.026, 0.24, 0, -0.012, -0.22, 0x202326),    // rod under it
@@ -129,10 +159,10 @@ export class GunView {
       return { frame: g, drum: d, hammer: hm, turn: 0 }
     })
     // Smoke wisps and spent brass, in camera space
-    this.smoke = new FxPool(48, new THREE.OctahedronGeometry(1, 0), 0.32); this.scene.add(this.smoke.mesh)
+    this.smoke = new FxPool(48, new THREE.OctahedronGeometry(1, 0), 0.32); this.root.add(this.smoke.mesh)
     for (let i = 0; i < 10; i++) {
       const mesh = new THREE.Mesh(part(0.014, 0.014, 0.05, 0, 0, 0, 0xd8a23a), paint)
-      mesh.visible = false; this.scene.add(mesh)
+      mesh.visible = false; this.root.add(mesh)
       this.casings.push({ mesh, v: new THREE.Vector3(), spin: new THREE.Vector3(), age: 0, on: false })
     }
     const tube = (r: number, d: number, z: number, color: number) => {
@@ -157,17 +187,17 @@ export class GunView {
     // Purple like everything of the Reaver's, and clear enough to see an attack coming behind it
     this.shieldFace = new THREE.MeshBasicMaterial({ color: 0x9a5cff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.017, 8, 40), new THREE.MeshLambertMaterial({ color: 0xe8e9e7 })), boss = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 6, 24), new THREE.MeshLambertMaterial({ color: 0x7a3cff }))
-    this.shield.add(new THREE.Mesh(new THREE.CircleGeometry(0.295, 40), this.shieldFace), rim, boss); this.shield.visible = false; this.scene.add(this.shield)
+    this.shield.add(new THREE.Mesh(new THREE.CircleGeometry(0.295, 40), this.shieldFace), rim, boss); this.shield.visible = false; this.root.add(this.shield)
     const steelBlade = new THREE.Mesh(mergeGeometries([
       part(0.036, 0.036, 0.17, 0, 0, 0.02, 0x2b2f33), part(0.15, 0.03, 0.03, 0, 0, -0.08, 0x9a1f4c), part(0.044, 0.044, 0.03, 0, 0, 0.12, 0x9a1f4c),
       part(0.05, 0.012, 0.62, 0, 0, -0.4, 0xe8e9e7), part(0.012, 0.018, 0.6, 0, 0, -0.39, 0x9a5cff), part(0.028, 0.011, 0.07, 0, 0, -0.74, 0xe8e9e7),
     ])!, paint)
-    this.swords = new SwordView(this.scene, steelBlade)
+    this.swords = new SwordView(this.root, steelBlade)
     // Six tubes in two rows
     this.launcher.add(new THREE.Mesh(mergeGeometries([
       part(0.17, 0.12, 0.2, 0, 0, 0, 0xe8e9e7), part(0.174, 0.02, 0.1, 0, 0, 0.02, 0xff4a1c),
       ...[-0.052, 0, 0.052].flatMap((x) => [-0.028, 0.028].map((y) => part(0.04, 0.04, 0.02, x, y, -0.1, 0x202326))),
-      part(0.05, 0.9, 0.05, 0, -0.49, 0.04, 0x3a3f44)])!, paint)); this.launcher.scale.setScalar(0.6); this.launcher.visible = false; this.scene.add(this.launcher)
+      part(0.05, 0.9, 0.05, 0, -0.49, 0.04, 0x3a3f44)])!, paint)); this.launcher.scale.setScalar(0.6); this.launcher.visible = false; this.root.add(this.launcher)
     this.sun.position.set(-1, 2, 1.5)
     this.scene.add(this.sky, this.sun); this.light(1)
   }
@@ -255,16 +285,19 @@ export class GunView {
   toss(left: boolean): void { if (left) this.grips.sign('fling'); else this.grips.toss() }
 
   /** reload: 0 when idle, otherwise progress 0..1. bob is the walk cycle; swing is how fast the view turns. */
-  update(dt: number, bobX: number, bobY: number, swingX: number, swingY: number, reload: number, fall: number, left: LeftHand | null = null, trigger = false, triggerSecond = false): void {
+  update(dt: number, bobX: number, bobY: number, swingX: number, swingY: number, reload: number, fall: number, left: LeftHand | null = null, trigger = false, triggerSecond = false, motion: ViewMotion = NO_MOTION): void {
     this.clock += dt; this.sinceR += dt; this.sinceL += dt; this.triggerR = trigger; this.triggerL = triggerSecond
     // Damped spring, in small fixed slices so the kick feels identical at 60 and 144 fps
     for (let left = Math.min(dt, 0.05); left > 0; left -= 0.004) {
       const h = Math.min(left, 0.004)
       for (const g of [this.right, this.left]) { g.kickV += (-520 * g.kick - 30 * g.kickV) * h; g.kick += g.kickV * h }
     }
-    const ease = 1 - Math.exp(-13 * dt), clamp = (v: number) => Math.max(-0.05, Math.min(0.05, v))
-    this.swayX += (clamp(swingX * 0.006) - this.swayX) * ease
-    this.swayY += (clamp(swingY * 0.006) - this.swayY) * ease
+    const clamp = (v: number) => Math.max(-0.05, Math.min(0.05, v))
+    // A damped spring gives the look sway weight and a touch of overshoot
+    this.swayX = this.swayXS.step(clamp(swingX * 0.006), dt, 170, 17)
+    this.swayY = this.swayYS.step(clamp(swingY * 0.006), dt, 170, 17)
+    // Landing dips the weapon, springs back and overshoots a little
+    const land = this.landS.step(fall, dt, 165, 15)
     this.wantTwin = !!left?.twin
     if (reload <= 0 || reload < this.reloaded) { this.dropAt = -1; this.reloaded = 0 }
     if (this.reloaded <= 0) this.rounds = this.missing
@@ -287,6 +320,21 @@ export class GunView {
     // With a hand free to reload, the gun stays up and turns its side to you; otherwise it dips out of sight
     const kind: Gun = this.revolver ? 'revolver' : this.wantShotgun ? 'shotgun' : left?.tank ? 'flame' : 'rifle'
     this.kind = kind
+    // The whole viewmodel layer: idle breathing, strafe lean, roll/dash tuck, Blink and death
+    {
+      const feel = FEEL[kind], m = motion, br = this.clock
+      this.root.position.set(
+        Math.sin(br * 0.9 + 0.6) * 0.0018 * feel.breath + m.strafe * 0.012 * feel.lean,
+        Math.sin(br * 1.3) * 0.0022 * feel.breath - m.tuck * 0.14 - m.dead * 0.35,
+        m.tuck * 0.06 + m.blink * 0.02,
+      )
+      this.root.rotation.set(
+        Math.sin(br * 1.2 + 1.1) * 0.004 * feel.breath + m.blink * 0.12 + m.tuck * 0.24 + m.dead * 0.45,
+        Math.sin(br * 0.8 + 0.3) * 0.003 * feel.breath - m.strafe * 0.018 * feel.lean,
+        -m.strafe * 0.032 * feel.lean + m.dead * 0.3,
+      )
+      this.camera.rotation.z = m.roll * 0.85
+    }
     // Slide, hammers and firing chatter
     this.bolt.position.z = 0.02 + Math.min(0.065, Math.exp(-this.sinceR * 28) * 0.06)
     const cock = (since: number, on: boolean) => on ? (since < 0.045 ? 0 : Math.min(1, (since - 0.045) * 40)) : 0
@@ -305,9 +353,9 @@ export class GunView {
       if (m < 0 && !(g.visible = (this.revolver || this.wantTwin) && this.both > 0.02)) continue
       if (m > 0) g.visible = this.drawn < 0.95
       const a = this.aim, still = 1 - 0.7 * a, tip = m > 0 && free ? h.dip : 0, [dx, dy, dz, rx, ry, rz] = m > 0 ? this.move : STILL
-      g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still + bobX * 0.6 * m * still, (this.revolver ? -0.165 : -0.143) + 0.055 * a - this.swayY + bobY * 0.6 * still - (h.dip - tip) * 0.16 + fall - (m < 0 ? (1 - this.both) * 0.4 : this.drawn * 0.5), (this.revolver ? -0.58 : -0.66) + h.kick * 0.16)
+      g.position.set(m * (0.2 - 0.095 * a) + this.swayX * still * FEEL[kind].sway + bobX * 0.6 * m * still * FEEL[kind].bob, (this.revolver ? -0.165 : -0.143) + 0.055 * a - this.swayY + bobY * 0.6 * still * FEEL[kind].bob - (h.dip - tip) * 0.16 + land - (m < 0 ? (1 - this.both) * 0.4 : this.drawn * 0.5), (this.revolver ? -0.58 : -0.66) + h.kick * 0.16)
       // A revolver flips up more than it pushes back
-      g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip - tip) * 0.55 + rx, m * 0.035 + this.swayX * 1.5 + ry, m * Math.min(1, h.dip - tip) * 0.5 - this.swayX * 2 + rz)
+      g.rotation.set(h.kick * (this.revolver ? 0.6 : 0.17) - Math.min(1, h.dip - tip) * 0.55 + rx + land * 1.3, m * 0.035 + this.swayX * 1.5 * FEEL[kind].sway + ry, m * Math.min(1, h.dip - tip) * 0.5 - this.swayX * 2 * FEEL[kind].sway + rz)
       g.position.x += dx - blow * 0.2; g.position.y += dy; g.position.z += dz; g.position.y += blow * 0.07; g.position.z -= blow * 0.2
       if (m > 0) { g.position.y -= this.down * 0.58; g.rotation.x -= this.down * 0.5; g.rotation.z -= this.down * 0.35 }
       g.rotation.y += blow * 1.15; g.rotation.z += blow * 0.5
@@ -336,11 +384,11 @@ export class GunView {
     const gun = this.right.group, { wrist } = this, twirling = Math.abs(Math.sin(this.twirl / 2)) > 0.02
     wrist.position.copy(gun.position); wrist.quaternion.copy(gun.quaternion)
     if (twirling) { gun.rotateX(this.twirl); gun.position.add(this.pivot.set(0, -0.06, -0.012).applyQuaternion(wrist.quaternion)).sub(this.pivot.set(0, -0.06, -0.012).applyQuaternion(gun.quaternion)) }
-    this.leftHand(dt, left, this.swayX + bobX * -0.6, -this.swayY + bobY * 0.6 + fall)
+    this.leftHand(dt, left, this.swayX + bobX * -0.6, -this.swayY + bobY * 0.6 + land)
     this.revolvers[0]!.drum.position.set(-0.066 * this.open, 0.012 - 0.012 * this.open, -0.04)
     const blades = this.drawn > 0.4 ? [0, 1].flatMap((i) => this.swords.blade(i) ?? []) : [], { shield } = this
     this.grips.update(dt, { gun: kind, right: gun, wrist, twirling, second: this.left.group.visible ? this.left.group : null, swords: blades, hammer: this.tinker.hammer.visible && this.drawn > 0.4 ? this.tinker.hammer : null,
-      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load, rounds: this.rounds, away, trigger: this.triggerR, triggerSecond: this.triggerL }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + fall)
+      shield: shield.visible ? shield : null, pump: this.pump.position.z, reload: load, rounds: this.rounds, away, trigger: this.triggerR, triggerSecond: this.triggerL }, this.kit, this.swayX - bobX * 0.6, -this.swayY + bobY * 0.6 + land)
     for (const r of this.revolvers) r.drum.rotation.z += (r.turn - r.drum.rotation.z) * (1 - Math.exp(-(this.loaded > 0 ? 6 : 30) * dt))
   }
 }
