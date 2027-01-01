@@ -26,7 +26,8 @@ const get = (f) => page.evaluate(f)
 const step = async (name, fn) => { await fn(); console.log(`ok  ${part}: ${name}`) }
 /** The music has reached this moment of its song. */
 const heard = (moment) => wait((m) => __game.sound.song?.moment === m, moment)
-const wait = (f, arg = null) => page.waitForFunction(f, arg, { timeout: 20000 })
+// Waves are long, and without a graphics card the page runs at a third of its speed
+const wait = (f, arg = null) => page.waitForFunction(f, arg, { timeout: 60000 })
 try {
   // Opened straight from disk: proves it works offline with no server
   await page.goto(pathToFileURL('dist/index.html').href)
@@ -315,7 +316,7 @@ try {
     await page.keyboard.press('KeyE'); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.fight.wave === 21 && __game.world.fight.aliveCount > 0); assert.equal(await page.innerText('#wave'), '19'); await shot('17-cycle-3')
     await get(() => __game.world.enter(2)); await jump(29); await wait(() => !!__game.world.offer && __game.world.fight.wave === 29); await page.waitForSelector('#cards:not([hidden])'); await page.waitForTimeout(500); await page.keyboard.press('Digit1')
     await wait(() => __game.world.room === 5); await get(() => { __game.tuning.health = __game.world.player.hp = 50000 }); await wait(() => __game.world.fight.boss?.kind === 'swordmaster' && __game.world.fight.boss.attacking); await shot('17-swordmaster'); await heard('boss'); assert.equal(await page.innerText('#boss span'), 'Swordmaster')
-    await get(() => { const k = __game.world.fight.boss; k.hp = k.maxHp * 0.3 }); await wait(() => __game.world.fight.boss.charged); await heard('last'); assert.equal(await get(() => document.querySelector('#boss').className), 'charged')
+    await get(() => { const k = __game.world.fight.boss; k.hp = k.maxHp * 0.25 }); await wait(() => __game.world.fight.boss.charged); await heard('last'); assert.equal(await get(() => document.querySelector('#boss').className), 'charged')
     await get(() => { __game.world.fight.boss.damage(1e9) }); await wait(() => __game.world.wonFor > 1.2); await get(() => { __game.tuning.health = 100 }); assert.equal(await page.isVisible('#go-on'), false)
     await page.mouse.click(400, 300); await wait(() => __game.world.wonFor < 0 && __game.world.room === 0 && __game.world.tick < 600); await wait(() => document.querySelector('#dead').hidden)
   })

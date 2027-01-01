@@ -11,7 +11,7 @@ export const LOCK = 0.22
 /** Half the width of a dash's lane and of a slash's fan, without the player's own size. */
 export const DASH_WIDE = 1.1, SLASH_HALF = 1.1
 /** Below this share of its health it draws a second sword. */
-export const SECOND_AT = 0.4
+export const SECOND_AT = 0.3
 const LAND = 0.55, DRAW = 1.3, SKID = 0.45, CUT_TIME = 0.16, DIZZY = 0.9, WAVE_GAP = 0.42, BURN = 0.4
 /** Walks after you this long for a slash before it dashes instead. */
 const PATIENCE = 1.4
@@ -119,7 +119,7 @@ export class Swordmaster extends Machine {
         const full = this.turn ? t.slashWindup * 0.75 : t.slashWindup
         turn = this.time < full - LOCK ? 9 : 0
         // Steps in, slower than you run
-        if (this.time < full - LOCK && dist > 2) { wx = (dx / dist) * 6; wz = (dz / dist) * 6 }
+        if (this.time < full - LOCK && dist > 3) { wx = (dx / dist) * 6; wz = (dz / dist) * 6 }
         this.sweep(SLASH_HALF, 0, t.slashReach); this.fan!.fill = this.time / full
         if (this.time >= full) {
           events.push('bladeCut', this.x, this.y + 1.2, this.z, Math.sin(this.yaw), 0, Math.cos(this.yaw), this.turn)

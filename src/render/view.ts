@@ -195,7 +195,7 @@ export class View {
     const g = cv.getContext('2d')!
     g.fillStyle = sign.back; g.fillRect(0, 0, 1024, 256)
     g.fillStyle = sign.text; g.font = '800 200px "Big Shoulders", sans-serif'; g.textBaseline = 'middle'
-    if (room.name) { g.textAlign = 'center'; g.fillText(label, 512, 138) } else { g.fillText('fk-fps', 40, 138); g.textAlign = 'right'; g.fillText(label, 984, 138) }
+    if (room.name) { g.textAlign = 'center'; g.fillText(label, 512, 138, 960) } else { g.fillText('fk-fps', 40, 138); g.textAlign = 'right'; g.fillText(label, 984, 138) }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
     const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshBasicMaterial({ map: t }))
     m.position.set(0, 6.4, 0.02 - room.walls.z); m.userData.text = t
@@ -522,7 +522,7 @@ export class View {
       this.crowd.lancers.update(world.fight.lancers, t.lancerAim, alpha)
       this.crowd.magnets.update(world.fight.magnets, t.magnetWindup, t.magnetRange, alpha)
       this.crowd.adders.update(world.fight.adders, t.adderGunWindup, t.adderBurst, t.strikeWindup, alpha, dt)
-      this.crowd.scorchers.update(world.fight.scorchers, t.scorcherWindup, t.scorcherBurn, t.scorcherReach, alpha)
+      this.crowd.scorchers.update(world.fight.scorchers, t.scorcherWindup, t.scorcherBurn, t.scorcherReach, alpha, this.camera.position)
       this.crowd.snipers.update(world.fight.snipers, t.sniperAim, alpha)
       this.crowd.shrikes.update(world.fight.shrikes, t.shrikeWindup, alpha)
       this.crowd.swordmasters.update(world.fight.swordmasters, world.fight.cuts.items, t.slashReach, t.spinRadius, alpha, dt)

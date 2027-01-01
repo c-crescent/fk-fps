@@ -91,7 +91,7 @@ describe('Swordmaster', () => {
   /** Waits for a state, with no damage counted so far. */
   const until = (w: World, m: { state: string }, state: SwordmasterState) => { expect(run(w, 40, {}, () => m.state === state), `never reached ${state}`).toBeLessThan(40); w.player.hp = w.tuning.health }
   it('drops in, then uses every attack, never leaves the hall and never stands still for long', () => {
-    for (const hp of [FULL, FULL * 0.3]) for (const [x, z] of [[0, 12], [12, 0], [-18, -20], [0, -2]] as const) {
+    for (const hp of [FULL, FULL * 0.2]) for (const [x, z] of [[0, 12], [12, 0], [-18, -20], [0, -2]] as const) {
       const { w, m } = duel(x, z); run(w, 1); m.hp = hp; const seen = new Set<string>(); let idle = 0, longest = 0
       run(w, 30, {}, () => { seen.add(m.state); idle = m.attacking ? 0 : idle + 1; longest = Math.max(longest, idle); if (Math.abs(m.x) > w.physics.walls.x || Math.abs(m.z) > w.physics.walls.z || !Number.isFinite(m.x)) throw new Error('left the hall') })
       process.stdout.write(`swordmaster ${hp < FULL ? 'two swords' : 'one'} vs ${x},${z}: ${lost(w)} damage in 30 s standing still, longest pause ${(longest / 120).toFixed(1)} s, ${[...seen].join(' ')}\n`)
