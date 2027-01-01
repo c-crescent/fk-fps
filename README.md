@@ -64,7 +64,16 @@ Every attack has a warning you can see and hear, and every attack can be dodged.
 | Magnet | 18 | Drags you in, then bursts | Run straight away, or get something solid in between | Coils on its sides |
 | **Adder** | Boss after wave 18 | Broadsides, strikes, coils around you and plants shock traps. Splits in two at 30% health | Sidestep strikes, jump over its body to leave the coil, stay away from the traps | Vents along its back |
 
-Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Room 3 also has a pit: falling in costs 25 health.
+## Hazards
+Everything in the room that hurts you is marked in yellow, and it hurts the machines too. The boss arenas have none.
+
+| Hazard | Where | What it does | How to use it |
+|---|---|---|---|
+| Fuel drum | Every room | Burns for 0.8 s once you hit it or an explosion reaches it, then blows up. The circle shows how far | Shoot it when machines are close to it. New drums come with every wave |
+| Steam vent | Room 2, and rooms 1 and 3 from cycle 2 | Hisses for 0.9 s, then throws you up for 10 damage | Ride it up to the high ground, or cross while it rests |
+| Saw | Room 3, and every room from cycle 2 | A blade runs back and forth in its slot | Jump over it, or lead machines across |
+| Shock tile | Rooms 2 and 3 | Goes off shortly after you step on it | Keep moving, and leave it to the machines behind you |
+| Pit | Room 3 | Falling in costs 25 health | Knock small machines in |
 
 ## Settings
 - **Dark** or **Light** changes the rooms and the menus. Dark is the default.

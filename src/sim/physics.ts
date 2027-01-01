@@ -54,6 +54,12 @@ export class Physics {
     }
   }
 
+  /** A solid upright barrel that stands still. Rays see it after the next step(). */
+  addDrum(x: number, y: number, z: number, radius: number, height: number): RAPIER.Collider {
+    return this.world.createCollider(RAPIER.ColliderDesc.cylinder(height / 2, radius).setTranslation(x, y + height / 2, z))
+  }
+  remove(c: RAPIER.Collider): void { this.world.removeCollider(c, false) }
+
   private controller(): RAPIER.KinematicCharacterController {
     const c = this.world.createCharacterController(0.02)
     c.enableAutostep(0.45, 0.2, false)

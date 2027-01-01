@@ -10,7 +10,7 @@ import { Build, type Card } from './build'
 import { newCommand, type Command } from './command'
 import { EventQueue } from './events'
 import { Fight } from './fight'
-import { Hazards } from './hazards'
+import { Hazards, type Victims } from './hazards'
 import { Drone, Drones } from './drones'
 import { Dual } from './dual'
 import { Fire } from './fire'
@@ -64,7 +64,7 @@ export class World {
   readonly drones: Drones | null = null
   /** What Deadeye's roll does to everything else. */
   readonly roll: Roll
-  readonly hazards = new Hazards()
+  readonly hazards: Hazards
   /** Last firm footing, for coming back out of a pit. */
   private readonly firm = { x: 0, y: 0, z: 0 }
   /** Which of the rooms you are in, from 0. */
@@ -108,7 +108,8 @@ export class World {
     // With a card still to pick, you are in the room you just cleared
     this.room = options.room ?? (options.fight && options.upgrades ? roomOf(run?.choosing ? run.wave : wave) : 0)
     this.physics = new Physics(ROOMS[this.room]!)
-    this.settle(this.room)
+    this.hazards = new Hazards(this.physics, this.events)
+    this.settle(this.room, run?.choosing ? run.wave : wave)
     this.player = new Player(this.physics, tuning, ROOMS[this.room]!.spawn)
     this.weapon = new Weapon(tuning, this.rng)
     if (kit === 'deadeye') { this.weapon.semi = this.player.moves.roll = true }
@@ -203,7 +204,7 @@ export class World {
 
   step(cmd: Command): void {
     if (this.offer) return
-    const { player, weapon, tuning } = this
+    const { player, weapon, tuning } = this, before = this.events.count
     this.build.apply(this.base, tuning)
     this.tick++
     if (this.deadFor >= 0 || this.wonFor >= 0) {
@@ -239,7 +240,7 @@ export class World {
       }
     }
     this.falls()
-    this.hazards.step(DT, player, this.fight?.machines ?? [], this.events, this.hurtBelow, this.burn)
+    this.hazards.step(DT, this.victims)
     this.physics.step()
     this.third.step(DT, cmd, tuning); this.drones?.act(DT, tuning)
     this.meleeCooldown = Math.max(0, this.meleeCooldown - DT)
@@ -249,6 +250,7 @@ export class World {
     this.rifle.step(DT, cmd, tuning)
     const trigger = weapon.trigger(cmd.fire, DT)
     if (weapon.step((weapon.override ?? trigger) && !striking, cmd.reload && !weapon.spared, tuning, DT, this.events, !!this.options.endlessAmmo)) this.rifle.fire(cmd, tuning)
+    this.hazards.notice(before, player, cmd.yaw, tuning.meleeReach)
     if (this.offerIn > 0 && this.deadFor < 0) {
       this.offerIn -= DT
       if (this.offerIn <= 0) {
@@ -287,7 +289,7 @@ export class World {
     this.enter(roomOf(this.fight!.wave + 1))
   }
 
-  private settle(room: number): void { const [x, y, z] = ROOMS[room]!.spawn; Object.assign(this.firm, { x, y, z }); this.hazards.enter(ROOMS[room]!.tiles ?? []) }
+  private settle(room: number, wave: number): void { const [x, y, z] = ROOMS[room]!.spawn; Object.assign(this.firm, { x, y, z }); this.hazards.enter(ROOMS[room]!, cycleOf(Math.max(1, wave))) }
   /** Pits: they cost you health and put you back; machines do not come back. */
   private falls(): void {
     const p = this.player
@@ -305,7 +307,7 @@ export class World {
   enter(room: number): void {
     this.room = room
     this.physics.enter(ROOMS[room]!)
-    this.settle(room)
+    this.settle(room, this.fight ? this.fight.wave + 1 : 1)
     this.fight?.enter(room)
     this.special.clear(); this.turrets?.clear(); this.rifle.clear(); this.roll.clear()
     this.player.teleport(...ROOMS[room]!.spawn)
@@ -372,6 +374,14 @@ export class World {
   /** From the floor: nothing you hold in front of you helps. */
   private readonly hurtBelow = (amount: number, x: number, z: number): void => this.hurt(amount, x, z, false, false, true)
 
+  /** Everyone a hazard can hit, and how. */
+  private readonly victims: Victims = {
+    player: () => this.player, machines: () => this.fight?.machines ?? [], summons: () => this.fight?.summons ?? null, tuning: () => this.tuning,
+    spared: () => this.deadFor >= 0 || this.safeFor > 0 || this.player.moves.safe,
+    hurt: (amount, x, z) => this.hurtBelow(amount, x, z), burst: (amount, x, z) => this.hurt(amount, x, z, true),
+    burn: (m, amount) => this.burn(m, amount), blast: (x, y, z, radius, damage) => this.blast(x, y, z, radius, damage),
+  }
+
   /** Caught by a shock trap: hurt, held for a moment, and pulled out of the air. */
   private readonly zap = (x: number, z: number): boolean => {
     const p = this.player
@@ -384,6 +394,7 @@ export class World {
 
   /** Explosion: full damage at the centre, half at the edge, stopped by walls. */
   private readonly blast = (x: number, y: number, z: number, radius: number, damage: number, skip?: Foe, touch?: (m: Machine) => void): void => {
+    this.hazards.reach(x, y, z, radius)
     for (const m of this.fight?.machines ?? this.targets) {
       if (!m.alive || m === skip) continue
       const at = 'kind' in m ? m.nearest(x, z) : m, cy = 'kind' in m ? m.centerY : m.y + 0.9, dx = at.x - x, dz = at.z - z, wide = 'kind' in m ? m.shape.radius : 0.4
