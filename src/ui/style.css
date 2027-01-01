@@ -191,4 +191,4 @@ body.choosing :is(#dash, #special, #alt, #slots) { visibility: hidden; }
 /* A paused run with an older saved one has the longest menu: on a low screen it gives up some air, so the buttons stay in view */
 @media (max-height: 860px) { body.paused #kit-text { display: none; } body.paused #lead h1 { font-size: 44px; } body.paused #kits button { padding-block: 5px; } body.paused #lead { padding-block: 24px; } }
 /* Only in the desktop app */
-#desktop { margin-bottom: 14px; } #app-update { width: 100%; margin-bottom: 8px; line-height: 1.1; } #app-version { color: var(--soft); margin: 4px 0 0; }
+#in-app { margin-bottom: 14px; } #app-update { width: 100%; margin-bottom: 8px; line-height: 1.1; } #app-version { color: var(--soft); margin: 4px 0 0; }

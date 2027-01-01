@@ -13,6 +13,7 @@ interface Desktop {
 }
 
 export function showDesktop(): void {
+  // No element may have the id "desktop": browsers would put it in window.desktop
   const app = (window as { desktop?: Desktop }).desktop
   if (!app) return
   const name = (v: string) => v.replace(/^(\d+\.\d+)\.0$/, '$1'), update = $('app-update')
@@ -24,6 +25,6 @@ export function showDesktop(): void {
   update.addEventListener('click', () => app.update())
   $('app-full').addEventListener('click', () => app.full())
   $('app-quit').addEventListener('click', () => app.quit())
-  $('desktop').hidden = false
+  $('in-app').hidden = false
   app.started()
 }
