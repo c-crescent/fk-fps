@@ -400,6 +400,12 @@ async function start(): Promise<void> {
         case 'surge': sound.play('raise', 0.9, 0, 0); hud.announce('Supercharged'); break
         case 'arm': sound.play('arm', 0.35 + near * 0.35, 0, 0); break
         case 'shock': sound.play('zap', 0.3 + near * 0.6, pan * 0.6); break
+        case 'drumLit': sound.play('fuse', 0.35 + near * 0.5, pan, 0); hud.point(e.x, e.z, false); break
+        case 'drumBlast': sound.play('explode', 0.35 + near * 0.6, pan * 0.7, 0.1); break
+        case 'steam': sound.play('steam', near * near * 0.7, pan, 0.03); break
+        case 'vent': sound.play('vent', near * near * 0.9, pan, 0.05); break
+        case 'saw': sound.play('saw', near * near * (e.value ? 0.5 : 0.2), pan, 0.02); break
+        case 'sawCut': sound.play('crash', 0.2 + near * 0.4, pan * 0.7); break
         case 'fell': sound.play('leap', 0.7, 0, 0.02); break
         case 'room': sound.play('wave', 0.5, 0, 0); hud.arrive(e.value); input.yaw = input.pitch = 0; break
         case 'won': sound.play('revive', 0.8, 0, 0); break

@@ -94,6 +94,10 @@ boxes.push({ at: [19, 2.8, -5.8], size: [6, 0.4, 0.5], color: CLIMB, only: 'soli
 
 export const RANGE = {
   boxes,
+  drums: [[-8.7, 0, -9], [8.7, 0, -9], [1.5, 0, -4.5], [-12, 0, 8.5], [18, 3, -17], [-16, 3, -8]] as [number, number, number][],
+  // From cycle 2 on
+  saws: [{ a: [-13, 0, 6] as [number, number, number], b: [13, 0, 6] as [number, number, number], from: 1 }],
+  vents: [{ at: [-12.3, 0, -12] as [number, number, number], from: 1 }, { at: [12.3, 0, -10] as [number, number, number], from: 1 }],
   spawn: [0, 0.05, 20] as [number, number, number],
   bounds: { x: 22, z: 26 },
   walls: { x: 24, z: 28 },              // inner faces

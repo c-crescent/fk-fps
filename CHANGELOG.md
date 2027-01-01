@@ -1,7 +1,7 @@
 # Changelog
 
-## Next version
-### What is new
+## Unreleased
+- **Three new hazards.** Fuel drums blow up when you shoot them, steam vents throw you up to the high ground, and saws run back and forth in slots in the floor. All of them hurt machines too. Cycle 2 adds more of them to each room.
 - **A Windows app.** It gets new versions by itself and keeps your progress. Runs and unlocks from the browser do not carry over.
 
 ## 0.3 (1 January 2027)
