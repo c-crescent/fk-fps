@@ -559,7 +559,8 @@ export class View {
       const reload = w.reloading > 0 && !w.stowed ? w.reloaded + 0.001 : 0
       this.gun.missing = w.size(world.tuning) - w.ammo; this.gun.kit = world.kit; this.gun.shells(!!world.reap)
       this.gun.hold(!!world.dual, w.guns === 2, !!gun?.sniper)
-      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, leftHand(world))
+      const hand = leftHand(world), pulling = w.pulling && !w.stowed && w.reloading <= 0 && !w.melee
+      this.gun.update(dt, bx, by, (yaw - this.lastYaw) * inv, (pitch - this.lastPitch) * inv, reload, -this.dip * 0.25, hand, pulling, pulling && (!!world.dual || w.guns === 2 || !!w.twin))
       this.gun.updateLauncher(dt, world.rifle.salvo.aiming || world.rifle.salvo.out)
       // Behind the scope the gun itself is out of sight
       if (scope < 0.6) { r.clearDepth(); r.render(this.gun.scene, this.gun.camera) }

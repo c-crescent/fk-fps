@@ -24,6 +24,8 @@ export interface Bench {
   rounds: number
   /** The right hand has dropped its gun and has no new one yet. */
   away: boolean
+  /** The trigger is held on the gun(s). */
+  trigger: boolean; triggerSecond: boolean
 }
 interface Key { at: number; hold: Hold }
 
@@ -214,13 +216,14 @@ export class Grips {
     let right = this.on(held, sword ? HILT[0] : b.hammer ? HAFT : TRIGGER[b.gun], this.a), rightKey = sword ? 'sword' : b.hammer ? 'hammer' : b.gun
     if (b.twirling && held === b.wrist) right.shape = 'spin'
     if (b.away && held === b.wrist) right.shape = 'open'
+    if (b.trigger && held === b.wrist) right.shape = 'squeeze'
     if (this.tossed < GESTURES.fling.time) { right = this.mirror(along(GESTURES.fling.keys, this.tossed, this.a)); rightKey = 'toss' }
 
     // Left hand: a gesture first, then what it holds, then the reload, then a steadying hand on the gun
     let left = this.b, key: string
     if (this.gesture) { along(GESTURES[this.gesture].keys, this.since, left); left.p.x += x; left.p.y += y; key = `${this.gesture} ${this.turn}` }
     else if (b.shield) { left = this.on(b.shield, STRAP, left); key = 'shield' }
-    else if (b.second) { left = this.on(b.second, TRIGGER2[b.gun]!, left); key = 'second' }
+    else if (b.second) { left = this.on(b.second, TRIGGER2[b.gun]!, left); key = 'second'; if (b.triggerSecond) left.shape = 'squeeze' }
     else if (b.swords[1]) { left = this.on(b.swords[1], HILT[1], left); key = 'sword' }
     // Nothing to do: never idle in view, always below the screen
     else if (sword || b.hammer || b.away || (b.gun === 'revolver' && k <= 0)) { left.p.copy(POCKET.p); left.q.copy(POCKET.q); left.shape = POCKET.shape; key = 'pocket' }

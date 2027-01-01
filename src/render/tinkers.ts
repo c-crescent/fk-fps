@@ -241,9 +241,12 @@ export class TinkerHands {
     this.gun.add(this.fuel, this.pilot); this.gun.visible = false
     this.hammer.add(new THREE.Mesh(mergeGeometries([block(0.034, 0.5, 0.034, 0, 0.1, 0, 0x2b2f33), block(0.04, 0.16, 0.04, 0, -0.1, 0, TINKER_COLOR), block(0.1, 0.11, 0.22, 0, 0.37, -0.02, PALE), block(0.115, 0.125, 0.05, 0, 0.37, -0.13, STEEL), block(0.05, 0.07, 0.12, 0, 0.38, 0.13, STEEL)])!, paint)); this.hammer.visible = false; this.hammer.scale.setScalar(0.62)
   }
-  show(fuel: number, frost: boolean): void {
+  show(fuel: number, frost: boolean, time = 0, firing = false): void {
     this.fuel.scale.z = Math.max(0.002, fuel * 0.18); const color = frost ? 0x7fe0ff : 0xff8a2a
-    this.fuel.material.color.set(color); this.pilot.material.color.set(color); this.pilot.scale.setScalar(0.8 + Math.random() * 0.5)
+    this.fuel.material.color.set(color); this.pilot.material.color.set(color)
+    // A smooth flicker instead of per-frame noise, taller while firing
+    const flicker = 0.85 + 0.18 * Math.sin(time * 37) + 0.1 * Math.sin(time * 61 + 1.3) + (firing ? 0.45 + 0.12 * Math.sin(time * 83) : 0)
+    this.pilot.scale.setScalar(flicker)
   }
   /** Raised over the shoulder, and down in front of you at the moment it lands. */
   swing(h: { lands: number; full: number; since: number } | undefined, drawn: number, blow: number, x: number, y: number): void {

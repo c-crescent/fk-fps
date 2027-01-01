@@ -52,6 +52,8 @@ export class Weapon {
   bullet: Bullet = 'plain'
   private pressed = 0
   private held = false
+  /** True while the fire button is held (after trigger() has read it this step). */
+  get pulling(): boolean { return this.held }
 
   /** Burns fuel instead of loading rounds: it comes back by itself while you are not firing, like jet fuel, and never needs a reload. */
   tank = false

@@ -76,6 +76,17 @@ describe('hands', () => {
     go(1); expect(right.position.distanceTo(rest)).toBeLessThan(0.001)
   })
 
+  it('the trigger finger pulls in while the trigger is held', () => {
+    const { view, grips } = setUp('vector')
+    const index = () => (grips.hands.right as unknown as { joints: THREE.Bone[] }).joints[0]!.rotation.y
+    for (let i = 0; i < 30; i++) view.update(STEP, 0, 0, 0, 0, 0, 0, null, false)
+    const rest = index()
+    for (let i = 0; i < 30; i++) view.update(STEP, 0, 0, 0, 0, 0, 0, null, true)
+    expect(index()).toBeGreaterThan(rest + 0.3)
+    for (let i = 0; i < 30; i++) view.update(STEP, 0, 0, 0, 0, 0, 0, null, false)
+    expect(index()).toBeCloseTo(rest, 2)
+  })
+
   it('the revolver goes back to rest in one move once it is loaded', () => {
     const { right, go } = setUp('deadeye'), tip = () => new THREE.Vector3(0, 0, -1).applyQuaternion(right.quaternion).y
     for (let k = 0.01; k < 0.64; k += 0.014) go(STEP, k)
