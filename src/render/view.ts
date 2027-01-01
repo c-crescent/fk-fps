@@ -402,6 +402,15 @@ export class View {
           fx.burst(e.x, e.y + 0.2, e.z, 0, 1, 0, 40, 9, 0.07, 0xffe95c); fx.burst(e.x, e.y + 0.1, e.z, 0, 0.5, 0, 20, 11, 0.05, 0xffffff)
           this.shake = Math.min(1, this.shake + Math.max(0, 0.6 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 14))
           break
+        case 'drumLit': fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 16, 5, 0.06, 0xffc24a); break
+        case 'drumBlast':
+          this.shots.explode(e.x, e.y, e.z, e.value, 0xff7a1f)
+          fx.burst(e.x, e.y, e.z, 0, 0.7, 0, 60, 11, 0.12, 0xff8a2a); fx.burst(e.x, e.y, e.z, 0, 0.8, 0, 30, 7, 0.15, 0x34383c)
+          this.blast.position.set(e.x, e.y + 0.8, e.z); this.blast.intensity = 180
+          this.shake = Math.min(1, this.shake + Math.max(0, 1 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 20))
+          break
+        case 'vent': fx.burst(e.x, e.y + 0.1, e.z, 0, 1.6, 0, 26, 7, 0.07, 0xdff2ff); this.shake = Math.min(1, this.shake + Math.max(0, 0.4 - Math.hypot(e.x - world.player.x, e.z - world.player.z) / 12)); break
+        case 'sawCut': fx.burst(e.x, e.y, e.z, e.nx, 0.7, e.nz, 30, 9, 0.05, 0xffe08a); break
         case 'fell': this.shake = 1; break
         case 'spread': this.shots.explode(e.x, e.y, e.z, e.value * 0.5, world.special.color); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 30, 9, 0.07, world.special.color); break
         case 'flash': this.shots.explode(e.x, e.y, e.z, e.value * 0.5, 0xffffff); fx.burst(e.x, e.y, e.z, 0, 0.3, 0, 40, 12, 0.06, 0xffffff); this.blast.position.set(e.x, e.y + 0.6, e.z); this.blast.intensity = 200; break
@@ -532,7 +541,7 @@ export class View {
     this.zones.update(world.fight?.machines); this.fans.update(world.fight?.machines)
     this.traps.update(world.fight?.traps.items, t, alpha, dt)
     this.rings.update(world.fight?.shocks.items, alpha)
-    this.hazards.update(world.hazards.tiles)
+    this.hazards.update(world.hazards, alpha, dt)
     this.status.update(world, alpha, dt)
     this.blinks.update(world, alpha, dt)
     this.arms.update(world, alpha, dt)

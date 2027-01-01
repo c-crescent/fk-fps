@@ -8,6 +8,9 @@ export interface Room {
   enemySpawns: [number, number, number][]
   pits?: Pit[]
   tiles?: Tile[]
+  drums?: Spot[]
+  vents?: Vent[]
+  saws?: Saw[]
   /** Shown on the wall and in the interface instead of a number. */
   name?: string
 }
@@ -15,6 +18,18 @@ export interface Room {
 export interface Tile { at: [number, number, number]; size: [number, number] }
 /** `height`: feet above this are safe, so a jump clears it. */
 export const HAZARD = { delay: 0.8, live: 0.35, rest: 2.5, damage: 15, machineDamage: 60, height: 0.6, fall: 25, fallSafe: 1 }
+/** Middle of its foot, on level floor. */
+export type Spot = [number, number, number]
+/** `from`: the first cycle it is there, counted from 0. Left out: always. */
+export interface Vent { at: Spot; from?: number }
+/** A saw blade that runs back and forth in a slot between two points, along x or along z. */
+export interface Saw { a: Spot; b: Spot; from?: number }
+/** Fuel drums: what you hit, or what another blast reaches, burns for `fuse` seconds and goes off. Back at the next wave. */
+export const DRUM = { radius: 0.42, height: 1.1, fuse: 0.8, blast: 4.5, damage: 30, machineDamage: 160 }
+/** Steam vents: `warn` seconds of hissing, then a blast that throws up whatever stands on it. `lift` is how high you fly. */
+export const VENT = { radius: 1.2, rest: 3.2, warn: 0.9, blow: 0.5, reach: 2, damage: 10, lift: 4.6, machineDamage: 25, toss: 11 }
+/** Saws: `height` above the floor is safe, so a jump clears them. `pause` is how long they stop at each end. */
+export const SAW = { radius: 0.8, width: 0.16, speed: 8, pause: 0.6, height: 0.75, damage: 25, machineDamage: 60, again: 0.8 }
 /** A run is 3 rooms of 3 waves. */
 export const WAVES_PER_ROOM = 3
 /** The machines get bolder: this many more may attack at once in each following room. */
@@ -27,6 +42,10 @@ const mirror = (f: (s: number) => Box[]): Box[] => [-1, 1].flatMap(f)
 const island: Room = {
   // The narrow parts of the ring, the top of the island and the foot of both ramps
   tiles: [{ at: [-11.5, 0, 0], size: [4, 4] }, { at: [11.5, 0, 0], size: [4, 4] }, { at: [0, 3, 0], size: [4, 4] }, { at: [0, 0, 15.2], size: [4, 3] }, { at: [0, 0, -15.2], size: [4, 3] }],
+  drums: [[16, 0, 3.5], [-16, 0, -3.5], [9, 0, 16.7], [-9, 0, -16.7], [-6.5, 3, 3.8]],
+  // Beside the island: the quick way up, if you take the steam
+  vents: [{ at: [6, 0, 6.8] }, { at: [-6, 0, -6.8] }],
+  saws: [{ a: [18.3, 0, -7], b: [18.3, 0, 7], from: 1 }, { a: [-18.3, 0, 7], b: [-18.3, 0, -7], from: 1 }],
   walls: { x: 26, z: 25 }, spawn: [0, 0.05, 20],
   boxes: [
     ...shell(26, 25),
@@ -56,6 +75,10 @@ const terraces: Room = {
   pits: [PIT],
   // On both bridges and both terraces: the high ground is not a place to camp
   tiles: [{ at: [0, 3, 7], size: [4, 3.6] }, { at: [0, 3, -7], size: [4, 3.6] }, { at: [-15.5, 3, 0], size: [4, 4] }, { at: [15.5, 3, 0], size: [4, 4] }],
+  drums: [[10.5, 0, -1.5], [-10.5, 0, 1.5], [3, 0, -20], [-3, 0, 20], [19.5, 3, 2.5], [-19.5, 3, -2.5]],
+  // Across the middle lane, where it is widest
+  saws: [{ a: [-12, 0, -11.5], b: [12, 0, -11.5] }, { a: [12, 0, 11.5], b: [-12, 0, 11.5], from: 1 }],
+  vents: [{ at: [11.6, 0, 3.5], from: 1 }, { at: [-11.6, 0, -3.5], from: 1 }],
   walls: { x: 23, z: 30 }, spawn: [0, 0.05, 25],
   boxes: [
     ...shell(23, 30, PIT),

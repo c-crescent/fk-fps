@@ -99,7 +99,7 @@ describe('a run', () => {
   })
   it('the old room is really gone and the new one really there', () => {
     const w = start(); const old = w.physics.wallDistance(0, 1, 0, 0, 0, -1, 40); w.enter(1); expect(w.physics.wallDistance(0, 1, 20, 1, 0, 0, 40)).toBeCloseTo(26, 1); expect(w.physics.wallDistance(0, 6, 0, 0, -1, 0, 9)).toBeCloseTo(3, 1); expect(old).toBeLessThan(5)
-    let n = 0; w.physics.world.forEachCollider((c) => { if (!c.parent()) n++ }); expect(n).toBe(ROOMS[1]!.boxes.filter((b) => b.only !== 'visible').length)
+    let n = 0; w.physics.world.forEachCollider((c) => { if (!c.parent()) n++ }); expect(n).toBe(ROOMS[1]!.boxes.filter((b) => b.only !== 'visible').length + ROOMS[1]!.drums!.length)
   })
   it('a ram never charges across the gap beside a bridge', () => {
     const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: 4, fight: true, room: 2 }), r = w.fight!.rams[0]!; w.fight!.nextIn(1e9); w.player.teleport(0, 3.05, 7); r.spawn(-16, 3, 12.5, w.tuning)
@@ -137,7 +137,7 @@ describe('a run', () => {
 describe('hazards', () => {
   const at = (room: number, x: number, y: number, z: number, tuning = {}, extra = {}) => { const w = new World({ ...DEFAULT_TUNING, ...tuning }, { seed: 5, fight: true, room, ...extra }); w.fight!.nextIn(1e9); w.player.teleport(x, y + 0.05, z); return w }
   const tile = (w: World, i = 0) => w.hazards.tiles[i]!
-  it('room 1 has none; every tile lies on level floor that machines can reach', () => {
+  it('room 1 has no tiles or pits; every tile lies on level floor that machines can reach', () => {
     expect(ROOMS[0]!.tiles ?? []).toEqual([]); expect(ROOMS[0]!.pits ?? []).toEqual([])
     for (const room of [1, 2]) for (const t of ROOMS[room]!.tiles!) { const w = at(room, ...ROOMS[room]!.spawn)
       for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) expect(1 - w.physics.wallDistance(t.at[0] + sx * t.size[0] * 0.49, t.at[1] + 1, t.at[2] + sz * t.size[1] * 0.49, 0, -1, 0, 5), `${t.at}`).toBeCloseTo(0, 2)

@@ -77,6 +77,9 @@ describe('shrike', () => {
       const { w, m } = duel(0, 14, { runSpeed }); run(w, 10, {}, () => m.state === 'mark'); run(w, 0.5); run(w, 2, { yaw, forward: 1 }, () => m.state === 'stuck'); expect(m.state).toBe('stuck'); expect(lost(w), `${yaw} at ${runSpeed}`).toBe(0)
     }
   })
+  it('thrown about by a steam vent, it drops to the floor and flies up again', () => {
+    const { w, m } = duel(); run(w, 2, {}, () => m.state === 'circle'); m.toss(6); run(w, 4, {}, () => m.y < 0.3); expect(m.y).toBeLessThan(0.3); run(w, 5, {}, () => m.y > 5); expect(m.y).toBeGreaterThan(5)
+  })
   it('a whole flock keeps diving in every arena, at most two at once, and stays inside', () => {
     for (let room = 0; room < ROOMS.length; room++) {
       const w = empty(0, 0, 12, {}, { room }), f = w.fight!; for (const [i, s] of f.shrikes.slice(0, 6).entries()) s.spawn(...ROOMS[room]!.enemySpawns[i % ROOMS[room]!.enemySpawns.length]!, w.tuning)

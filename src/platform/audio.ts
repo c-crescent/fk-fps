@@ -7,7 +7,7 @@ import { RELOAD_CLIPS } from './reloads'
 type SoundName = 'hit' | 'weak' | 'kill' | 'wall' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'dash' | 'land' | 'step'
   | 'windup' | 'lunge' | 'melee' | 'smack' | 'hurt' | 'heal' | 'death' | 'wave' | 'clear'
   | 'coil' | 'hiss' | 'fuse' | 'sight' | 'sightLock' | 'hum' | 'charge' | 'bolt' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'bigKill' | 'rev' | 'rush' | 'crash' | 'load' | 'lob' | 'whistle' | 'block' | 'revive' | 'upgrade' | 'rail' | 'lock' | 'pop' | 'launch' | 'mark' | 'missile' | 'jet' | 'arm' | 'zap' | 'spin' | 'dive' | 'track' | 'beam' | 'flash' | 'slam'
-  | 'torch' | 'snipe' | 'snipeHot' | 'crack' | 'screech' | 'shing' | 'swoosh' | 'flame' | 'gas' | 'pew' | 'zip' | 'ratchet' | 'clang'
+  | 'torch' | 'snipe' | 'snipeHot' | 'crack' | 'screech' | 'shing' | 'swoosh' | 'steam' | 'vent' | 'saw' | 'flame' | 'gas' | 'pew' | 'zip' | 'ratchet' | 'clang'
 
 const noise = () => Math.random() * 2 - 1
 const TAU = Math.PI * 2
@@ -66,6 +66,11 @@ const RECIPES: Record<Exclude<SoundName, 'hit' | 'weak'>, [seconds: number, make
   missile: [0.5, () => { let lp = 0; return (t, p) => { lp += (noise() - lp) * (0.12 + 0.35 * p); return Math.tanh(lp * 2.2 * Math.min(1, t * 40) * (1 - p) ** 1.5 + Math.sin(TAU * (150 * t - 200 * t * t)) * Math.exp(-t * 26)) * 0.8 } }],
   // Ticks that speed up over the same 0.8 s the tile takes to fire
   arm: [0.8, () => { let ph = 0; return (t, p) => { ph += (5 + 26 * p * p) / 44100; return (Math.sin(TAU * (900 + 700 * p) * t) * Math.exp(-(ph % 1) * 9) * 0.5 + ((t * 100) % 1 - 0.5) * 0.25 * p) * 0.8 } }],
+  // Pressure building under the grate for 0.9 s, then it lets go
+  steam: [0.9, () => { let lp = 0; return (_t, p) => { const n = noise(); lp += (n - lp) * (0.5 - 0.3 * p); return (n - lp) * 0.5 * p * p * Math.min(1, (1 - p) * 20) } }],
+  vent: [0.7, () => { let a = 0, b = 0; return (t, p) => { const n = noise(); a += (n - a) * 0.5; b += (n - b) * 0.05; return Math.tanh((a * 0.7 + b * 3) * 1.6) * 0.75 * Math.min(1, t * 60) * (1 - p) ** 1.3 } }],
+  // Overlap: one starts every 0.3 s while a blade is near
+  saw: [0.6, () => { let a = 0, lp = 0; return (_t, p) => { a += 172 / 44100; lp += (noise() - lp) * 0.6; return Math.tanh((((a % 1) * 2 - 1) * 0.5 + Math.sin(a * 9.03 * TAU) * 0.35 + lp * 0.5) * 1.3) * 0.5 * Math.sin(p * Math.PI) } }],
   // A rattle that tightens over the 2 s of the coil
   coil: [2, () => { let ph = 0, lp = 0; return (_t, p) => { ph += (16 + 34 * p) / 44100; lp += (noise() - lp) * 0.6; return lp * 1.5 * Math.exp(-(ph % 1) * 5) * (0.4 + 0.6 * p) } }],
   hiss: [0.5, () => { let lp = 0; return (_t, p) => { const n = noise(); lp += (n - lp) * 0.25; return (n - lp) * 0.4 * Math.sin(p * Math.PI) } }],

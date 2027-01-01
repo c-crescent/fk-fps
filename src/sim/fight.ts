@@ -1,5 +1,6 @@
 import { arrivalOrder, ROLES, THREAT, waveGroup, type MachineKind } from '../content/machines'
-import { BOLDER, BOSS_ROOM, cycleOf, isBoss, ROOMS, waveNumber } from '../content/rooms'
+import { BOLDER, BOSS_ROOM, cycleOf, DRUM, isBoss, ROOMS, waveNumber } from '../content/rooms'
+import type { Box } from '../content/range'
 import type { Tuning } from '../content/tuning'
 import { GRENADE } from '../content/upgrades'
 import { Adder } from './adder'
@@ -44,8 +45,12 @@ const FIRST_BREAK = 1.5, BREAK = 2.5
 /** Path maps take a moment to build, so each room's are kept. */
 interface Maps { nav: Nav; tallNav: Nav; bigNav: Nav }
 const maps: Maps[] = []
-export const pathsOf = (room: number): Maps =>
-  (maps[room] ??= { nav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls), tallNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 0.4, 2.65), bigNav: new Nav(ROOMS[room]!.boxes, ROOMS[room]!.walls, 1.35, 2.5, ROOMS[room]!.pits, 0.95) })
+export const pathsOf = (room: number): Maps => {
+  if (maps[room]) return maps[room]
+  const { walls, pits, drums = [], boxes } = ROOMS[room]!, wide = DRUM.radius * 2
+  const solid: Box[] = [...boxes, ...drums.map(([x, y, z]): Box => ({ at: [x, y + DRUM.height / 2, z], size: [wide, DRUM.height, wide], color: 0 }))]
+  return (maps[room] = { nav: new Nav(solid, walls), tallNav: new Nav(solid, walls, 0.4, 2.65), bigNav: new Nav(solid, walls, 1.35, 2.5, pits, 0.95) })
+}
 
 /** Runs the fight: waves, whose turn it is to attack, shots in the air and the shared path map. */
 export class Fight {

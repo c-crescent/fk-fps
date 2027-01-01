@@ -1,0 +1,90 @@
+name: Desktop app and releases
+
+# On main: when package.json has a version that has no release yet, this tests the game, builds the app
+# and publishes the release. Installed apps then fetch that version by themselves.
+# On a pull request that touches the app: only builds and tests it. The installer is under "Artifacts".
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [desktop/**, src/ui/desktop.ts, .github/workflows/desktop.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      release: ${{ steps.look.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # A failed look-up stops here, so it cannot pass for "no release yet"
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if [ "$GITHUB_REF" = refs/heads/main ] && ! grep -qxF "v$version" <<< "$tags"; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  app:
+    needs: plan
+    if: needs.plan.outputs.release == 'true' || github.event_name != 'push'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run pack -- --win
+        working-directory: desktop
+      - run: npm run check
+        working-directory: desktop
+      - run: cp out/fk-fps-windows.exe release/
+        shell: bash
+        working-directory: desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fk-fps-windows
+          path: desktop/release
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: picture-of-the-app
+          path: desktop/out/check.png
+
+  release:
+    needs: [plan, app]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: fk-fps-windows
+          path: release
+      # The release only becomes public once every file is in it
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          test -s release/notes.md
+          gh release create "v$VERSION" release/*.html release/*.exe release/update.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "fk-fps ${VERSION%.0}" --notes-file release/notes.md --latest

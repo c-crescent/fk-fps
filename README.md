@@ -5,6 +5,8 @@ A roguelike first-person shooter in the browser. You fight through rooms of mach
 **[Play it here](https://c-crescent.github.io/fk-fps/)** on a desktop computer with a mouse and keyboard. There is nothing to install.
 For offline play, download `fk-fps-0.3.html` from the [0.3 release](https://github.com/c-crescent/fk-fps/releases/tag/v0.3.0) and open it in your browser.
 
+**Windows app:** from the next version on, each [release](https://github.com/c-crescent/fk-fps/releases/latest) has an installer, `fk-fps-windows.exe`. The app gets new versions of the game by itself and keeps your progress. It has no certificate, so Windows may warn you the first time: choose "More info", then "Run anyway". Progress from the browser does not carry over.
+
 This is version 0.3. The game is still changing, and many of its numbers are first guesses. [CHANGELOG.md](CHANGELOG.md) lists what is new and what is known to be unfinished.
 
 ![Machines closing in, in room 1](docs/fight.png)
@@ -68,7 +70,16 @@ Every attack has a warning you can see and hear, and every attack can be dodged.
 | Shrike | 25 | A drone bird that circles overhead, marks a spot and dives at it | Leave the circle; shoot it while it is stuck in the floor | Head |
 | **Swordmaster** | Boss after wave 27 | Dashes through you, slashes three times, spins after you and sends slashes along the floor. Draws a second sword at 30% health | Sidestep dashes, back away from slashes, run from the spin, jump over the flying slashes | Head |
 
-Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Room 3 also has a pit: falling in costs 25 health.
+## Hazards
+Everything in the room that hurts you is marked in yellow, and it hurts the machines too. The boss arenas have none.
+
+| Hazard | Where | What it does | How to use it |
+|---|---|---|---|
+| Fuel drum | Every room | Burns for 0.8 s once you hit it or an explosion reaches it, then blows up. The circle shows how far | Shoot it when machines are close to it. New drums come with every wave |
+| Steam vent | Room 2, and rooms 1 and 3 from cycle 2 | Hisses for 0.9 s, then throws you up for 10 damage | Ride it up to the high ground, or cross while it rests |
+| Saw | Room 3, and every room from cycle 2 | A blade runs back and forth in its slot | Jump over it, or lead machines across |
+| Shock tile | Rooms 2 and 3 | Goes off shortly after you step on it | Keep moving, and leave it to the machines behind you |
+| Pit | Room 3 | Falling in costs 25 health | Knock small machines in |
 
 ## Settings
 - **Dark** or **Light** changes the rooms and the menus. Dark is the default.
@@ -81,13 +92,15 @@ Rooms 2 and 3 have shock tiles, which go off shortly after you step on them. Roo
 - **Debug** opens the testing tools: a target range, a live tuning panel (T), frame stats (F), a stress test, and ways to start with any class, upgrade or room. Runs that use "Try" or "Start in" do not count towards unlocks.
 
 ## Development
-TypeScript, Three.js, Rapier and Vite. There is no server, and the game makes no network calls.
+TypeScript, Three.js, Rapier and Vite. There is no server, and the game makes no network calls; only the Windows app looks for updates, on GitHub.
 
     npm install
     npm run dev            # play while developing
     npm run build          # makes dist/index.html, a single file that also opens straight from disk
     npm test               # game rules, collisions, replays, one minute of 30-bot chaos
     npm run test:browser   # drives the built page with real input (needs Playwright and Chromium)
+
+The Windows app is in `desktop`; [HANDOFF.md](HANDOFF.md) says how it works.
 
 Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Settings > Pages > Source** set to **GitHub Actions** once.
 
@@ -97,6 +110,7 @@ Every push to `main` runs the tests and deploys to GitHub Pages. This needs **Se
 | `src/sim` | The game itself at 120 steps per second; no graphics or browser code |
 | `src/render` | Three.js scene, effects, gun |
 | `src/platform` | Input, sound, music, settings, frame timing |
+| `desktop` | The Windows app around the game, and its updates |
 | `tools/music` | The song as code, and the script that renders it |
 | `src/ui` | HUD, tuning panel, reports |
 

@@ -2,7 +2,7 @@ export type EventType =
   | 'shot' | 'dry' | 'reload' | 'reloaded' | 'jump' | 'airjump' | 'land' | 'dash' | 'roll' | 'dual' | 'dualEnd'
   | 'melee' | 'meleeHit' | 'hurt' | 'heal' | 'death' | 'wave' | 'waveClear' | 'spawn' | 'windup' | 'lunge'
   | 'charge' | 'bolt' | 'boltWall' | 'whiz' | 'throw' | 'bounce' | 'explode' | 'specialReady' | 'leap' | 'raise' | 'stomp' | 'rev' | 'rush' | 'crash'
-  | 'arm' | 'shock' | 'fell' | 'room' | 'won' | 'stick' | 'spread' | 'return' | 'jetStart' | 'jet'
+  | 'arm' | 'shock' | 'drumLit' | 'drumBlast' | 'steam' | 'vent' | 'saw' | 'sawCut' | 'fell' | 'room' | 'won' | 'stick' | 'spread' | 'return' | 'jetStart' | 'jet'
   | 'rail' | 'altReady' | 'lock' | 'lockEnd' | 'mark' | 'missile' | 'missileHit' | 'launch' | 'pop'
   | 'scope' | 'gold' | 'leg' | 'crit' | 'execute' | 'element'
   | 'blink' | 'nova' | 'tracer' | 'decoy' | 'vanish' | 'stampede' | 'knock' | 'edge' | 'reap' | 'reapEnd'

@@ -5,7 +5,7 @@ This describes the game as of version 0.3, and where it goes next. Rules are set
 **You fight through rooms of machines by reading their attacks and answering with movement.**
 The feeling to aim for is flow. The part that must be excellent is the enemies.
 
-Single player, desktop browser first, offline desktop package later. No mobile.
+Single player, desktop browser first, plus a Windows app that updates itself. No mobile.
 
 ## Fixed rules
 - Enemies can always be hurt. Weak points never open or close, and there is no bonus damage for timing.
@@ -138,7 +138,10 @@ A tall duellist with a wide hat and one long sword, later two. It drops in from 
 3. **Terraces** (46 x 60 m): two long terraces over a middle lane, joined by two bridges.
 
 ### Hazards
-Room 1 has none. Numbers are in `HAZARD` in `src/content/rooms.ts`.
+Each hazard asks for something else: aim, timing, a jump, or not standing still. All of them wear the same yellow, have a warning or a visible path, and hurt machines too; a machine they destroy counts as yours. Cycle 2 adds more to the same rooms (`from` in the room data). Boss arenas have none. Numbers are in `HAZARD`, `DRUM`, `VENT` and `SAW` in `src/content/rooms.ts`.
+- **Fuel drums** (every room, five or six of them): anything you hit one with lights it, and so does any explosion, a Squib's or a Mortar's included. The machines' aimed shots do not. It burns for 0.8 s, blinking, with its circle on the floor, then goes off: 30 damage to you within 4.5 m, up to 160 to machines, stopped by walls. One sets off the next. They are solid until then and come back with the next wave.
+- **Steam vents** (two in room 2; two each in rooms 1 and 3 from cycle 2): 3.2 s of rest, 0.9 s of hissing, then a blast. It costs 10 health and throws you 4.6 m up, enough for the high ground beside it. Small machines fly too and lose 25 health; big ones only lose the health.
+- **Saws** (one in room 3; from cycle 2 one in room 1 and two each in rooms 2 and 3): a blade runs along its slot at 8 m/s and stops for 0.6 s at each end. 25 damage to you and 60 to machines, once per pass. A normal jump clears it.
 - **Shock tiles** (rooms 2 and 3, five and four of them): only the player sets one off. It fills up, blinks and ticks for 0.8 s, then shocks everything standing on it: 15 damage to the player, 60 to machines. Running across or jumping avoids it. It rests for 2.5 s afterwards.
 - **Pit** (room 3, in the middle lane under the bridges): falling in costs 25 health and puts the player back on the last firm ground. Machines walk around it. Scrappers can lunge into it, and small machines can be knocked into it; those count as kills. Big machines never fall in.
 
@@ -153,6 +156,6 @@ Picking a card after waves 3 and 6 takes you to the next room. Build, health and
 | 4. Content | All 3 rooms finished, all kits, more upgrades, boss | A full run works start to finish |
 | 5. Polish and ship | Art, sound, music, menus, saves, desktop package | Stable on Windows, Mac and Linux |
 
-Version 0.3 (1 January 2027) has everything in stages 1 to 4, and cycle 2, a fourth kit and the Night yard look on top. Whether each stage's "move on when" holds is for playing to tell: full runs with every class and the frame rate on both target computers are not confirmed yet. Of stage 5, the look, the menu, music, saved runs and saved unlocks are built; the desktop package is not.
+Version 0.3 (1 January 2027) has everything in stages 1 to 4, and cycle 2, a fourth kit and the Night yard look on top. Whether each stage's "move on when" holds is for playing to tell: full runs with every class and the frame rate on both target computers are not confirmed yet. Of stage 5, the look, the menu, music, saved runs, saved unlocks and the Windows app are built.
 
 Frame rate targets: 144 fps on a laptop RTX 4070-class GPU, 60 fps on an M2 MacBook Air.
