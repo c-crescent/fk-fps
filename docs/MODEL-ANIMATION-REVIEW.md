@@ -84,6 +84,7 @@ Fix: blade ribbon trails; poses timed to telegraphs with hold vibration; cyclone
 - [x] 4. Cycle 2 models: Adder, Magnet, Squib
 - [x] 5. Bosses: Swordmaster, Kestrel
 - [x] 6. Feel pass: idle loops, spawn variety, flinch, Finisher pulse
+- [x] 7. Polish pass: Scrapper afterimages, Mortar accent colour, Lancer off-hand, Sniper cloak flaps, Scorcher edge burn, Shrike opening beak, Kestrel wing spread on the laser, Swordmaster teleport/Threshold ghosts
 
 ## What the pass changed
 
@@ -92,15 +93,21 @@ Fix: blade ribbon trails; poses timed to telegraphs with hold vibration; cyclone
 - Per-instance pose springs and damped state: Scrapper (lean, jaw, squat, stretch, lunge dust), Stomper (two-segment IK legs, slam squash, steam and dust), Ram (wheel hubs for visible spin, weight shift and brake-rock, exhaust/flame cues, crash squash/sparks/lamp flicker, moving lane chevrons), Gunner (braced windup, orb swell and pinch, recoil spring, muzzle flash and smoke), Mortar (breech rammer, recoil spring, barrel-band heat, roll and cannon sway, muzzle smoke), Lancer (brace, breathing sway that stops at lock, closing iris, bolt cycle, recoil spring, muzzle flash), Sniper (scope tube and glint, shutter, separate swaying cloak, bolt, recoil spring, smoke), Scorcher (sputtering igniter, nozzle bell, fuel hose, torso twist, ground scorch marks, sparks), Shrike (inner/outer wing joints, tail fan, talons, height blob, dive streaks, impact dust), Squib (swell synced to the blink, jitter, bracing legs, gas puffs), Magnet (spinning coil assembly, bracing lean, burst pop, arcs), Adder (serpentine wave and banking, tail cap, strike lunge, per-gun recoil and flashes, coil pose, split head growth and seam sparks), Kestrel (per-instance bank, lagged wingtip flex, per-instance fan spool with blur discs, bomb bay doors and spinning bomb, lens flare, phase-2 sparks/smoke/fan stutter, pitch with climb), Swordmaster (blade ribbon trails, timed poses with hold tremble, cyclone lean/pivot/dust/sparks, animated second-sword draw, Threshold dissolve puffs and outline eye glint, teleport burst, spine streamer).
 - Idle loops, eased spawns and hit flinches across every kind; `hitTint` adds the Finisher pulse for ripe machines.
 
-## Known gaps (not done in this pass)
+## Polish pass (complete)
 
-- Scrapper lunge afterimages/trail: only landing dust and stretch; no ghost silhouettes.
-- Mortar tub: no second accent colour on the model; only the heat bands and rammer were added.
-- Lancer: support arm added as a static strut, not an animated off-hand.
-- Sniper: cloak is one swaying joint; not split into flaps.
-- Scorcher: scorch marks are simple dark discs, no edge burn.
-- Shrike: mark state rears and spreads the tail but does not open the beak.
-- Kestrel: bomb bay doors are simple hinged plates; laser charge flare is on the lens only, no wing-spread during the beam.
-- Swordmaster: no teleport afterimage, only an arrival/departure burst; Threshold outline does not leave a ghost silhouette.
-- Kestrel `pitch`, `bank` etc. are keyed by `machine.index` Maps; they grow only with the machine pool size.
-- Browser check `fight` fails in this container on a timing race (`#cards` visibility after the offer clears); the same failure occurs on `main` before this branch in the same software-GL container. `range`, `run`, `saves` and `settings` pass here; 725 unit tests pass; typecheck and build pass.
+- Scrapper: two leaned lunge afterimage silhouettes (additive, fading with distance) on top of the stretch and landing dust.
+- Mortar: steel-blue collar, side ammo racks and rear vent as a second colour on the tub.
+- Lancer: the left arm is now a joint on the torso: hangs at rest, swings under the rifle to brace as the aim tightens, and lags on recoil.
+- Sniper: the lower cloak is three hanging panels on separate joints, swaying, fluttering and settling with movement and the brace.
+- Scorcher: every scorch mark is a brown charred rim plus a dark soot core, with an ember that glows at the edge and cools over about a second.
+- Shrike: the beak has a hinged lower mandible that opens while it marks a dive, in the dive and while stuck.
+- Kestrel: the wings lift and spread progressively through track, lock and beam, on top of the roll flex.
+- Swordmaster: a simplified cyan silhouette leaves fading afterimages on teleport, on entering Threshold and as a trail while Threshold holds.
+
+## Per-instance state
+
+`CrowdView` draws every machine of one kind from a single shared `rig`, placing each machine's parts into the `InstancedMesh` one after another (`place(n)` snapshots `joint.matrixWorld`). Anything that must persist between frames per machine (bank, recoil springs, fan angle, draw timers) cannot live on the shared joints, so it lives in the view, keyed by `Machine.index`.
+
+- `Machine.index` is a fixed pool slot inside a `Fight`, not a count of machines ever spawned (`Fight` builds each kind's array once with indices `0..length-1` and reuses those objects every wave).
+- `View.attach(world)` disposes the old views and creates new ones with `length` equal to each kind's pool size whenever a World is replaced, so the Maps are bounded by the pool size and live only as long as that World. They do not leak across runs or waves; they only keep an entry for a dead machine until the view is disposed.
+- Typed arrays of size `count` (as in Scrapper, Stomper, Squib, Lancer and Sniper) would be slightly faster and have no per-frame Map hashing, but the Maps are correct and let views whose constructor does not receive a per-kind count (Kestrel singleton, Swordmaster singleton) use the same pattern. Kestrel's pool is one machine, Swordmaster's is one, so those Maps hold at most one entry.

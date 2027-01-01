@@ -16,6 +16,7 @@ export class LancerView extends CrowdView {
   private readonly gun = new THREE.Object3D()
   private readonly head = new THREE.Object3D()
   private readonly bolt = new THREE.Object3D()
+  private readonly support = new THREE.Object3D()
   private readonly legs = [new THREE.Object3D(), new THREE.Object3D()] as const
   private readonly hull: THREE.InstancedMesh
   private readonly lens: THREE.InstancedMesh
@@ -36,13 +37,14 @@ export class LancerView extends CrowdView {
   constructor(count: number) {
     super(count, 0.5)
     this.rig.add(this.torso, ...this.legs)
-    this.torso.position.y = HIP; this.torso.add(this.gun, this.head)
+    this.torso.position.y = HIP; this.torso.add(this.gun, this.head, this.support)
     this.head.position.set(0, 1.1, 0); this.gun.position.set(0, LANCE.up - HIP, 0)
+    this.support.position.set(-0.17, 0.66, 0.08)
     this.hull = this.add(mergeGeometries([
       new THREE.CylinderGeometry(0.3, 0.13, 0.85, 4).rotateY(Math.PI / 4).translate(0, 0.4, 0), box(0.72, 0.1, 0.3, 0, 0.78, -0.02), box(0.12, 0.7, 0.16, 0, 0.55, -0.3, -0.15),
-      // Support arm reaching to the rifle
-      box(0.08, 0.08, 0.55, -0.18, 0.66, 0.36, 0.12),
     ].map(plain))!, flat(), this.torso)
+    // Left arm: hangs at rest, comes up to hold the rifle when aiming
+    this.add(mergeGeometries([box(0.08, 0.08, 0.5, 0, 0, 0.25), box(0.11, 0.11, 0.14, 0, 0, 0.52)]), flat(0x23272a), this.support)
     this.add(mergeGeometries([box(0.12, 0.18, 0.7, 0.2, 0, 0.15), box(0.07, 0.07, 1, 0.1, 0.02, 0.62), box(0.1, 0.24, 0.12, 0.2, -0.16, 0.05)])!, flat(0x23272a), this.gun)
     // Sliding bolt, shown cycling after each shot
     this.bolt.position.set(0.24, 0.05, 0.3); this.gun.add(this.bolt)
@@ -112,6 +114,11 @@ export class LancerView extends CrowdView {
       this.gun.rotation.x = (m.attacking ? -Math.asin(r.dy) - this.torso.rotation.x : 0.3) + sway
       this.gun.rotation.z = sway * 0.5
       this.gun.position.z = -rec * 0.32
+      // Off hand: swings up under the barrel as the aim tightens, lags a touch on recoil
+      this.support.rotation.x = 0.12 + brace * (this.gun.rotation.x * 0.8 - 0.1) - rec * 0.18
+      this.support.rotation.y = brace * 0.46
+      this.support.rotation.z = brace * 0.12
+      this.support.scale.setScalar(1 + brace * 0.02)
       this.bolt.position.z = 0.3 - (m.state === 'recover' ? Math.sin(Math.min(1, m.time / 0.4) * Math.PI) * 0.16 : 0)
       this.head.scale.setScalar(1 + heat * 0.05)
       // Iris closes over the lens as the aim tightens

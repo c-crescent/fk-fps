@@ -10,7 +10,7 @@ import { back, box, CrowdView, flat, HEAD, hitTint, HOT, lerp, WHITE } from './r
 export const MORTAR_COLOR = 0xc98a0c
 const BODY = new THREE.Color(MORTAR_COLOR)
 const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.index ? g.toNonIndexed() : g
-const SMOKE = new THREE.Color(0x8a949c), DUST = new THREE.Color(0x9aa3a8)
+const SMOKE = new THREE.Color(0x8a949c), DUST = new THREE.Color(0x9aa3a8), ACCENT = new THREE.Color(0x5b6670)
 
 /** Squat and ochre: a round tub on four splayed legs, and a big pale cannon for a head, always aimed at the sky. */
 export class MortarView extends CrowdView {
@@ -22,6 +22,7 @@ export class MortarView extends CrowdView {
   private readonly barrel: THREE.InstancedMesh
   private readonly bands: THREE.InstancedMesh
   private readonly ram: THREE.InstancedMesh
+  private readonly accent: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   private readonly fx: FxPool
   /** Per-mortar recoil spring and the kick seen last frame (a rise means a shell just left). */
@@ -37,6 +38,12 @@ export class MortarView extends CrowdView {
     this.cannon.rotation.x = CANNON.tilt
     this.tub = this.add(mergeGeometries([
       new THREE.CylinderGeometry(0.8, 1.08, 0.5, 10).translate(0, 0.2, 0), new THREE.CylinderGeometry(1.08, 0.7, 0.45, 10).translate(0, -0.27, 0),
+    ])!, flat(), this.body)
+    // Steel-blue collar, ammo racks and the rear vent: a second colour so the tub is not one flat ochre mass
+    this.accent = this.add(mergeGeometries([
+      new THREE.CylinderGeometry(0.84, 0.97, 0.15, 10).translate(0, 0.1, 0),
+      box(0.24, 0.32, 0.2, -0.58, 0.5, 0.4), box(0.24, 0.32, 0.2, 0.58, 0.5, 0.4),
+      box(0.42, 0.34, 0.2, 0, 0.42, -0.8),
     ])!, flat(), this.body)
     // Turntable and the two arms that hold the cannon
     this.add(mergeGeometries([new THREE.CylinderGeometry(0.58, 0.66, 0.3, 10).translate(0, 0.46, 0), box(0.16, 0.72, 0.34, -0.5, 0.8, 0.05), box(0.16, 0.72, 0.34, 0.5, 0.8, 0.05)].map(plain))!, flat(0x34383c), this.body)
@@ -59,7 +66,7 @@ export class MortarView extends CrowdView {
       this.rig.add(joint); this.legs.push({ joint, phase: i % 2 ? Math.PI : 0 })
       this.add(mergeGeometries([box(0.24, 0.2, 0.75, 0, 0.95, 0.95), box(0.22, 0.85, 0.22, 0, 0.5, 1.25), box(0.42, 0.14, 0.46, 0, 0.07, 1.28)])!, flat(0x34383c), joint)
     }
-    for (let i = 0; i < count; i++) { this.tub.setColorAt(i, BODY); this.barrel.setColorAt(i, HEAD); this.bands.setColorAt(i, new THREE.Color(0x2b3034)); this.ram.setColorAt(i, new THREE.Color(0x2b3034)) }
+    for (let i = 0; i < count; i++) { this.tub.setColorAt(i, BODY); this.barrel.setColorAt(i, HEAD); this.bands.setColorAt(i, new THREE.Color(0x2b3034)); this.ram.setColorAt(i, new THREE.Color(0x2b3034)); this.accent.setColorAt(i, ACCENT) }
     this.rec = new Float32Array(count); this.recVel = new Float32Array(count); this.prevKick = new Float32Array(count)
     this.fx = new FxPool(Math.max(24, count * 10), new THREE.OctahedronGeometry(1, 0), 0.6)
     this.group.add(this.fx.mesh)
@@ -114,6 +121,7 @@ export class MortarView extends CrowdView {
       this.barrel.setColorAt(n, this.color.copy(HEAD).lerp(WHITE, m.flash * 0.55))
       this.bands.setColorAt(n, this.color.setHex(0x2b3034).lerp(HOT, heat))
       this.ram.setColorAt(n, this.color.setHex(0x2b3034).lerp(HOT, heat * 0.8))
+      this.accent.setColorAt(n, this.color.copy(ACCENT).lerp(WHITE, m.flash * 0.55))
       n++
       // Muzzle smoke and dust when a shell leaves
       if (kicked > 0.3) {

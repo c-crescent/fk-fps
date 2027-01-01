@@ -31,6 +31,7 @@ export class KestrelView extends CrowdView {
   private readonly banks = new Map<number, number>()
   private readonly lag = new Map<number, number>()
   private readonly pitch = new Map<number, number>()
+  private readonly spread = new Map<number, number>()
   private readonly fanAngle = new Map<number, number>()
   private readonly fanSpeed = new Map<number, number>()
   private readonly bay = new Map<number, number>()
@@ -154,8 +155,11 @@ export class KestrelView extends CrowdView {
       this.fanAngle.set(id, ang)
       this.fans.forEach((f, j) => { f.rotation.y = ang * (j ? -1 : 1) })
       this.blurJ.forEach((b) => { b.scale.setScalar(0.45 + speed / 38) })
-      // Wingtips trail the roll: visible flex on every bank
-      this.wings.forEach((w, j) => { const s = j ? -1 : 1; w.rotation.set(0, 0, s * (0.02 + (bank - lag) * 1.5 + Math.sin(this.clock * 2.2 + id + j) * 0.015)) })
+      // Wingtips trail the roll, and the wings lift and spread for the laser
+      const spreadT = state === 'beam' ? 0.3 : state === 'lock' ? 0.16 : state === 'track' ? 0.08 : state === 'run' ? 0.05 : state === 'spawn' ? -0.04 : 0
+      const spread = damp(this.spread.get(id) ?? 0, spreadT, 8, dt)
+      this.spread.set(id, spread)
+      this.wings.forEach((w, j) => { const s = j ? -1 : 1; w.rotation.set(0, 0, s * (0.02 + spread + (bank - lag) * 1.5 + Math.sin(this.clock * 2.2 + id + j) * 0.015)) })
       // Bomb bay doors swing open while a bomb is aboard
       const carries = state === 'setup' || (state === 'run' && m.carrying)
       const open = damp(this.bay.get(id) ?? 0, carries ? 1 : 0, 12, dt)

@@ -151,6 +151,11 @@ export class SwordmasterView extends CrowdView {
   private readonly bladeTrails: BladeTrail[]
   private readonly sash: Sash
   private readonly ghostEye: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+  private readonly ghosts: THREE.InstancedMesh
+  private readonly ghostList: { x: number; y: number; z: number; yaw: number; age: number; life: number; strength: number }[] = []
+  private ghostClock = 0
+  private lastYaw = 0
+  private readonly o = new THREE.Object3D()
   private readonly fx: FxPool
   private readonly v1 = new THREE.Vector3()
   private readonly v2 = new THREE.Vector3()
@@ -225,6 +230,23 @@ export class SwordmasterView extends CrowdView {
     // A point of light that stays visible while Threshold reduces the body to an outline
     this.ghostEye = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 1), new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.8, depthTest: false, fog: false, depthWrite: false }))
     this.ghostEye.renderOrder = 60; this.ghostEye.visible = false; this.group.add(this.ghostEye)
+    // A simplified silhouette for teleport afterimages and the Threshold trail
+    const shape = merged(
+      box(0.14, 1.35, 0.18, -0.15, 0.7, 0), box(0.14, 1.35, 0.18, 0.15, 0.7, 0),
+      box(0.36, 0.6, 0.26, 0, 1.75, 0), box(0.1, 0.5, 0.12, 0, 1.2, 0),
+      new THREE.IcosahedronGeometry(0.2, 0).translate(0, 2.38, 0),
+      box(0.09, 0.09, 0.95, -0.38, 1.82, 0.35), box(0.09, 0.09, 0.95, 0.38, 1.82, 0.35),
+      box(0.06, 0.03, 2.2, -0.38, 1.82, 1.5), box(0.06, 0.03, 2.2, 0.38, 1.82, 1.5),
+    )
+    this.ghosts = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }), 12)
+    this.ghosts.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.ghosts.frustumCulled = false; this.ghosts.count = 0
+    this.ghosts.setColorAt(0, this.color.setRGB(0.5, 0.9, 1.2)); this.group.add(this.ghosts)
+  }
+
+  /** Leaves a fading silhouette of the whole figure. */
+  private leaveGhost(x: number, y: number, z: number, yaw: number, life: number, strength: number): void {
+    if (this.ghostList.length >= 12) this.ghostList.shift()
+    this.ghostList.push({ x, y, z, yaw, age: 0, life, strength })
   }
 
   /** One piece of the body, with its two copies for the outline. */
@@ -345,15 +367,33 @@ export class SwordmasterView extends CrowdView {
         const a2 = (j / 8) * Math.PI * 2
         this.fx.add(x + Math.sin(a2) * 0.35, y + 0.5 + j * 0.25, z + Math.cos(a2) * 0.35, 0.1, 0x8fd0ff, a2, a2, 0)
       }
+      if (m.hidden) this.leaveGhost(x, y, z, yaw, 0.7, 0.9)
     }
-    if (!this.sawIt) { this.lastPos.set(x, y, z); this.sawIt = true }
+    if (!this.sawIt) { this.lastPos.set(x, y, z); this.lastYaw = yaw; this.sawIt = true }
     else if (Math.hypot(x - this.lastPos.x, y - this.lastPos.y, z - this.lastPos.z) > 2.5) {
       for (let j = 0; j < 8; j++) {
         const a2 = (j / 8) * Math.PI * 2
         this.fx.add(this.lastPos.x + Math.sin(a2) * 0.3, this.lastPos.y + 1.1 + (j - 4) * 0.18, this.lastPos.z + Math.cos(a2) * 0.3, 0.12, 0x8fd0ff, a2, a2, 0)
       }
+      this.leaveGhost(this.lastPos.x, this.lastPos.y, this.lastPos.z, this.lastYaw, 0.55, 1)
       this.lastPos.set(x, y, z)
     } else this.lastPos.lerp(this.v1.set(x, y, z), 0.5)
+    this.lastYaw = yaw
+    // While Threshold holds, a faint silhouette trails behind it
+    if (m.hidden) {
+      this.ghostClock += dt
+      if (this.ghostClock > 0.2) { this.ghostClock = 0; this.leaveGhost(x, y, z, yaw, 0.45, 0.45) }
+    } else this.ghostClock = 0
+    // Draw the afterimages, fading from cyan to nothing
+    for (let i = this.ghostList.length - 1; i >= 0; i--) { const g = this.ghostList[i]!; g.age += dt; if (g.age >= g.life) this.ghostList.splice(i, 1) }
+    let gi = 0
+    for (const g of this.ghostList) {
+      const k = 1 - g.age / g.life, fade = k * k * (3 - 2 * k) * g.strength
+      this.o.position.set(g.x, g.y, g.z); this.o.rotation.set(0, g.yaw, 0); this.o.scale.setScalar(1); this.o.updateMatrix()
+      this.ghosts.setMatrixAt(gi, this.o.matrix); this.ghosts.setColorAt(gi++, this.color.setRGB(0.45 * fade, 0.85 * fade, 1.15 * fade))
+    }
+    this.ghosts.count = gi; this.ghosts.visible = gi > 0
+    if (gi) { this.ghosts.instanceMatrix.needsUpdate = true; this.ghosts.instanceColor!.needsUpdate = true }
     // It shows itself faster than it fades
     this.there += ((m.hidden ? 0 : 1) - this.there) * (1 - Math.exp(-(m.hidden ? 9 : 24) * dt))
     if (this.there > 0.99) this.there = 1
@@ -377,5 +417,5 @@ export class SwordmasterView extends CrowdView {
     this.fx.end()
   }
 
-  override dispose(): void { super.dispose(); for (const { geometry, material } of this.glows) { geometry.dispose(); material.dispose() }; this.fx.dispose(); for (const t of this.bladeTrails) t.dispose(); this.sash.dispose(); this.ghostEye.geometry.dispose(); this.ghostEye.material.dispose() }
+  override dispose(): void { super.dispose(); for (const { geometry, material } of this.glows) { geometry.dispose(); material.dispose() }; this.fx.dispose(); for (const t of this.bladeTrails) t.dispose(); this.sash.dispose(); this.ghostEye.geometry.dispose(); this.ghostEye.material.dispose(); this.ghosts.geometry.dispose(); (this.ghosts.material as THREE.Material).dispose(); this.ghosts.dispose() }
 }

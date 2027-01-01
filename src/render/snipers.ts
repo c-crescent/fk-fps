@@ -13,13 +13,13 @@ const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.index ? g.toN
 /** Sand coloured under a hooded cloak, on three legs like a tripod, with a rifle longer than itself and one pale eye. */
 export class SniperView extends CrowdView {
   private readonly torso = new THREE.Object3D()
-  private readonly hem = new THREE.Object3D()
+  private readonly flaps: THREE.Object3D[] = []
   private readonly gun = new THREE.Object3D()
   private readonly bolt = new THREE.Object3D()
   private readonly head = new THREE.Object3D()
   private readonly legs: THREE.Object3D[] = []
   private readonly hull: THREE.InstancedMesh
-  private readonly cloak: THREE.InstancedMesh
+  private readonly cloaks: THREE.InstancedMesh[] = []
   private readonly eye: THREE.InstancedMesh
   private readonly tip: THREE.InstancedMesh
   private readonly glint: THREE.InstancedMesh
@@ -38,12 +38,15 @@ export class SniperView extends CrowdView {
 
   constructor(count: number) {
     super(count, 0.6)
-    this.rig.add(this.torso); this.torso.position.y = HIP; this.torso.add(this.gun, this.head, this.hem)
+    this.rig.add(this.torso); this.torso.position.y = HIP; this.torso.add(this.gun, this.head)
     this.head.position.set(0, 2.4 - HIP, 0); this.gun.position.set(0, RIFLE.up - HIP, 0)
     this.hull = this.add(mergeGeometries([new THREE.ConeGeometry(0.34, 0.62, 6).rotateX(-0.25).translate(0, 1.38, -0.1), box(0.62, 0.12, 0.3, 0, 0.82, 0)].map(plain))!, flat(), this.torso)
-    // The lower cloak is its own joint so it can sway and settle
-    this.hem.position.set(0, 0.95, -0.05)
-    this.cloak = this.add(new THREE.ConeGeometry(0.52, 1.15, 6, 1, true).translate(0, 0.42 - 0.95, 0), flat(), this.hem)
+    // The lower cloak is three hanging panels on their own joints, so it can billow, sway and settle
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Object3D(); f.position.set(0, 0.95, -0.05); this.torso.add(f); this.flaps.push(f)
+      const start = (i * Math.PI * 2) / 3, span = (Math.PI * 2) / 3 - 0.07
+      this.cloaks.push(this.add(new THREE.ConeGeometry(0.52, 1.15, 2, 1, true, start, span).translate(0, 0.42 - 0.95, 0), flat(), f))
+    }
     this.add(mergeGeometries([
       box(0.1, 0.17, 0.75, 0.16, 0, 0.1), box(0.055, 0.055, 1.35, 0.1, 0.02, 0.95), box(0.08, 0.1, 0.4, 0.14, 0.17, 0.25), box(0.1, 0.1, 0.16, 0.1, 0.02, 1.55),
       box(0.04, 0.4, 0.04, 0.02, -0.2, 0.95, 0.25), box(0.04, 0.4, 0.04, 0.18, -0.2, 0.95, 0.25),
@@ -66,7 +69,7 @@ export class SniperView extends CrowdView {
     }
     const tube = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), ball = new THREE.IcosahedronGeometry(1, 1)
     for (let i = 0; i < count; i++) {
-      this.hull.setColorAt(i, HULL); this.cloak.setColorAt(i, HULL); this.eye.setColorAt(i, HEAD); this.tip.setColorAt(i, HEAD); this.glint.setColorAt(i, HEAD); this.shutter.setColorAt(i, new THREE.Color(0x23272a))
+      this.hull.setColorAt(i, HULL); for (const c of this.cloaks) c.setColorAt(i, HULL); this.eye.setColorAt(i, HEAD); this.tip.setColorAt(i, HEAD); this.glint.setColorAt(i, HEAD); this.shutter.setColorAt(i, new THREE.Color(0x23272a))
       const line = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: SHOT_COLOR, transparent: true, depthWrite: false, fog: false })), spot = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: SHOT_COLOR, fog: false }))
       line.frustumCulled = spot.frustumCulled = line.visible = spot.visible = false; this.rays.push({ line, spot }); this.lines.add(line, spot)
     }
@@ -116,10 +119,15 @@ export class SniperView extends CrowdView {
       this.torso.position.y = HIP - brace * 0.16 + Math.abs(Math.sin(step)) * 0.03 * walk + idle * 0.01 * (1 - brace)
       this.torso.rotation.x = brace * 0.06 - rec * 0.18
       this.torso.rotation.z = sway + Math.sin(step) * 0.03 * walk + m.flash * 0.12 * (id % 2 ? 1 : -1)
-      // Cloak trails behind movement and settles when bracing
-      this.hem.rotation.x = -walk * 0.14 - rec * 0.15 + Math.sin(step * 2) * 0.04 * walk - brace * 0.05
-      this.hem.rotation.z = -sway * 1.5 + Math.sin(this.clock * 1.1 + id * 2) * 0.03 * (1 - brace)
-      this.hem.scale.setScalar(1 + brace * 0.05)
+      // Cloak panels trail behind movement, flutter a little and settle when bracing
+      const swingX = -walk * 0.14 - rec * 0.16 + Math.sin(step * 2) * 0.04 * walk - brace * 0.05
+      const swingZ = -sway * 1.5 + Math.sin(this.clock * 1.1 + id * 2) * 0.03 * (1 - brace)
+      this.flaps.forEach((f, j) => {
+        const c = (j * Math.PI * 2) / 3 + Math.PI / 3
+        f.rotation.x = swingX * (0.55 + 0.45 * Math.cos(c)) + brace * 0.035 + Math.sin(this.clock * 2.2 + j * 2.1 + id) * 0.022 * (1 - brace)
+        f.rotation.z = -swingX * 0.45 * Math.sin(c) + swingZ * 0.45 * Math.cos(c)
+        f.scale.setScalar(1 + brace * 0.05 + rec * 0.03)
+      })
       this.legs.forEach((leg, j) => {
         leg.rotation.x = Math.sin(step + (j * Math.PI * 2) / 3) * 0.22 * walk + brace * 0.1 * (j === 0 ? -1 : 1)
         leg.position.y = Math.max(0, Math.cos(step + (j * Math.PI * 2) / 3)) * 0.08 * walk
@@ -132,7 +140,7 @@ export class SniperView extends CrowdView {
       this.glint.scale.setScalar(Math.max(0.01, (m.attacking ? 0.6 + heat * 0.8 : 0.25) * (1 + 0.2 * Math.sin(this.clock * 6 + id))))
       this.place(n)
       hitTint(this.color, HULL, m.flash, m.ripe, this.clock)
-      this.hull.setColorAt(n, this.color); this.cloak.setColorAt(n, this.color)
+      this.hull.setColorAt(n, this.color); for (const c of this.cloaks) c.setColorAt(n, this.color)
       this.eye.setColorAt(n, this.color.copy(HEAD).lerp(WHITE, m.flash * 0.8))
       this.tip.setColorAt(n, this.color.copy(HEAD).lerp(HOT, heat))
       this.glint.setColorAt(n, this.color.copy(HEAD).lerp(HOT, heat))

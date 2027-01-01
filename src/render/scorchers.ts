@@ -7,7 +7,7 @@ import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } fro
 export const SCORCHER_COLOR = 0x9c3d22
 const BODY = new THREE.Color(SCORCHER_COLOR), HIP = 0.95, PUFFS = 90
 const CORE = new THREE.Color(1, 0.82, 0.3), FIRE = new THREE.Color(1, 0.3, 0.05), SMOKE = new THREE.Color(0.28, 0.07, 0.04)
-const SPARK = new THREE.Color(0xffd37a), MAX_SCORCH = 160
+const SPARK = new THREE.Color(0xffd37a), MAX_CHAR = 320, MAX_EMBER = 160
 const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.index ? g.toNonIndexed() : g
 
 /** Rust red and heavy on two thick legs, like a diver: a wide nozzle in front, a big pale fuel tank on its back. */
@@ -24,8 +24,9 @@ export class ScorcherView extends CrowdView {
   private readonly fx: FxPool
   private readonly brace: Float32Array
   private readonly lastState: string[] = []
-  private readonly scorches: { x: number; y: number; z: number; s: number; age: number; life: number }[] = []
+  private readonly scorches: { x: number; y: number; z: number; s: number; age: number; life: number; rot: number; ea: number; ed: number }[] = []
   private readonly scorchMesh: THREE.InstancedMesh
+  private readonly emberMesh: THREE.InstancedMesh
   private readonly o = new THREE.Object3D()
   private clock = 0
   /** The fire itself. Not part of the figure. */
@@ -56,10 +57,15 @@ export class ScorcherView extends CrowdView {
     this.flames.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.flames.frustumCulled = false; this.flames.count = 0; this.flames.setColorAt(0, CORE)
     this.fx = new FxPool(Math.max(32, most * 10), new THREE.OctahedronGeometry(1, 0), 0.85)
     this.group.add(this.fx.mesh)
-    this.scorchMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x17110f, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), MAX_SCORCH)
-    this.scorchMesh.frustumCulled = false; this.scorchMesh.count = 0; this.scorchMesh.renderOrder = 0
-    this.group.add(this.scorchMesh)
+    const burn = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2)
+    // Two charred layers per mark (soot core and brown scorched rim), plus an ember that cools at the edge
+    this.scorchMesh = new THREE.InstancedMesh(burn,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), MAX_CHAR)
+    this.scorchMesh.frustumCulled = false; this.scorchMesh.count = 0; this.scorchMesh.setColorAt(0, new THREE.Color(0x120d0b))
+    this.emberMesh = new THREE.InstancedMesh(burn,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MAX_EMBER)
+    this.emberMesh.frustumCulled = false; this.emberMesh.count = 0; this.emberMesh.setColorAt(0, new THREE.Color(0xff8a30)); this.emberMesh.visible = false
+    this.group.add(this.scorchMesh, this.emberMesh)
     this.brace = new Float32Array(most)
   }
 
@@ -115,17 +121,31 @@ export class ScorcherView extends CrowdView {
     this.flames.count = puffs; this.flames.visible = puffs > 0
     if (puffs) { this.flames.instanceMatrix.needsUpdate = true; this.flames.instanceColor!.needsUpdate = true }
     this.fx.end()
-    // Age and redraw the scorch marks left on the floor
+    // Age and redraw the scorch marks left on the floor: scorched rim, soot core, and a cooling ember at the edge
     for (let i = this.scorches.length - 1; i >= 0; i--) {
       const s = this.scorches[i]!; s.age += dt
       if (s.age >= s.life) this.scorches.splice(i, 1)
     }
-    this.scorches.forEach((s, i) => {
-      const o = this.o
-      o.position.set(s.x, s.y, s.z); o.rotation.set(0, 0, 0); o.scale.set(s.s * (0.6 + 0.4 * Math.min(1, s.age * 4)), 1, s.s * (0.6 + 0.4 * Math.min(1, s.age * 4)))
-      o.updateMatrix(); this.scorchMesh.setMatrixAt(i, o.matrix)
-    })
-    this.scorchMesh.count = Math.min(MAX_SCORCH, this.scorches.length); this.scorchMesh.instanceMatrix.needsUpdate = true
+    let ci = 0, ei = 0
+    const o = this.o
+    for (const s of this.scorches) {
+      const grow = 0.6 + 0.4 * Math.min(1, s.age * 4), fade = Math.min(1, (s.life - s.age) * 1.5)
+      if (ci + 2 <= MAX_CHAR) {
+        o.position.set(s.x, s.y, s.z); o.rotation.set(0, s.rot, 0); o.scale.set(s.s * 1.2 * grow, 1, s.s * 1.2 * grow); o.updateMatrix()
+        this.scorchMesh.setMatrixAt(ci, o.matrix); this.scorchMesh.setColorAt(ci++, this.color.setHex(0x3f2114).multiplyScalar(fade))
+        o.rotation.set(0, s.rot + 0.45, 0); o.scale.set(s.s * grow, 1, s.s * grow); o.updateMatrix()
+        this.scorchMesh.setMatrixAt(ci, o.matrix); this.scorchMesh.setColorAt(ci++, this.color.setHex(0x120d0b).multiplyScalar(fade))
+      }
+      if (s.age < 0.95 && ei < MAX_EMBER) {
+        const ember = 1 - s.age / 0.95, es = s.s * 0.26 * ember * grow + 0.012
+        o.position.set(s.x + Math.sin(s.ea) * s.s * s.ed, s.y + 0.006, s.z + Math.cos(s.ea) * s.s * s.ed)
+        o.rotation.set(0, s.rot, 0); o.scale.set(es, 1, es); o.updateMatrix()
+        this.emberMesh.setMatrixAt(ei, o.matrix); this.emberMesh.setColorAt(ei++, this.color.setHex(0xff8a30).multiplyScalar(0.3 + 0.7 * ember))
+      }
+    }
+    this.scorchMesh.count = ci; this.scorchMesh.instanceMatrix.needsUpdate = true; this.scorchMesh.instanceColor!.needsUpdate = true
+    this.emberMesh.count = ei; this.emberMesh.visible = ei > 0
+    if (ei) { this.emberMesh.instanceMatrix.needsUpdate = true; this.emberMesh.instanceColor!.needsUpdate = true }
   }
 
   /** You can still see out while you burn: nothing this close to your eyes is drawn. Puffs on their way out, from `back` to `front` of the way: exactly the fan that burns. */
@@ -136,7 +156,7 @@ export class ScorcherView extends CrowdView {
       if (k > front || k < back) continue
       const a = Math.sin(i * 12.9898) * SPREAD * 0.92, rise = Math.sin(i * 78.233), d = NOZZLE.forward + far * k
       const px = x + Math.sin(yaw + a * Math.min(1, k * 3)) * d, pz = z + Math.cos(yaw + a * Math.min(1, k * 3)) * d, py = y + NOZZLE.up + Math.tan(m.tilt) * d + (rise * 0.45 + 0.1) * k + 0.25 * k * k
-      if (i % 23 === 0 && this.scorches.length < MAX_SCORCH) this.scorches.push({ x: px, y: y + 0.045, z: pz, s: 0.35 + 0.45 * k, age: 0, life: 3.5 + hash(i, m.index) * 2 })
+      if (i % 23 === 0 && this.scorches.length < MAX_EMBER) this.scorches.push({ x: px, y: y + 0.045, z: pz, s: 0.35 + 0.45 * k, age: 0, life: 3.5 + hash(i, m.index) * 2, rot: hash(i, 3 + m.index) * Math.PI * 2, ea: hash(i, 7 + m.index) * Math.PI * 2, ed: 0.2 + hash(i, 9 + m.index) * 0.45 })
       o.position.set(px, py, pz)
       const near = o.position.distanceTo(eye); if (near < 1.3) continue
       o.scale.setScalar(Math.min(1, (near - 1.3) / 1.5) * (0.12 + 0.62 * k) * (1 - k ** 5)); o.rotation.set(i + m.time * 5, i * 2, 0); o.updateMatrix()
@@ -145,5 +165,5 @@ export class ScorcherView extends CrowdView {
     }
     return n
   }
-  override dispose(): void { super.dispose(); this.flames.geometry.dispose(); (this.flames.material as THREE.Material).dispose(); this.flames.dispose(); this.fx.dispose(); this.scorchMesh.geometry.dispose(); (this.scorchMesh.material as THREE.Material).dispose(); this.scorchMesh.dispose() }
+  override dispose(): void { super.dispose(); this.flames.geometry.dispose(); (this.flames.material as THREE.Material).dispose(); this.flames.dispose(); this.fx.dispose(); this.scorchMesh.geometry.dispose(); (this.scorchMesh.material as THREE.Material).dispose(); this.scorchMesh.dispose(); (this.emberMesh.material as THREE.Material).dispose(); this.emberMesh.dispose() }
 }

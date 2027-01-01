@@ -5,6 +5,7 @@ import { FxPool } from './fx'
 import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
 
 const HULL = new THREE.Color(0xff4a1c), DUST = new THREE.Color(0x9aa3a8)
+const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.index ? g.toNonIndexed() : g
 
 export class ScrapperView extends CrowdView {
   private readonly torso = new THREE.Object3D()
@@ -17,6 +18,8 @@ export class ScrapperView extends CrowdView {
   private readonly fins: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   private readonly dust: FxPool
+  private readonly ghosts: THREE.InstancedMesh
+  private readonly ghostPose = new THREE.Object3D()
   /** Per-scrapper smoothed pose, indexed by machine index: lean, jaw, squat, stretch, lunge dust spent. */
   private readonly lean: Float32Array
   private readonly jawOpen: Float32Array
@@ -48,12 +51,22 @@ export class ScrapperView extends CrowdView {
     this.lean = new Float32Array(count).fill(0.16); this.jawOpen = new Float32Array(count); this.squat = new Float32Array(count); this.stretch = new Float32Array(count); this.landed = new Uint8Array(count)
     this.dust = new FxPool(Math.max(12, count * 4), new THREE.OctahedronGeometry(1, 0), 0.45)
     this.group.add(this.dust.mesh)
+    // Lunge afterimages: a few leaned silhouettes left behind the dash
+    const body = mergeGeometries([
+      new THREE.CylinderGeometry(0.36, 0.2, 0.46, 6).translate(0, 0.17, 0), box(0.5, 0.12, 0.3, 0, 0.2, -0.24, 0.3),
+      new THREE.IcosahedronGeometry(0.22, 0).translate(0, 0.5, 0.06),
+    ].map(plain))!.rotateX(0.55).translate(0, 0.55, 0).scale(1.2, 1.2, 1.2)
+    this.ghosts = new THREE.InstancedMesh(body, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), Math.max(4, count * 2))
+    this.ghosts.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.ghosts.frustumCulled = false; this.ghosts.count = 0
+    this.ghosts.setColorAt(0, new THREE.Color(1, 1, 1))
+    this.group.add(this.ghosts)
   }
 
   update(all: readonly Scrapper[], windup: number, alpha: number, dt: number): void {
     let n = 0
     this.clock += dt
     this.dust.begin()
+    let g2 = 0
     for (const s of all) {
       if (!s.alive) { this.landed[s.index] = 0; continue }
       const i = s.index, t = s.time, rig = this.rig
@@ -96,6 +109,17 @@ export class ScrapperView extends CrowdView {
       this.head.scale.setScalar(1 + heat * 0.06)
       this.head.rotation.y = s.state === 'chase' ? Math.sin(this.clock * 2.2 + i * 2.3) * 0.12 : 0
       this.place(n)
+      // Two afterimages trailing the lunge, fading with distance
+      if (s.state === 'lunge' || (s.state === 'recover' && t < 0.08)) {
+        for (let k = 1; k <= 2; k++) {
+          if (g2 >= this.ghosts.instanceMatrix.count) break
+          const d = k * 0.62, gx = lerp(s.px, s.x, alpha) - Math.sin(s.yaw) * d, gz = lerp(s.pz, s.z, alpha) - Math.cos(s.yaw) * d, gy = lerp(s.py, s.y, alpha)
+          this.ghostPose.position.set(gx, gy, gz); this.ghostPose.rotation.set(0, s.yaw, 0); this.ghostPose.scale.setScalar(1); this.ghostPose.updateMatrix()
+          this.ghosts.setMatrixAt(g2, this.ghostPose.matrix)
+          const fade = k === 1 ? 0.55 : 0.26
+          this.ghosts.setColorAt(g2++, this.color.setRGB(1.0 * fade, 0.42 * fade, 0.22 * fade))
+        }
+      }
       hitTint(this.color, HULL, s.flash, s.ripe, this.clock); this.hull.setColorAt(n, this.color)
       this.fins.setColorAt(n, this.color.copy(new THREE.Color(0x23272a)).lerp(HOT, heat * 0.35))
       this.skull.setColorAt(n, this.color.copy(HEAD).lerp(WHITE, s.flash * 0.8))
@@ -104,7 +128,9 @@ export class ScrapperView extends CrowdView {
     }
     this.finish(n)
     this.dust.end()
+    this.ghosts.count = g2
+    if (g2) { this.ghosts.instanceMatrix.needsUpdate = true; this.ghosts.instanceColor!.needsUpdate = true }
   }
 
-  override dispose(): void { super.dispose(); this.dust.dispose() }
+  override dispose(): void { super.dispose(); this.dust.dispose(); this.ghosts.geometry.dispose(); (this.ghosts.material as THREE.Material).dispose(); this.ghosts.dispose() }
 }
