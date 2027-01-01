@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { COIL, type Magnet } from '../sim/magnet'
 import { FxPool, hash } from './fx'
 import { SHOT_COLOR } from './gunners'
-import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 export const MAGNET_COLOR = 0x4a5b8c
 const BODY = new THREE.Color(MAGNET_COLOR), ARC = new THREE.Color(0xb06a2a), SPARK = new THREE.Color(0xffe08a)
@@ -19,9 +19,9 @@ export class MagnetView extends CrowdView {
   private readonly rings2: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   private readonly fx: FxPool
-  private readonly spin: Float32Array
-  private readonly brace: Float32Array
-  private readonly pop: Float32Array
+  private readonly spin = new Slots()
+  private readonly brace = new Slots()
+  private readonly pop = new Slots()
   private readonly lastState: string[] = []
   private clock = 0
   /** Rings along the floor that run inwards during the pull. */
@@ -49,7 +49,6 @@ export class MagnetView extends CrowdView {
       const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: SHOT_COLOR, transparent: true, depthWrite: false, side: THREE.DoubleSide }))
       m.visible = false; this.rings.push(m); this.field.add(m)
     }
-    this.spin = new Float32Array(count); this.brace = new Float32Array(count); this.pop = new Float32Array(count)
     this.fx = new FxPool(Math.max(24, count * 12), new THREE.OctahedronGeometry(1, 0), 0.8)
     this.group.add(this.fx.mesh)
   }
@@ -70,8 +69,8 @@ export class MagnetView extends CrowdView {
       else if (pulling) heat = 1
       else if (m.state === 'recover') {
         burst = Math.sin(Math.min(1, m.time / 0.35) * Math.PI)
-        if (prev === 'pull' && this.pop[id]! <= 0) {
-          this.pop[id] = 1
+        if (prev === 'pull' && this.pop.get(id) <= 0) {
+          this.pop.set(id, 1)
           const x = lerp(m.px, m.x, alpha), y = lerp(m.py, m.y, alpha), z = lerp(m.pz, m.z, alpha)
           for (let j = 0; j < 8; j++) {
             const a = (j / 8) * Math.PI * 2
@@ -79,12 +78,12 @@ export class MagnetView extends CrowdView {
           }
         }
       }
-      if (m.state !== 'recover') this.pop[id] = 0
-      this.brace[id] = damp(this.brace[id]!, m.state === 'hum' ? 0.6 : pulling ? 1 : 0, 12, dt)
-      const brace = this.brace[id]!
+      if (m.state !== 'recover') this.pop.set(id, 0)
+      this.brace.set(id, damp(this.brace.get(id), m.state === 'hum' ? 0.6 : pulling ? 1 : 0, 12, dt))
+      const brace = this.brace.get(id)
       const spinTarget = pulling ? 24 : m.state === 'hum' ? 12 : 0
-      this.spin[id] = damp(this.spin[id]!, spinTarget, pulling ? 7 : 10, dt)
-      const spin = this.spin[id]!
+      this.spin.set(id, damp(this.spin.get(id), spinTarget, pulling ? 7 : 10, dt))
+      const spin = this.spin.get(id)
       const turn = Math.atan2(Math.sin(m.yaw - m.pyaw), Math.cos(m.yaw - m.pyaw)), step = m.stride * 2.8, walk = m.state === 'walk' ? 1 : 0
       const x = lerp(m.px, m.x, alpha), y = lerp(m.py, m.y, alpha), z = lerp(m.pz, m.z, alpha)
       rig.position.set(x, y, z); rig.rotation.y = m.pyaw + turn * alpha

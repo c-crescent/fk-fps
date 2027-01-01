@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { NOZZLE, SPREAD, TANK, type Scorcher } from '../sim/scorcher'
 import { FxPool, hash } from './fx'
-import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 export const SCORCHER_COLOR = 0x9c3d22
 const BODY = new THREE.Color(SCORCHER_COLOR), HIP = 0.95, PUFFS = 90
@@ -22,7 +22,7 @@ export class ScorcherView extends CrowdView {
   private readonly igniter: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   private readonly fx: FxPool
-  private readonly brace: Float32Array
+  private readonly brace = new Slots()
   private readonly lastState: string[] = []
   private readonly scorches: { x: number; y: number; z: number; s: number; age: number; life: number; rot: number; ea: number; ed: number }[] = []
   private readonly scorchMesh: THREE.InstancedMesh
@@ -66,7 +66,6 @@ export class ScorcherView extends CrowdView {
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MAX_EMBER)
     this.emberMesh.frustumCulled = false; this.emberMesh.count = 0; this.emberMesh.setColorAt(0, new THREE.Color(0xff8a30)); this.emberMesh.visible = false
     this.group.add(this.scorchMesh, this.emberMesh)
-    this.brace = new Float32Array(most)
   }
 
   update(all: readonly Scorcher[], windup: number, burn: number, reach: number, alpha: number, eye: THREE.Vector3, dt: number): void {
@@ -92,8 +91,8 @@ export class ScorcherView extends CrowdView {
           this.fx.add(x + Math.sin(m.yaw) * (NOZZLE.forward + 0.2) + Math.cos(a) * 0.2, y + NOZZLE.up + Math.sin(a) * 0.15, z + Math.cos(m.yaw) * (NOZZLE.forward + 0.2) + Math.sin(a) * 0.2, 0.1, SPARK, a, m.yaw, 0)
         }
       }
-      this.brace[id] = damp(this.brace[id]!, m.attacking ? 1 : 0, 10, dt)
-      const brace = this.brace[id]!
+      this.brace.set(id, damp(this.brace.get(id), m.attacking ? 1 : 0, 10, dt))
+      const brace = this.brace.get(id)
       const turn = Math.atan2(Math.sin(m.yaw - m.pyaw), Math.cos(m.yaw - m.pyaw)), step = m.stride * 2.6, walk = m.state === 'light' || m.state === 'recover' ? 0.03 : 0.42
       const x = lerp(m.px, m.x, alpha), y = lerp(m.py, m.y, alpha), z = lerp(m.pz, m.z, alpha), yaw = m.pyaw + turn * alpha
       rig.position.set(x, y, z); rig.rotation.y = yaw; rig.scale.setScalar(grow * (1 + m.flash * 0.02))

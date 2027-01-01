@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Scrapper } from '../sim/scrapper'
 import { FxPool } from './fx'
-import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 const HULL = new THREE.Color(0xff4a1c), DUST = new THREE.Color(0x9aa3a8)
 const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.index ? g.toNonIndexed() : g
@@ -20,12 +20,12 @@ export class ScrapperView extends CrowdView {
   private readonly dust: FxPool
   private readonly ghosts: THREE.InstancedMesh
   private readonly ghostPose = new THREE.Object3D()
-  /** Per-scrapper smoothed pose, indexed by machine index: lean, jaw, squat, stretch, lunge dust spent. */
-  private readonly lean: Float32Array
-  private readonly jawOpen: Float32Array
-  private readonly squat: Float32Array
-  private readonly stretch: Float32Array
-  private readonly landed: Uint8Array
+  /** Per-scrapper smoothed pose, keyed by machine index: lean, jaw, squat, stretch, landing dust spent. */
+  private readonly lean = new Slots(0.16)
+  private readonly jawOpen = new Slots()
+  private readonly squat = new Slots()
+  private readonly stretch = new Slots()
+  private readonly landed = new Slots()
   private clock = 0
 
   constructor(count: number) {
@@ -48,7 +48,6 @@ export class ScrapperView extends CrowdView {
     // A hot mouth cavity: the open jaw's tell, without tinting the pale skull
     this.ember = this.add(mergeGeometries([box(0.2, 0.09, 0.14, 0, -0.09, 0.12), box(0.13, 0.07, 0.1, 0, -0.06, 0.2)])!, new THREE.MeshBasicMaterial(), this.head)
     for (let i = 0; i < count; i++) { this.hull.setColorAt(i, HULL); this.skull.setColorAt(i, HEAD); this.ember.setColorAt(i, HOT); this.fins.setColorAt(i, new THREE.Color(0x23272a)) }
-    this.lean = new Float32Array(count).fill(0.16); this.jawOpen = new Float32Array(count); this.squat = new Float32Array(count); this.stretch = new Float32Array(count); this.landed = new Uint8Array(count)
     this.dust = new FxPool(Math.max(12, count * 4), new THREE.OctahedronGeometry(1, 0), 0.45)
     this.group.add(this.dust.mesh)
     // Lunge afterimages: a few leaned silhouettes left behind the dash
@@ -68,7 +67,7 @@ export class ScrapperView extends CrowdView {
     this.dust.begin()
     let g2 = 0
     for (const s of all) {
-      if (!s.alive) { this.landed[s.index] = 0; continue }
+      if (!s.alive) { this.landed.set(s.index, 0); continue }
       const i = s.index, t = s.time, rig = this.rig
       const idle = Math.sin(this.clock * 2.6 + i * 1.9)
       let lean = 0.16, jaw = 0, heat = 0, grow = 1, squat = 0, stretch = 0
@@ -80,20 +79,20 @@ export class ScrapperView extends CrowdView {
       else if (s.state === 'recover') {
         const k = Math.min(1, t / 0.6)
         lean = t < 0.1 ? 0.0 : 0.16; jaw = 0.4 * Math.max(0, 1 - t / 0.12); heat = Math.max(0, 0.6 - k); stretch = Math.max(0, 1 - t / 0.12)
-        if (!this.landed[i]) {
-          this.landed[i] = 1
+        if (!this.landed.get(i)) {
+          this.landed.set(i, 1)
           const y = Math.max(0, lerp(s.py, s.y, alpha)), x = lerp(s.px, s.x, alpha), z = lerp(s.pz, s.z, alpha)
           for (let j = 0; j < 3; j++) this.dust.add(x + Math.sin(j * 2.1 + i) * 0.3, y + 0.08, z + Math.cos(j * 2.1 + i) * 0.3, 0.16, DUST, 0, j, 0)
         }
       } else {
         lean = 0.16 + idle * 0.025; jaw = idle * 0.05; squat = idle * 0.01
-        this.landed[i] = 0
+        this.landed.set(i, 0)
       }
-      this.lean[i] = damp(this.lean[i]!, lean, s.state === 'lunge' ? 42 : s.state === 'recover' ? 12 : 20, dt)
-      this.jawOpen[i] = damp(this.jawOpen[i]!, jaw, s.state === 'recover' ? 34 : 22, dt)
-      this.squat[i] = damp(this.squat[i]!, squat, 22, dt)
-      this.stretch[i] = damp(this.stretch[i]!, stretch, 30, dt)
-      const l = this.lean[i]!, jw = this.jawOpen[i]!, sq = this.squat[i]!, st = this.stretch[i]!
+      this.lean.set(i, damp(this.lean.get(i), lean, s.state === 'lunge' ? 42 : s.state === 'recover' ? 12 : 20, dt))
+      this.jawOpen.set(i, damp(this.jawOpen.get(i), jaw, s.state === 'recover' ? 34 : 22, dt))
+      this.squat.set(i, damp(this.squat.get(i), squat, 22, dt))
+      this.stretch.set(i, damp(this.stretch.get(i), stretch, 30, dt))
+      const l = this.lean.get(i), jw = this.jawOpen.get(i), sq = this.squat.get(i), st = this.stretch.get(i)
       const turn = Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw))
       rig.position.set(lerp(s.px, s.x, alpha), lerp(s.py, s.y, alpha), lerp(s.pz, s.z, alpha))
       rig.rotation.y = s.pyaw + turn * alpha

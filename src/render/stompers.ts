@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { REAR, tilted, type Stomper } from '../sim/stomper'
 import { FxPool, hash } from './fx'
-import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 export const STOMPER_COLOR = 0x6b2fb8
 const HULL = new THREE.Color(STOMPER_COLOR), DUST = new THREE.Color(0x9aa3a8), STEAM = new THREE.Color(0xd8e2e8)
@@ -18,7 +18,7 @@ export class StomperView extends CrowdView {
   private readonly vents: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   private readonly fx: FxPool
-  private readonly squash: Float32Array
+  private readonly squash = new Slots()
   private clock = 0
   private readonly v = new THREE.Vector3()
 
@@ -45,7 +45,6 @@ export class StomperView extends CrowdView {
       this.add(mergeGeometries([box(0.27, SEG, 0.27, 0, -SEG * 0.5, 0), box(0.72, 0.32, 0.78, 0, -SEG + 0.02, 0.06)])!, flat(0x34383c), shin)
     }
     for (let i = 0; i < count; i++) { this.hull.setColorAt(i, HULL); this.orb.setColorAt(i, HEAD); this.vents.setColorAt(i, new THREE.Color(0x23272a)) }
-    this.squash = new Float32Array(count)
     this.fx = new FxPool(Math.max(24, count * 10), new THREE.OctahedronGeometry(1, 0), 0.5)
     this.group.add(this.fx.mesh)
   }
@@ -64,8 +63,8 @@ export class StomperView extends CrowdView {
       const tilt = lerp(s.ptilt, s.tilt, alpha), up = Math.max(0, tilt / REAR), middle = tilted(1.65, 0, tilt)
       // The slam dips below flat: use that for a squash-and-settle
       const dip = Math.max(0, -tilt / 0.25)
-      this.squash[i] = damp(this.squash[i]!, dip, 26, dt)
-      const sq = this.squash[i]!
+      this.squash.set(i, damp(this.squash.get(i), dip, 26, dt))
+      const sq = this.squash.get(i)
       const turn = Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw))
       rig.position.set(lerp(s.px, s.x, alpha), lerp(s.py, s.y, alpha), lerp(s.pz, s.z, alpha))
       rig.rotation.y = s.pyaw + turn * alpha

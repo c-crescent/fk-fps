@@ -5,7 +5,7 @@ import type { Shell } from '../sim/shells'
 import { DT } from '../sim/physics'
 import { SHOT_COLOR } from './gunners'
 import { FxPool } from './fx'
-import { back, box, CrowdView, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 export const MORTAR_COLOR = 0xc98a0c
 const BODY = new THREE.Color(MORTAR_COLOR)
@@ -26,9 +26,9 @@ export class MortarView extends CrowdView {
   private readonly color = new THREE.Color()
   private readonly fx: FxPool
   /** Per-mortar recoil spring and the kick seen last frame (a rise means a shell just left). */
-  private readonly rec: Float32Array
-  private readonly recVel: Float32Array
-  private readonly prevKick: Float32Array
+  private readonly rec = new Slots()
+  private readonly recVel = new Slots()
+  private readonly prevKick = new Slots()
   private clock = 0
 
   constructor(count: number) {
@@ -67,7 +67,6 @@ export class MortarView extends CrowdView {
       this.add(mergeGeometries([box(0.24, 0.2, 0.75, 0, 0.95, 0.95), box(0.22, 0.85, 0.22, 0, 0.5, 1.25), box(0.42, 0.14, 0.46, 0, 0.07, 1.28)])!, flat(0x34383c), joint)
     }
     for (let i = 0; i < count; i++) { this.tub.setColorAt(i, BODY); this.barrel.setColorAt(i, HEAD); this.bands.setColorAt(i, new THREE.Color(0x2b3034)); this.ram.setColorAt(i, new THREE.Color(0x2b3034)); this.accent.setColorAt(i, ACCENT) }
-    this.rec = new Float32Array(count); this.recVel = new Float32Array(count); this.prevKick = new Float32Array(count)
     this.fx = new FxPool(Math.max(24, count * 10), new THREE.OctahedronGeometry(1, 0), 0.6)
     this.group.add(this.fx.mesh)
   }
@@ -84,13 +83,13 @@ export class MortarView extends CrowdView {
       else if (m.state === 'load') { const k = Math.min(1, m.time / windup); heat = 0.3 + 0.7 * k; squat = 0.14 * (1 - (1 - k) ** 2) }
       else if (m.state === 'fire') { heat = 1; squat = 0.12 }
       // A new kick rises sharply: impulse the spring instead of following the kick linearly
-      const kicked = m.kick - this.prevKick[i]!
-      this.prevKick[i] = m.kick
-      if (kicked > 0.3) this.recVel[i]! += 16 * kicked
-      const x0 = this.rec[i]!, v0 = this.recVel[i]!
+      const kicked = m.kick - this.prevKick.get(i)
+      this.prevKick.set(i, m.kick)
+      if (kicked > 0.3) this.recVel.set(i, this.recVel.get(i) + 16 * kicked)
+      const x0 = this.rec.get(i), v0 = this.recVel.get(i)
       const v = v0 + (-90 * x0 - 13 * v0) * dt
-      this.rec[i] = x0 + v * dt; this.recVel[i] = v
-      const rec = this.rec[i]!
+      this.rec.set(i, x0 + v * dt); this.recVel.set(i, v)
+      const rec = this.rec.get(i)
       const turn = Math.atan2(Math.sin(m.yaw - m.pyaw), Math.cos(m.yaw - m.pyaw)), step = m.stride * 3, walking = m.state === 'walk' ? 1 : 0
       const x = lerp(m.px, m.x, alpha), y = lerp(m.py, m.y, alpha), z = lerp(m.pz, m.z, alpha)
       rig.position.set(x, y, z)

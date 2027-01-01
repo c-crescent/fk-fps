@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BLINK, RIFLE, type Sniper } from '../sim/sniper'
 import { FxPool } from './fx'
 import { SHOT_COLOR } from './gunners'
-import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 export const SNIPER_COLOR = 0xb7a071
 const HULL = new THREE.Color(SNIPER_COLOR), HIP = 1.1
@@ -27,9 +27,9 @@ export class SniperView extends CrowdView {
   private readonly color = new THREE.Color()
   private readonly look = new THREE.Vector3()
   private readonly fx: FxPool
-  private readonly brace: Float32Array
-  private readonly rec: Float32Array
-  private readonly recVel: Float32Array
+  private readonly brace = new Slots()
+  private readonly rec = new Slots()
+  private readonly recVel = new Slots()
   private readonly lastState: string[] = []
   private clock = 0
   /** Lines of fire. Not part of the figure. */
@@ -73,7 +73,6 @@ export class SniperView extends CrowdView {
       const line = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: SHOT_COLOR, transparent: true, depthWrite: false, fog: false })), spot = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: SHOT_COLOR, fog: false }))
       line.frustumCulled = spot.frustumCulled = line.visible = spot.visible = false; this.rays.push({ line, spot }); this.lines.add(line, spot)
     }
-    this.brace = new Float32Array(count); this.rec = new Float32Array(count); this.recVel = new Float32Array(count)
     this.fx = new FxPool(Math.max(16, count * 8), new THREE.OctahedronGeometry(1, 0), 0.85)
     this.group.add(this.fx.mesh)
   }
@@ -99,16 +98,16 @@ export class SniperView extends CrowdView {
       if (m.state === 'spawn') { const k = Math.min(1, m.time / 0.4); grow = back(k) }
       else if (m.state === 'recover' && prev === 'aim') {
         fireNow = true
-        this.recVel[id] = 17
+        this.recVel.set(id, 17)
         const x = lerp(m.px, m.x, alpha), y = lerp(m.py, m.y, alpha), z = lerp(m.pz, m.z, alpha)
         for (let j = 0; j < 3; j++) this.fx.add(x + Math.sin(m.yaw) * 1.65, y + RIFLE.up, z + Math.cos(m.yaw) * 1.65, 0.14 - j * 0.03, FLASH, 0, m.yaw + j * 0.5, 0, 2.2)
       }
-      const x0 = this.rec[id]!, v0 = this.recVel[id]!
+      const x0 = this.rec.get(id), v0 = this.recVel.get(id)
       const v = v0 + (-75 * x0 - 12 * v0) * dt
-      this.rec[id] = x0 + v * dt; this.recVel[id] = v
-      const rec = this.rec[id]!
-      this.brace[id] = damp(this.brace[id]!, m.attacking ? 1 : 0, 10, dt)
-      const brace = this.brace[id]!
+      this.rec.set(id, x0 + v * dt); this.recVel.set(id, v)
+      const rec = this.rec.get(id)
+      this.brace.set(id, damp(this.brace.get(id), m.attacking ? 1 : 0, 10, dt))
+      const brace = this.brace.get(id)
       const heat = hot ? 1 : m.attacking ? 0.2 + 0.5 * Math.min(1, m.time / aim) : 0
       const turn = Math.atan2(Math.sin(m.yaw - m.pyaw), Math.cos(m.yaw - m.pyaw)), step = m.stride * 3, walk = m.state === 'move' ? 1 : 0
       const x = lerp(m.px, m.x, alpha), y = lerp(m.py, m.y, alpha), z = lerp(m.pz, m.z, alpha)

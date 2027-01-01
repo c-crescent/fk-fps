@@ -40,6 +40,16 @@ export abstract class CrowdView {
 }
 
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
+/**
+ * Per-machine numbers kept across frames. Keyed by `Machine.index`, which is a global id shared across all kinds
+ * (Scrapper 0..13, Gunner 14..21, ...), never a per-kind array position: do not index a typed array of `count` with it.
+ */
+export class Slots {
+  private readonly map = new Map<number, number>()
+  constructor(private readonly initial = 0) {}
+  get(i: number): number { return this.map.get(i) ?? this.initial }
+  set(i: number, v: number): void { this.map.set(i, v) }
+}
 /** Frame-rate independent approach from a to b. */
 export const damp = (a: number, b: number, rate: number, dt: number): number => a + (b - a) * (1 - Math.exp(-rate * dt))
 export const easeOut = (k: number): number => 1 - (1 - k) ** 2

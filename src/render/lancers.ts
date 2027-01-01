@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LANCE, type Lancer } from '../sim/lancer'
 import { FxPool } from './fx'
 import { SHOT_COLOR } from './gunners'
-import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 export const LANCER_COLOR = 0xd1478f
 const HULL = new THREE.Color(LANCER_COLOR), HIP = 1.5
@@ -25,9 +25,9 @@ export class LancerView extends CrowdView {
   private readonly color = new THREE.Color()
   private readonly look = new THREE.Vector3()
   private readonly fx: FxPool
-  private readonly brace: Float32Array
-  private readonly rec: Float32Array
-  private readonly recVel: Float32Array
+  private readonly brace = new Slots()
+  private readonly rec = new Slots()
+  private readonly recVel = new Slots()
   private readonly lastState: string[] = []
   private clock = 0
   /** Aiming lines. Not part of the figure. */
@@ -64,7 +64,6 @@ export class LancerView extends CrowdView {
       const m = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: SHOT_COLOR, transparent: true, depthWrite: false, fog: false }))
       m.frustumCulled = m.visible = false; this.rays.push(m); this.lines.add(m)
     }
-    this.brace = new Float32Array(count); this.rec = new Float32Array(count); this.recVel = new Float32Array(count)
     this.fx = new FxPool(Math.max(16, count * 8), new THREE.OctahedronGeometry(1, 0), 0.85)
     this.group.add(this.fx.mesh)
   }
@@ -90,14 +89,14 @@ export class LancerView extends CrowdView {
       if (m.state === 'spawn') { const k = Math.min(1, m.time / 0.4); grow = back(k) }
       else if (m.state === 'recover') {
         fireNow = prev === 'lock'
-        if (fireNow) { this.recVel[id] = 15; for (let j = 0; j < 3; j++) this.fx.add(lerp(m.px, m.x, alpha) + Math.sin(m.yaw) * 1.5, lerp(m.py, m.y, alpha) + LANCE.up + 0.02, lerp(m.pz, m.z, alpha) + Math.cos(m.yaw) * 1.5, 0.14 - j * 0.03, FLASH, 0, m.yaw + j * 0.5, 0, 2.2) }
+        if (fireNow) { this.recVel.set(id, 15); for (let j = 0; j < 3; j++) this.fx.add(lerp(m.px, m.x, alpha) + Math.sin(m.yaw) * 1.5, lerp(m.py, m.y, alpha) + LANCE.up + 0.02, lerp(m.pz, m.z, alpha) + Math.cos(m.yaw) * 1.5, 0.14 - j * 0.03, FLASH, 0, m.yaw + j * 0.5, 0, 2.2) }
       }
-      const x0 = this.rec[id]!, v0 = this.recVel[id]!
+      const x0 = this.rec.get(id), v0 = this.recVel.get(id)
       const v = v0 + (-80 * x0 - 12 * v0) * dt
-      this.rec[id] = x0 + v * dt; this.recVel[id] = v
-      const rec = this.rec[id]!
-      this.brace[id] = damp(this.brace[id]!, m.attacking ? 1 : 0, 12, dt)
-      const brace = this.brace[id]!
+      this.rec.set(id, x0 + v * dt); this.recVel.set(id, v)
+      const rec = this.rec.get(id)
+      this.brace.set(id, damp(this.brace.get(id), m.attacking ? 1 : 0, 12, dt))
+      const brace = this.brace.get(id)
       const heat = lock ? 1 : m.state === 'aim' ? 0.3 + 0.5 * Math.min(1, m.time / aim) : 0
       const turn = Math.atan2(Math.sin(m.yaw - m.pyaw), Math.cos(m.yaw - m.pyaw)), step = m.stride * 3.4, walk = m.state === 'move' ? 0.4 : 0.04
       rig.position.set(lerp(m.px, m.x, alpha), lerp(m.py, m.y, alpha), lerp(m.pz, m.z, alpha))

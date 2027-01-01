@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MUZZLE, type Gunner } from '../sim/gunner'
 import { FxPool } from './fx'
-import { back, box, CrowdView, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 const HULL = new THREE.Color(0x2b55d4), BAND = new THREE.Color(0x23272a)
 export const SHOT_COLOR = 0xe3123a
@@ -23,10 +23,9 @@ export class GunnerView extends CrowdView {
   private readonly coils: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   private readonly fx: FxPool
-  /** Per-gunner charge smoothing, recoil spring (position and speed), and last state. */
-  private readonly charge: Float32Array
-  private readonly rec: Float32Array
-  private readonly recVel: Float32Array
+  /** Per-gunner recoil spring (position and speed), and last state. */
+  private readonly rec = new Slots()
+  private readonly recVel = new Slots()
   private readonly lastState: string[] = []
   private clock = 0
 
@@ -51,7 +50,6 @@ export class GunnerView extends CrowdView {
     this.skull = this.add(new THREE.IcosahedronGeometry(0.28, 1), flat(), this.head)
     this.add(new THREE.IcosahedronGeometry(0.24, 1), new THREE.MeshBasicMaterial({ color: SHOT_COLOR }), this.orb)
     for (let i = 0; i < count; i++) { this.hull.setColorAt(i, HULL); this.skull.setColorAt(i, HEAD); this.bands.setColorAt(i, BAND); this.coils.setColorAt(i, BAND) }
-    this.charge = new Float32Array(count); this.rec = new Float32Array(count); this.recVel = new Float32Array(count)
     this.fx = new FxPool(Math.max(18, count * 8), new THREE.OctahedronGeometry(1, 0), 0.85)
     this.group.add(this.fx.mesh)
   }
@@ -69,14 +67,13 @@ export class GunnerView extends CrowdView {
       if (g.state === 'spawn') { const k = Math.min(1, g.time / 0.4); grow = back(k) }
       else if (g.state === 'windup') charge = Math.min(1, g.time / windup)
       else if (g.state === 'recover') {
-        if (prev === 'windup') { this.recVel[i] = 12; fireNow = true }
+        if (prev === 'windup') { this.recVel.set(i, 12); fireNow = true }
       }
-      this.charge[i] = charge
       // Damped spring for recoil: the barrel jumps back, overshoots forward and settles
-      const x0 = this.rec[i]!, v0 = this.recVel[i]!
+      const x0 = this.rec.get(i), v0 = this.recVel.get(i)
       const v = v0 + (-70 * x0 - 11 * v0) * dt
-      this.rec[i] = x0 + v * dt; this.recVel[i] = v
-      const rec = this.rec[i]!
+      this.rec.set(i, x0 + v * dt); this.recVel.set(i, v)
+      const rec = this.rec.get(i)
       const turn = Math.atan2(Math.sin(g.yaw - g.pyaw), Math.cos(g.yaw - g.pyaw))
       const x = lerp(g.px, g.x, alpha), y = lerp(g.py, g.y, alpha), z = lerp(g.pz, g.z, alpha)
       rig.position.set(x, y, z)

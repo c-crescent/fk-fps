@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Squib } from '../sim/squib'
 import { FxPool, hash } from './fx'
-import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, WHITE } from './rig'
+import { back, box, CrowdView, damp, flat, HEAD, hitTint, HOT, lerp, Slots, WHITE } from './rig'
 
 export const SQUIB_COLOR = 0xe8c500
 const HULL = new THREE.Color(SQUIB_COLOR), GAS = new THREE.Color(0xffd27a), CAP = new THREE.Color(0xb3202c)
@@ -19,8 +19,8 @@ export class SquibView extends CrowdView {
   private readonly cap: THREE.InstancedMesh
   private readonly color = new THREE.Color()
   private readonly fx: FxPool
-  private readonly jitter: Float32Array
-  private readonly brace: Float32Array
+  private readonly jitter = new Slots()
+  private readonly brace = new Slots()
   private clock = 0
 
   constructor(count: number) {
@@ -39,7 +39,6 @@ export class SquibView extends CrowdView {
       this.add(mergeGeometries([box(0.07, 0.07, 0.36, 0, 0.02, 0.4), box(0.06, 0.58, 0.06, 0, -0.26, 0.58)])!, flat(0x34383c), leg)
     }
     for (let i = 0; i < count; i++) { this.hull.setColorAt(i, HULL); this.tank.setColorAt(i, HEAD); this.cap.setColorAt(i, CAP) }
-    this.jitter = new Float32Array(count); this.brace = new Float32Array(count)
     this.fx = new FxPool(Math.max(24, count * 10), new THREE.OctahedronGeometry(1, 0), 0.55)
     this.group.add(this.fx.mesh)
   }
@@ -61,10 +60,10 @@ export class SquibView extends CrowdView {
         swell = (0.05 + 0.16 * heat) * (0.35 + 0.65 * k)
         shake = 0.035 * k
       }
-      this.brace[id] = damp(this.brace[id]!, s.state === 'fuse' ? Math.min(1, s.time / (fuse * 0.35)) : 0, 14, dt)
-      const brace = this.brace[id]!
-      this.jitter[id] = damp(this.jitter[id]!, s.state === 'fuse' ? 1 : 0, 16, dt)
-      const jit = this.jitter[id]!
+      this.brace.set(id, damp(this.brace.get(id), s.state === 'fuse' ? Math.min(1, s.time / (fuse * 0.35)) : 0, 14, dt))
+      const brace = this.brace.get(id)
+      this.jitter.set(id, damp(this.jitter.get(id), s.state === 'fuse' ? 1 : 0, 16, dt))
+      const jit = this.jitter.get(id)
       const turn = Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw)), step = s.stride * 5.5, run = s.state === 'chase' ? 1 : 0
       const x = lerp(s.px, s.x, alpha), z = lerp(s.pz, s.z, alpha), y = lerp(s.py, s.y, alpha)
       rig.position.set(x + Math.sin(s.time * 96) * shake, y, z + Math.cos(s.time * 84) * shake)
