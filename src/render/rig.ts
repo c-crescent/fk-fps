@@ -40,6 +40,27 @@ export abstract class CrowdView {
 }
 
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
+/**
+ * Per-machine numbers kept across frames. Keyed by `Machine.index`, which is a global id shared across all kinds
+ * (Scrapper 0..13, Gunner 14..21, ...), never a per-kind array position: do not index a typed array of `count` with it.
+ */
+export class Slots {
+  private readonly map = new Map<number, number>()
+  constructor(private readonly initial = 0) {}
+  get(i: number): number { return this.map.get(i) ?? this.initial }
+  set(i: number, v: number): void { this.map.set(i, v) }
+}
+/** Frame-rate independent approach from a to b. */
+export const damp = (a: number, b: number, rate: number, dt: number): number => a + (b - a) * (1 - Math.exp(-rate * dt))
+export const easeOut = (k: number): number => 1 - (1 - k) ** 2
+/** Overshooting ease for spawns and impacts: 0 at 0, 1 at 1. */
+export const back = (k: number): number => { const c = 1.70158, x = Math.min(1, Math.max(0, k)) - 1; return 1 + (c + 1) * x * x * x + c * x * x }
+/** Shared hit flash plus the Finisher pulse, so a ripe machine reads in every crowd. */
+export function hitTint(into: THREE.Color, base: THREE.Color, flash: number, ripe = false, clock = 0): THREE.Color {
+  into.copy(base).lerp(WHITE, Math.min(1, flash * 0.7))
+  if (ripe) into.lerp(WHITE, 0.22 + 0.18 * Math.sin(clock * 9))
+  return into
+}
 export const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0, tilt = 0): THREE.BufferGeometry =>
   new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z)
 /** Gives a whole geometry one colour, for materials with vertex colours. */
@@ -62,5 +83,5 @@ export const flat = (color = 0xffffff): THREE.Material => {
   }
   return m
 }
-/** Shared colour language: pale head is the weak point, glowing head means an attack is coming. */
+/** Shared colour language: pale parts are weak points and stay pale; charge glow goes on separate parts (lamps, bands, coils, barrels). */
 export const HEAD = new THREE.Color(0xfff3d6), HOT = new THREE.Color(5, 3.6, 0.7), WHITE = new THREE.Color(1, 1, 1)
