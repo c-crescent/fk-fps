@@ -14,7 +14,7 @@ export type EventType =
   | 'hiss' | 'plant' | 'trapOn' | 'zapped' | 'coil' | 'rear' | 'split'
   | 'fuse' | 'boom' | 'sight' | 'sightLock' | 'hum' | 'discharge'
   | 'torch' | 'scorch' | 'snipe' | 'snipeHot' | 'crack' | 'screech' | 'peck'
-  | 'crouch' | 'bladeDash' | 'bladeRaise' | 'bladeCut' | 'bladeSpin' | 'bladeWave' | 'secondSword'
+  | 'crouch' | 'bladeDash' | 'bladeRaise' | 'bladeCut' | 'bladeSpin' | 'bladeWave' | 'secondSword' | 'veil' | 'phase'
   | 'flame' | 'icicle' | 'frozen' | 'mend' | 'boost' | 'hammer' | 'hammerHit'
   | 'turretThrow' | 'turretBuild' | 'turretUp' | 'turretShot' | 'arc' | 'turretDown' | 'summonHurt'
   | 'droneShot' | 'droneDown' | 'droneUp' | 'order' | 'noOrder' | 'droneDive' | 'droneDrop' | 'droneCharge' | 'droneWave' | 'well' | 'giveShield' | 'giveDamage'

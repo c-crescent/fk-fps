@@ -390,6 +390,12 @@ async function start(): Promise<void> {
         case 'bladeDash': sound.play('leap', 0.9, pan * 0.5, 0.04); sound.play('swoosh', 0.8, pan * 0.5); break
         case 'bladeCut': case 'bladeSpin': sound.play('swoosh', 0.45 + near * 0.5, pan * 0.7, 0.1); break
         case 'bladeWave': sound.play('swoosh', 0.8, pan * 0.5, 0.05); sound.play('zap', 0.3, pan * 0.5); break
+        case 'veil': sound.play('lock', 0.6, pan * 0.5, 0); sound.play('swoosh', 0.5, pan * 0.5); hud.announce('Threshold', 0.9); break
+        case 'phase': {
+          // Heard and pointed at where it comes out
+          const away = Math.hypot(e.nx - world.player.x, e.nz - world.player.z) || 1, side = ((e.nx - world.player.x) * Math.cos(input.yaw) - (e.nz - world.player.z) * Math.sin(input.yaw)) / away
+          sound.play('swoosh', 0.5, side * 0.8, 0.05); sound.play('lock', 0.35, side, 0); hud.point(e.nx, e.nz, false); break
+        }
         case 'secondSword': sound.play('shing', 1, 0, 0); sound.play('raise', 0.7, 0, 0); hud.announce('Second sword'); break
         case 'charge': sound.play('charge', 0.2 + near * 0.4, pan, 0.02); hud.point(e.x, e.z, false); break
         case 'bolt': sound.play('bolt', 0.2 + near * 0.4, pan); break

@@ -3,7 +3,7 @@ import type { Tuning } from '../content/tuning'
 import type { Build } from './build'
 import type { Command } from './command'
 import type { Fire } from './fire'
-import type { Machine } from './machine'
+import { isHeavy, type Machine } from './machine'
 import { PLAYER } from './player'
 import { Rifle, type Field, type Foe } from './rifle'
 import type { Summon } from './summons'
@@ -13,7 +13,7 @@ export const centre = (f: Foe): number => ('kind' in f ? f.centerY : f.y + 0.9)
 export const spot = (f: Foe, x: number, z: number): { x: number; y: number; z: number } => ('kind' in f ? f.nearest(x, z) : f)
 export const wide = (f: Foe): number => ('kind' in f ? f.shape.halfWidth ?? f.shape.radius : 0.4)
 const tall = (f: Foe): number => ('kind' in f ? f.shape.height : 1.8)
-export const heavy = (f: Foe): boolean => 'kind' in f && f.shape.radius > 0.7
+export const heavy = (f: Foe): boolean => 'kind' in f && isHeavy(f)
 
 /** What the Tinker's weapon knows about the rest of the class. */
 export interface Workshop {

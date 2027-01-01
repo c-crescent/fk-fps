@@ -3,7 +3,7 @@ import { BLINK } from '../content/reaver'
 import type { Tuning } from '../content/tuning'
 import type { Command } from './command'
 import type { EventQueue } from './events'
-import type { Machine } from './machine'
+import { isHeavy, type Machine } from './machine'
 import { Moves } from './moves'
 import { GROUP, type Physics } from './physics'
 import { PLAYER, type Player } from './player'
@@ -23,7 +23,6 @@ export interface Tracer { x: number; y: number; z: number; px: number; py: numbe
 export type Edge = 'Parry' | 'Stun' | 'Pull'
 
 const BUFFER = 0.2, STEP = 0.25, UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }, RAD = Math.PI / 180
-const heavy = (m: Machine): boolean => m.shape.radius > 0.7
 
 /** Reaver's movement skill: gone from here and there at once, past machines but not walls. */
 export class Blink extends Moves {
@@ -107,7 +106,7 @@ export class Blink extends Moves {
       events.push('nova', to.x, to.y, to.z, 0, 1, 0, BLINK.novaRadius)
       this.r.blast(to.x, to.y + 0.8, to.z, BLINK.novaRadius, path.has('novaPower') ? t.damage * BLINK.novaPellets : BLINK.nova, undefined, (m) => {
         if (path.has('novaStun')) m.stun(BLINK.stun)
-        if (path.has('novaLaunch') && !heavy(m)) m.toss(BLINK.launch)
+        if (path.has('novaLaunch') && !isHeavy(m)) m.toss(BLINK.launch)
       })
     }
     this.edge = path.has('spareParry') ? 'Parry' : path.has('spareStun') ? 'Stun' : path.has('sparePull') ? 'Pull' : null
@@ -177,7 +176,7 @@ export class Blink extends Moves {
     for (const [m, left] of this.knocked) if (left <= dt) this.knocked.delete(m); else this.knocked.set(m, left - dt)
     for (const m of this.r.machines) {
       const dx = m.x - p.x, dz = m.z - p.z
-      if (!m.alive || heavy(m) || this.knocked.has(m) || Math.hypot(dx, dz) > BLINK.knockReach || Math.abs(m.y - p.y) > 1.8 || dx * fx + dz * fz < -0.3) continue
+      if (!m.alive || isHeavy(m) || this.knocked.has(m) || Math.hypot(dx, dz) > BLINK.knockReach || Math.abs(m.y - p.y) > 1.8 || dx * fx + dz * fz < -0.3) continue
       // Ahead and out of the way, to the side it is on
       const side = dz * fx - dx * fz >= 0 ? 1 : -1
       m.shove(fx * BLINK.knockSpeed - fz * side * BLINK.knockAside, fz * BLINK.knockSpeed + fx * side * BLINK.knockAside, BLINK.knockTime)
@@ -202,7 +201,7 @@ export class Blink extends Moves {
     }
   }
   private pull(m: Machine): void {
-    const p = this.r.player, dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, big = heavy(m)
+    const p = this.r.player, dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, big = isHeavy(m)
     // Bosses and big machines in the middle of an attack do not budge
     if (m.kind === 'kestrel' || m.kind === 'adder' || m.kind === 'swordmaster' || (big && m.attacking)) return
     const far = d - (big ? BLINK.pullBigStop : BLINK.pullStop), v = Math.min(big ? BLINK.pullBigSpeed : BLINK.pullSpeed, far / 0.2)
