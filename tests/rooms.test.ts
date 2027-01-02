@@ -16,7 +16,7 @@ function run(w: World, seconds: number, cmd: Partial<Command> = {}, each?: (c: C
 const count = (w: World, type: string) => w.events.items.slice(0, w.events.count).filter((e) => e.type === type).length
 /** Places worth standing on in each room: floor, high ground and corners. */
 const SPOTS: [number, number, number][][] = [
-  [[0, 0, 20], [-19, 3, -10], [19, 3, -12], [9, 0, -18]],
+  [[0, 0, 20], [-19, 3, -10], [19, 3, -12], [9, 0, -18], [9, 3, -18]],
   [[0, 0, 20], [0, 3, 3], [-6, 3, -3], [23, 0, 0], [-22, 0, -21], [0, 0, -20]],
   [[0, 0, 25], [-18, 3, 0], [18, 3, 10], [0, 3, 7], [0, 3, -7], [7, 0, 0], [0, 0, 7], [19, 0, -27]],
   [[0, 0, 19], [0, 0, 0], [13.5, 0, 0], [-5.5, 0, -12], [20, 0, 20]],
@@ -28,7 +28,6 @@ describe.each([0, 1, 2, 3])('room %i', (room) => {
     const t0 = performance.now(), { nav, bigNav } = pathsOf(room), ms = performance.now() - t0
     process.stdout.write(`room ${room + 1}: paths built in ${ms.toFixed(0)} ms\n`)
     for (const [map, reach] of [[nav, 1.6], [bigNav, 2.6]] as const) for (const goal of [...SPOTS[room]!, ROOMS[room]!.spawn]) {
-      if (map === bigNav && room === 0) continue        // the first room has its own tests for this
       map.aim(...goal)
       for (const s of ROOMS[room]!.enemySpawns) {
         let n = map.nodeAt(...s), hops = 0
@@ -59,15 +58,22 @@ describe('standing right below a machine', () => {
 })
 
 const waveGroup = (wave: number) => group(waveNumber(wave))
-describe('late waves in the new rooms', () => {
-  it.each([[1, 4], [1, 6], [2, 7], [2, 9], [0, 13], [1, 16], [2, 19]])('room index %i, wave %i: every kind takes part and nobody leaves', (room, wave) => {
-    const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: wave, fight: true, room, wave }), f = w.fight!, acted = new Set<string>(); let i = 0, bad = 0
+describe('late waves', () => {
+  it.each([[0, 4], [0, 6], [0, 9], [0, 12], [0, 16], [1, 4], [1, 6], [2, 7], [2, 9], [0, 13], [1, 16], [2, 19]])('room index %i, wave %i: every kind takes part and nobody leaves', (room, wave) => {
+    const w = new World({ ...DEFAULT_TUNING, health: 1e6 }, { seed: wave, fight: true, room, wave }), f = w.fight!, acted = new Set<string>(), acts: Record<string, number> = {}, was = new Map<object, boolean>(); let i = 0, bad = 0
     run(w, 45, {}, (c) => {
       c.yaw = i / 300; c.forward = i % 400 < 260 ? 1 : 0; c.right = Math.sin(i / 90) > 0 ? 1 : -1; c.jump = i % 170 === 0; c.movement = i % 330 === 0; i++
-      for (const m of f.machines) if (m.alive) { if (m.attacking) acted.add(m.kind); if (!inside(w, m) && !(m.kind === 'kestrel' && m.y > 5)) bad++ }   // the Kestrel flies in from above
+      for (const m of f.machines) if (m.alive) {
+        const on = m.attacking
+        if (on && !was.get(m)) { acted.add(m.kind); acts[m.kind] = (acts[m.kind] ?? 0) + 1 }
+        was.set(m, on)
+        if (!inside(w, m) && !(m.kind === 'kestrel' && m.y > 5)) bad++   // the Kestrel flies in from above
+      }
       if (!inside(w, w.player)) bad++
     })
-    expect(bad).toBe(0); for (const [kind, n] of Object.entries(waveGroup(wave))) if (n) expect(acted, kind).toContain(kind)
+    expect(bad).toBe(0)
+    const g = waveGroup(wave)
+    for (const [kind, n] of Object.entries(g)) if (n) { expect(acted, kind).toContain(kind); if (['ram', 'stomper', 'mortar'].includes(kind)) expect(acts[kind] ?? 0, kind).toBeGreaterThan(1) }
   }, 60000)
   it('high-speed leaps never get you out', () => {
     for (const room of [1, 2]) for (const yaw of [0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6]) for (const path of [['dashJump'], ['farDash']]) {

@@ -31,18 +31,6 @@ function duel(sx: number, sy: number, sz: number, px: number, py: number, pz: nu
 const count = (w: World, type: string) => w.events.items.slice(0, w.events.count).filter((e) => e.type === type).length
 
 describe('paths', () => {
-  it('connects every spawn point to every platform', () => {
-    const nav = new Nav(RANGE.boxes, { x: 24, z: 28 })
-    for (const goal of [[0, 0, 20], [-19, 3, -10], [19, 3, -12], [9, 3, -18], [9, 0, -18]] as const) {
-      nav.aim(goal[0], goal[1], goal[2])
-      for (const s of RANGE.enemySpawns) {
-        let n = nav.nodeAt(s[0], s[1], s[2]), hops = 0
-        while (n >= 0 && nav.next[n] !== n && hops++ < 300) n = nav.next[n]!
-        expect(n, `from ${s} to ${goal}`).toBeGreaterThanOrEqual(0)
-        expect(Math.hypot(nav.x[n]! - goal[0], nav.y[n]! - goal[1], nav.z[n]! - goal[2])).toBeLessThan(1.6)
-      }
-    }
-  })
   it('is quick enough to refresh during a fight', () => {
     const nav = new Nav(RANGE.boxes, { x: 24, z: 28 }), t0 = performance.now()
     for (let i = 0; i < 200; i++) nav.aim(i % 20, 0, 20)

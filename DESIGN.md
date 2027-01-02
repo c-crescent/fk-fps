@@ -72,7 +72,7 @@ The owner's own design: a class whose machines do much of the fighting. Its flam
 | Shrike | Air | Makes you look up and keep moving | Flies in a flock, hangs in the air for 0.8 s over a marked circle, then dives into it. Stuck in the floor for 1.2 s afterwards | Head |
 
 ### Threat points
-Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6, Squib 2, Lancer 3, Magnet 6, Kestrel 8, Adder 9 (not used yet), Scorcher 5, Sniper 3, Shrike 2.
+Every fight is sized in points, never by counting machines: Scrapper 1, Gunner 2, Mortar 5, Ram 6, Stomper 6, Squib 2, Lancer 3, Magnet 6, Kestrel 8, Adder 9 (not used yet), Scorcher 5, Sniper 3, Shrike 2, Swordmaster 10.
 - Difficulty ramps: steps get bigger as a run goes on, because upgrades add up unevenly. Steep steps come only now and then (every third wave), and every new machine arrives on one.
 - A new machine debuts alone, then comes as a pair in the next wave and stays the focus until another arrives.
 - Big machines take at most 60% of the points, so melee and ranged pressure never thins out.
@@ -158,6 +158,6 @@ Picking a card after waves 3 and 6 takes you to the next room. Build, health and
 | 4. Content | All 3 rooms finished, all kits, more upgrades, boss | A full run works start to finish |
 | 5. Polish and ship | Art, sound, music, menus, saves, desktop package | Stable on Windows, Mac and Linux |
 
-Version 0.4.2 (2 January 2027) has everything in stages 1 to 4, and cycles 2 and 3, a fourth kit, the Night yard look and the machine and first-person animation pass on top. Whether each stage's "move on when" holds is for playing to tell: full runs with every class and the frame rate on both target computers are not confirmed yet. Of stage 5, the look, the menu, music, saved runs, saved unlocks and the Windows app are built.
+Version 0.4.2 (1 January 2027) has everything in stages 1 to 4, and cycles 2 and 3, a fourth kit, the Night yard look and the machine and first-person animation pass on top. Whether each stage's "move on when" holds is for playing to tell: full runs with every class and the frame rate on both target computers are not confirmed yet. Of stage 5, the look, the menu, music, saved runs, saved unlocks and the Windows app are built.
 
 Frame rate targets: 144 fps on a laptop RTX 4070-class GPU, 60 fps on an M2 MacBook Air.
